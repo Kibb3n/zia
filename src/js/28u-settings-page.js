@@ -122,6 +122,7 @@
     "zia.compact.sidebar-blur": ["See-through compact sidebar", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.compact.hide-toolbar": ["Hide toolbar with sidebar out", "In compact mode, while the sidebar is showing."],
     "zia.compact.toolbar-over-page": ["Toolbar over the page", "The hidden toolbar fades in over the page. Off: it opens in the gap above, as Zen's does."],
+    "zia.compact.hold-to-peek": ["Hold Cmd/Ctrl for the sidebar", "In compact mode: held for half a second, the hidden sidebar comes out till you let go."],
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],

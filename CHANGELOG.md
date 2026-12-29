@@ -8,6 +8,8 @@ Every release of Zia, newest first. The format follows
 
 ### Added
 
+- Compact mode: hold Cmd/Ctrl and the hidden sidebar comes out, till you let go ("Hold Cmd/Ctrl for
+  the sidebar" in Zia's settings). It's back from 2.123.0, after half a second rather than a second.
 - Easels: whiteboards in a tab, after Arc's. A button on the line under the pinned tabs, by Clear
   (and by Tidy Tabs' broom, with that mod), opens a new one; right-click it for the latest. Text in
   four looks, shapes, arrows, drawing, pictures and link cards, with undo, alignment guides, two

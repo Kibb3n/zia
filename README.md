@@ -252,6 +252,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | See-through compact sidebar | On |
 | Hide toolbar with sidebar out | Off |
 | Toolbar over the page | Off |
+| Hold Cmd/Ctrl for the sidebar | On |
 | **Address bar and new tabs** | — |
 | Zia address bar | On |
 | Zia address pop-up | On |
