@@ -7016,6 +7016,12 @@
     set("zia.essentials.split", true);
     set("zia.pip.dia-style", true);
     set("zia.pip.tuck", true);
+    // (the bottom and its corners, no longer spots to tuck into: the nearest side instead)
+    if (Services.prefs.getStringPref("zia.pip.tuck-spot", "").startsWith("bottom")) {
+      Services.prefs.clearUserPref("zia.pip.tuck-spot");
+    }
+    set("zia.pip.two-finger-drag", true);
+    set("zia.pip.auto-on-minimise", true);
     set("zia.multiview", true);
     // Dia's picture-in-picture has skip buttons and a progress line, which
     // Firefox only shows with its improved controls.
@@ -7100,6 +7106,29 @@
     for (const win of Services.wm.getEnumerator("Toolkit:PictureInPicture")) {
       decoratePipWindow(win);
     }
+  }
+
+  // A playing video goes picture-in-picture as its window is minimised, and back as it's
+  // restored. Firefox does both, and leaves a player closed by hand closed, but its own
+  // setting for it counts a window covered by another app's too: it's on only while one of
+  // Zen's is minimised. On its default, so that anyone's own choice of it in about:config
+  // stands, and nothing's left behind.
+  const PIP_MINIMISED_PREF = "zia.pip.auto-on-minimise";
+  const FIREFOX_OUT_OF_SIGHT_PREF = "media.videocontrols.picture-in-picture.enable-when-occluded.enabled";
+
+  function watchMinimisedPip() {
+    const update = (closing = false) => {
+      const minimised = [...Services.wm.getEnumerator("navigator:browser")].some(
+        (win) => !(closing && win === window) && win.windowState === win.STATE_MINIMIZED
+      );
+      Services.prefs
+        .getDefaultBranch("")
+        .setBoolPref(FIREFOX_OUT_OF_SIGHT_PREF, minimised && Services.prefs.getBoolPref(PIP_MINIMISED_PREF, true));
+    };
+    window.addEventListener("sizemodechange", () => update());
+    window.addEventListener("unload", () => update(true));
+    watchPrefs(PIP_MINIMISED_PREF, () => update());
+    update();
   }
 
   // ---------- Multiview: a tab that grids up videos and live streams
@@ -23141,10 +23170,12 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.media.youtube-channel-art": ["YouTube channel art", "The player shows the channel's picture, not the video's."],
     "zia.media.hide-emoji": ["No emoji in the player", "Titles and artist names leave out their emoji."],
     "zia.pip.dia-style": ["Zia picture-in-picture controls", "Off: Firefox's."],
-    "zia.pip.tuck": ["Tuck picture-in-picture", "Push it against a screen edge, or right-click it."],
+    "zia.pip.two-finger-drag": ["Move picture-in-picture with two fingers", "On a trackpad, no click needed. Flick it at a side of the screen to tuck it."],
+    "zia.pip.tuck": ["Tuck picture-in-picture", "Push it against a side of the screen, or right-click it."],
     "zia.pip.tuck-spot": ["Tuck into", ""],
     "zia.pip.tuck-peek": ["Full peek", "Pointing at tucked picture-in-picture shows all of it until the pointer leaves. Off: it nudges out."],
     "zia.pip.auto-on-tab-switch": ["Auto picture-in-picture", "A playing video pops out as you leave its tab. Firefox's own."],
+    "zia.pip.auto-on-minimise": ["Picture-in-picture when minimised", "A playing video pops out as you minimise its window, and goes back as you restore it."],
     "zia.multiview": ["Multiview", "\"Add to Multiview\" on videos and tabs: one tab that grids up videos and streams."],
     "zia.multiview.icon-color": ["Multiview icon colour", ""],
     "zia.features.ai-sidebar": ["AI sidebar", "Chat with the page beside it: Cmd/Ctrl+E, or the button in the address bar."],
@@ -24886,6 +24917,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("watchOptions", watchOptions);
     safely("watchUrlbarPosition", watchUrlbarPosition);
     safely("watchPipWindows", watchPipWindows);
+    safely("watchMinimisedPip", watchMinimisedPip);
     safely("watchMultiview", watchMultiview);
     safely("watchNewTabPage", watchNewTabPage);
     safely("createWorkspaceSlot", createWorkspaceSlot);

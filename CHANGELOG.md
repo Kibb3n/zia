@@ -34,6 +34,18 @@ Every release of Zia, newest first. The format follows
 - An easel takes the address of a picture and shows the picture, or several, one to a line.
 - An easel can be put on another: paste its link, or right-click the canvas for "Link to Easel". The
   card has its name and cover as they are now, and opens it.
+- Picture-in-picture moves with two fingers on the trackpad, as in Arc and Dia: point at it and
+  scroll, no click needed. A flick carries it on, and past a side of the screen it tucks. On a tucked
+  one it slides it along the side or pulls it out. "Move picture-in-picture with two fingers" in Zia
+  Settings turns it off.
+- A playing video goes picture-in-picture as you minimise its window, and back into its tab as you
+  restore it. One that's muted or paused stays put, as does one you've closed the player of.
+  "Picture-in-picture when minimised" in Zia Settings turns it off.
+
+### Removed
+
+- Picture-in-picture no longer tucks into the bottom of the screen or its corners, where it hid
+  behind the Dock. If you'd chosen one of those, it tucks into the nearest side.
 
 ## [2.126.0] — 2026-12-29
 

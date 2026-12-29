@@ -124,6 +124,12 @@
     set("zia.essentials.split", true);
     set("zia.pip.dia-style", true);
     set("zia.pip.tuck", true);
+    // (the bottom and its corners, no longer spots to tuck into: the nearest side instead)
+    if (Services.prefs.getStringPref("zia.pip.tuck-spot", "").startsWith("bottom")) {
+      Services.prefs.clearUserPref("zia.pip.tuck-spot");
+    }
+    set("zia.pip.two-finger-drag", true);
+    set("zia.pip.auto-on-minimise", true);
     set("zia.multiview", true);
     // Dia's picture-in-picture has skip buttons and a progress line, which
     // Firefox only shows with its improved controls.

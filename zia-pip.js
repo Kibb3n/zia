@@ -252,34 +252,25 @@
     });
   }
 
-  // Tucking. The window tucks into the left or right side, the bottom or a
-  // bottom corner of its screen, wherever there's no other screen beyond it (with two screens side by side, a tucked
-  // window at the edge they share would just show on the other one). Ways
-  // in: the tuck button, which uses the default spot (Zia's settings, or
-  // "Make this the default" in the picker beside it); the picker itself; or
-  // throw the window at a side or corner. Let go with a good part of it past
-  // the side, or flick it at one, and it springs the rest of the way in, and
-  // a throw that lands near a corner is pulled into the corner.
-  // Tucked, only a strip (a side) or a small square (a corner) shows.
-  // Pointing at it nudges the video out a little; clicking brings it out.
-  // Holding it: drag inward to pull the window out, or drag along the side
-  // to move it, where it snaps into a corner near the end of a side and
-  // becomes a side again when dragged out of the corner along an edge.
-  // Once out, it stays out until it's tucked again.
+  // Tucking. The window tucks into the left or right side of its screen, wherever there's no
+  // other screen beyond it (with two screens side by side, a tucked window at the edge they
+  // share would just show on the other one). Not the bottom, where it hid behind the Dock.
+  // Ways in: the tuck button, which uses the default side (Zia's settings, or "Make this the
+  // default" in its picker); the picker itself; or throw the window at a side. Let go with a
+  // good part of it past the side, or flick it at one, and it springs the rest of the way in.
+  // Tucked, only a strip shows. Pointing at it nudges the video out a little; clicking brings
+  // it out. Holding it: drag inward to pull the window out, or up and down to move it along
+  // the side. Once out, it stays out until it's tucked again.
   const SLIVER = 24; // strip showing on a side
-  const NUB = 44; // square showing in a corner
   const NUDGE = 12;
   const TUCK_OFF = 0.3; // this much of the window past a side tucks it
   const FLING_SPEED = 1.2; // px per ms toward a side as it's let go
   const FLING_REACH = 160; // and within this many px of that side
-  const MAGNET = 40; // this close to a corner, it's pulled into the corner
-  const UNSNAP = 48; // dragged this far out of a corner, it's a side again
   const MARGIN = 16;
   const SPOT_PREF = "zia.pip.tuck-spot";
-  // No top spots: macOS won't move a window up past the top of the screen
-  const SPOTS = ["left", "right", "bottom-left", "bottom", "bottom-right"];
+  const SPOTS = ["left", "right"];
   // Which way the arrows point (the chevron points left at 0deg)
-  const TURN = { right: 0, left: 180, top: -90, bottom: 90, "top-right": -45, "top-left": -135, "bottom-right": 45, "bottom-left": 135 };
+  const TURN = { right: 0, left: 180 };
   let state = "free"; // "free" or "tucked"
   let spot = null;
   let animating = false;
@@ -346,7 +337,7 @@
   const openSides = () => {
     const own = screenManager ? ownScreen() : null;
     if (!own) {
-      return { left: true, right: true, top: true, bottom: true, corner: () => true };
+      return { left: true, right: true, top: true, bottom: true };
     }
     const { L, T, R, B } = own;
     const other = (x, y) => {
@@ -360,60 +351,23 @@
       right: !ys.some((y) => other(R + 1, y)),
       top: !xs.some((x) => other(x, T - 2)),
       bottom: !xs.some((x) => other(x, B + 1)),
-      corner: (v, h) => !other(h === "left" ? L - 2 : R + 1, v === "top" ? T - 2 : B + 1),
     };
   };
-  const spotOpen = (name, open = openSides()) => {
-    if (!SPOTS.includes(name)) {
-      return false;
-    }
-    const parts = name.split("-");
-    return parts.every((part) => open[part]) && (parts.length === 1 || open.corner(parts[0], parts[1]));
-  };
+  const spotOpen = (name, open = openSides()) => SPOTS.includes(name) && open[name];
 
   // Where the window sits tucked into `name`, with `extra` more of it
   // showing, keeping its place along the side
-  const tuckedPos = (name, extra = 0, at = null) => {
+  const tuckedPos = (name, extra = 0) => {
     const b = screenBox();
-    const w = W();
-    const h = H();
-    let x = clamp(at?.[0] ?? window.screenX, b.left, b.right - w);
-    let y = clamp(at?.[1] ?? window.screenY, b.top, b.bottom - h);
-    const show = (name.includes("-") ? NUB : SLIVER) + extra;
-    if (name.endsWith("left")) {
-      x = b.left - w + show;
-    }
-    if (name.endsWith("right")) {
-      x = b.right - show;
-    }
-    if (name.startsWith("top")) {
-      y = b.top - h + show;
-    }
-    if (name.startsWith("bottom")) {
-      y = b.bottom - show;
-    }
-    return [Math.round(x), Math.round(y)];
+    const show = SLIVER + extra;
+    const x = name === "left" ? b.left - W() + show : b.right - show;
+    return [Math.round(x), Math.round(clamp(window.screenY, b.top, b.bottom - H()))];
   };
-  // Where the window sits fully back on the screen, by the spot it was in
+  // Where the window sits fully back on the screen, by the side it was in
   const outPos = () => {
     const b = screenBox();
-    const w = W();
-    const h = H();
-    let x = clamp(window.screenX, b.left + MARGIN, b.right - w - MARGIN);
-    let y = clamp(window.screenY, b.top + MARGIN, b.bottom - h - MARGIN);
-    if (spot?.endsWith("left")) {
-      x = b.left + MARGIN;
-    }
-    if (spot?.endsWith("right")) {
-      x = b.right - w - MARGIN;
-    }
-    if (spot?.startsWith("top")) {
-      y = b.top + MARGIN;
-    }
-    if (spot?.startsWith("bottom")) {
-      y = b.bottom - h - MARGIN;
-    }
-    return [Math.round(x), Math.round(y)];
+    const x = spot === "left" ? b.left + MARGIN : b.right - W() - MARGIN;
+    return [Math.round(x), Math.round(clamp(window.screenY, b.top + MARGIN, b.bottom - H() - MARGIN))];
   };
 
   // How far the window is past an open side, as a share of TUCK_OFF: 0 on
@@ -423,37 +377,12 @@
   const offSides = () => {
     const b = screenBox();
     const x = window.screenX;
-    const y = window.screenY;
-    return {
-      left: (b.left - x) / W(),
-      right: (x + W() - b.right) / W(),
-      top: (b.top - y) / H(),
-      bottom: (y + H() - b.bottom) / H(),
-    };
+    return { left: (b.left - x) / W(), right: (x + W() - b.right) / W() };
   };
   const pastSide = () => {
     const open = openSides();
     const off = offSides();
-    return Math.max(0, ...["left", "right", "top", "bottom"].filter((side) => open[side]).map((side) => off[side])) / TUCK_OFF;
-  };
-
-  // A side that's near one end: pulled into that corner if it's open
-  const magnetise = (name, open) => {
-    if (name.includes("-")) {
-      return name;
-    }
-    const b = screenBox();
-    const vertical = name === "left" || name === "right";
-    const start = vertical ? window.screenY - b.top : window.screenX - b.left;
-    const end = vertical ? b.bottom - (window.screenY + H()) : b.right - (window.screenX + W());
-    const corner = (other) => (vertical ? `${other}-${name}` : `${name}-${other}`);
-    if (start < MAGNET && spotOpen(corner(vertical ? "top" : "left"), open)) {
-      return corner(vertical ? "top" : "left");
-    }
-    if (end < MAGNET && spotOpen(corner(vertical ? "bottom" : "right"), open)) {
-      return corner(vertical ? "bottom" : "right");
-    }
-    return name;
+    return Math.max(0, ...SPOTS.filter((side) => open[side]).map((side) => off[side])) / TUCK_OFF;
   };
 
   // Where the window was let go: far enough past a side, or flicked at one
@@ -462,35 +391,22 @@
     const open = openSides();
     const off = offSides();
     const x = window.screenX;
-    const y = window.screenY;
     let vx = 0;
-    let vy = 0;
     const last = trail.at(-1);
     const first = last && trail.find(([time]) => last[0] - time <= 150);
     if (first && first !== last) {
       vx = (last[1] - first[1]) / (last[0] - first[0] || 1);
-      vy = (last[2] - first[2]) / (last[0] - first[0] || 1);
     }
-    const go = {
-      left: open.left && (off.left >= TUCK_OFF || (vx < -FLING_SPEED && x - b.left < FLING_REACH)),
-      right: open.right && (off.right >= TUCK_OFF || (vx > FLING_SPEED && b.right - (x + W()) < FLING_REACH)),
-      top: false,
-      bottom: open.bottom && (off.bottom >= TUCK_OFF || (vy > FLING_SPEED && b.bottom - (y + H()) < FLING_REACH)),
-    };
-    const v = go.top ? "top" : go.bottom ? "bottom" : "";
-    const h = go.left ? "left" : go.right ? "right" : "";
-    if (v && h) {
-      if (spotOpen(`${v}-${h}`, open)) {
-        return `${v}-${h}`;
-      }
-      return Math.max(off[v], 0) > Math.max(off[h], 0) ? v : h;
+    if (open.left && (off.left >= TUCK_OFF || (vx < -FLING_SPEED && x - b.left < FLING_REACH))) {
+      return "left";
     }
-    const name = v || h;
-    return name ? magnetise(name, open) : null;
+    if (open.right && (off.right >= TUCK_OFF || (vx > FLING_SPEED && b.right - (x + W()) < FLING_REACH))) {
+      return "right";
+    }
+    return null;
   };
 
-  // The default spot: the setting if it's open here, otherwise the nearest
-  // open side (left or right first, as before), else the nearest open spot
+  // The default side: the setting if it's open here, otherwise the nearest open one
   const defaultSpot = () => {
     const open = openSides();
     let wanted = "nearest";
@@ -499,31 +415,12 @@
     } catch (err) {
       // the setting isn't there yet
     }
-    if (SPOTS.includes(wanted) && spotOpen(wanted, open)) {
+    if (spotOpen(wanted, open)) {
       return wanted;
     }
     const b = screenBox();
-    const cx = window.screenX + W() / 2;
-    const cy = window.screenY + H() / 2;
-    const anchor = (name) => [
-      name.endsWith("left") ? b.left : name.endsWith("right") ? b.right : cx,
-      name.startsWith("top") ? b.top : name.startsWith("bottom") ? b.bottom : cy,
-    ];
-    let best = null;
-    let bestScore = Infinity;
-    for (const name of SPOTS) {
-      if (!spotOpen(name, open)) {
-        continue;
-      }
-      const [ax, ay] = anchor(name);
-      const penalty = name === "left" || name === "right" ? 0 : name.includes("-") ? 100000 : 50000;
-      const score = Math.hypot(ax - cx, ay - cy) + penalty;
-      if (score < bestScore) {
-        bestScore = score;
-        best = name;
-      }
-    }
-    return best;
+    const nearest = window.screenX + W() / 2 < (b.left + b.right) / 2 ? ["left", "right"] : ["right", "left"];
+    return nearest.find((name) => open[name]) || null;
   };
 
   const updateButton = () => {
@@ -607,18 +504,7 @@
   // and the pointer pushed to the edge left the window and tucked it, #576)
   const peekPos = () => {
     const s = window.screen;
-    const b = { left: s.left, top: s.top, right: s.left + s.width, bottom: s.top + s.height };
-    let [x, y] = outPos();
-    if (spot.endsWith("left")) {
-      x = b.left;
-    }
-    if (spot.endsWith("right")) {
-      x = b.right - W();
-    }
-    if (spot.startsWith("bottom")) {
-      y = b.bottom - H();
-    }
-    return [x, y];
+    return [spot === "left" ? s.left : s.left + s.width - W(), outPos()[1]];
   };
   // The strip stays over the window's edge and fades as the window slides
   // in, so no slice of video flashes at the side of the screen first. Once
@@ -638,8 +524,7 @@
     updateButton();
   };
 
-  // The picker: a small map of the screen with its eight spots, the ones
-  // facing another screen greyed out. It opens from a right-click on the
+  // The picker: the screen's two sides, one facing another screen greyed out. It opens from a right-click on the
   // tuck button (it had a chevron of its own beside it)
   const picker = make("div", "zia-pip-picker", document.body);
   const pickerTitle = make("div", "zia-pip-picker-title", picker);
@@ -650,7 +535,7 @@
     const button = make("button", "zia-pip-spot", pickerMap);
     button.dataset.spot = name;
     button.style.setProperty("--zia-spot-turn", `${TURN[name] + 180}deg`);
-    button.title = name.replace("-", " ");
+    button.title = name;
     spotButtons[name] = button;
   }
   const pickerRow = make("label", "zia-pip-picker-row", picker);
@@ -739,84 +624,14 @@
   const PULL_OUT = 4;
   let dragFrom = null;
   let dragMode = null; // null until the pointer has moved: "along" or "out"
-  let snapping = false;
-  let pointer = null; // the latest pointer position during a drag
   let settleUntil = 0; // just after a drag, the window may still be arriving
-  const inward = (name) => {
-    const x = name.endsWith("left") ? 1 : name.endsWith("right") ? -1 : 0;
-    const y = name.startsWith("top") ? 1 : name.startsWith("bottom") ? -1 : 0;
-    const length = Math.hypot(x, y) || 1;
-    return [x / length, y / length];
-  };
   const restartDrag = (event) => {
     dragFrom = { x: event.screenX, y: event.screenY, windowX: window.screenX, windowY: window.screenY };
   };
-  // Into a corner, with a little spring, like a magnet
-  const snapTo = (name, event) => {
-    setSpot(name);
-    snapping = true;
-    glide(...tuckedPos(name), 200, () => {
-      snapping = false;
-      restartDrag(pointer || event);
-    }, true);
-  };
-  // Out of a corner along one of its edges: that side again, a little way
-  // from the corner so it doesn't snap straight back
-  const unsnapTo = (name, fromCorner, event) => {
-    const b = screenBox();
-    let at = [window.screenX, window.screenY];
-    if (name === "left" || name === "right") {
-      at = [0, fromCorner.startsWith("top") ? b.top + MAGNET + 10 : b.bottom - H() - MAGNET - 10];
-    } else {
-      at = [fromCorner.endsWith("left") ? b.left + MAGNET + 10 : b.right - W() - MAGNET - 10, 0];
-    }
-    setSpot(name);
-    snapping = true;
-    glide(...tuckedPos(name, 0, at), 180, () => {
-      snapping = false;
-      restartDrag(pointer || event);
-    }, true);
-  };
   const moveAlong = (event) => {
     const b = screenBox();
-    const dx = event.screenX - dragFrom.x;
-    const dy = event.screenY - dragFrom.y;
-    if (spot.includes("-")) {
-      const [v, h] = spot.split("-");
-      const alongSide = v === "top" ? dy : -dy; // down the left or right side
-      const alongTop = h === "left" ? dx : -dx; // along the top or bottom
-      if (alongSide > UNSNAP && alongSide >= alongTop && spotOpen(h)) {
-        unsnapTo(h, spot, event);
-      } else if (alongTop > UNSNAP && spotOpen(v)) {
-        unsnapTo(v, spot, event);
-      }
-      return;
-    }
-    const vertical = spot === "left" || spot === "right";
-    let [x, y] = tuckedPos(spot);
-    if (vertical) {
-      y = dragFrom.windowY + dy;
-      if (y < b.top + MAGNET - 8 && spotOpen(`top-${spot}`)) {
-        snapTo(`top-${spot}`, event);
-        return;
-      }
-      if (y + H() > b.bottom - MAGNET + 8 && spotOpen(`bottom-${spot}`)) {
-        snapTo(`bottom-${spot}`, event);
-        return;
-      }
-      y = clamp(y, b.top, b.bottom - H());
-    } else {
-      x = dragFrom.windowX + dx;
-      if (x < b.left + MAGNET - 8 && spotOpen(`${spot}-left`)) {
-        snapTo(`${spot}-left`, event);
-        return;
-      }
-      if (x + W() > b.right - MAGNET + 8 && spotOpen(`${spot}-right`)) {
-        snapTo(`${spot}-right`, event);
-        return;
-      }
-      x = clamp(x, b.left, b.right - W());
-    }
+    const [x] = tuckedPos(spot);
+    const y = clamp(dragFrom.windowY + event.screenY - dragFrom.y, b.top, b.bottom - H());
     window.moveTo(x, y);
     lastX = x;
     lastY = y;
@@ -829,12 +644,10 @@
     const b = screenBox();
     const dx = event.screenX - dragFrom.x;
     const dy = event.screenY - dragFrom.y;
-    const [tx, ty] = tuckedPos(spot);
-    const [ox, oy] = outPos();
-    const acrossX = spot.endsWith("left") || spot.endsWith("right");
-    const acrossY = spot.startsWith("top") || spot.startsWith("bottom");
-    const past = (raw, tucked, out) => (out - tucked) * (raw - out) > 0 && Math.abs(raw - out) > FREE_AFTER;
-    if ((acrossX && past(dragFrom.windowX + dx, tx, ox)) || (acrossY && past(dragFrom.windowY + dy, ty, oy))) {
+    const [tx] = tuckedPos(spot);
+    const [ox] = outPos();
+    const raw = dragFrom.windowX + dx;
+    if ((ox - tx) * (raw - ox) > 0 && Math.abs(raw - ox) > FREE_AFTER) {
       veil(0);
       release();
       dragMode = "free";
@@ -843,16 +656,9 @@
       moveFree(event);
       return;
     }
-    const x = acrossX ? clamp(dragFrom.windowX + dx, Math.min(tx, ox), Math.max(tx, ox)) : clamp(dragFrom.windowX + dx, b.left, b.right - W());
-    const y = acrossY ? clamp(dragFrom.windowY + dy, Math.min(ty, oy), Math.max(ty, oy)) : clamp(dragFrom.windowY + dy, b.top, b.bottom - H());
-    const parts = [];
-    if (acrossX) {
-      parts.push((x - tx) / (ox - tx || 1));
-    }
-    if (acrossY) {
-      parts.push((y - ty) / (oy - ty || 1));
-    }
-    veil(1 - Math.max(...parts, 0));
+    const x = clamp(raw, Math.min(tx, ox), Math.max(tx, ox));
+    const y = clamp(dragFrom.windowY + dy, b.top, b.bottom - H());
+    veil(1 - Math.max((x - tx) / (ox - tx || 1), 0));
     window.moveTo(Math.round(x), Math.round(y));
     lastX = Math.round(x);
     lastY = Math.round(y);
@@ -949,17 +755,13 @@
     }
     glideId++;
     animating = false;
-    snapping = false;
     restartDrag(event);
     dragMode = null;
     sliver.setPointerCapture(event.pointerId);
   });
-  sliver.addEventListener("pointermove", (event) => {
+  // The drag, on to where the pointer is now (or two fingers would have taken it, below)
+  const dragTo = (event) => {
     if (!dragFrom) {
-      return;
-    }
-    pointer = { screenX: event.screenX, screenY: event.screenY };
-    if (snapping) {
       return;
     }
     if (!dragMode) {
@@ -969,8 +771,7 @@
       if (length < PULL_OUT) {
         return;
       }
-      const [ix, iy] = inward(spot);
-      dragMode = (dx * ix + dy * iy) / length > 0.75 ? "out" : "along";
+      dragMode = (spot === "left" ? dx : -dx) / length > 0.75 ? "out" : "along";
       root.setAttribute("zia-dragging", dragMode);
       root.removeAttribute("zia-nudged");
       // Start from where the window is now, nudge and all
@@ -984,20 +785,18 @@
     } else {
       moveAlong(event);
     }
-  });
-  const endDrag = (event) => {
-    if (!dragFrom) {
-      return;
+  };
+  sliver.addEventListener("pointermove", (event) => {
+    if (!wheelAt) {
+      dragTo(event);
     }
+  });
+  const finishDrag = () => {
     const mode = dragMode;
     dragFrom = null;
-    pointer = null;
     settleUntil = Date.now() + 300;
     dragMode = null;
     root.removeAttribute("zia-dragging");
-    if (sliver.hasPointerCapture?.(event.pointerId)) {
-      sliver.releasePointerCapture(event.pointerId);
-    }
     if (mode === "free") {
       // Let go: tucked if it was taken past a side or flicked at one,
       // otherwise it stays where it was dropped
@@ -1014,16 +813,231 @@
       // Pulled out: it stays out, sliding the rest of the way onto the screen
       slideOut(200);
     } else if (mode === "along") {
-      if (!snapping && !sliver.matches(":hover")) {
+      if (!sliver.matches(":hover")) {
         nudge(false);
       }
-    } else if (event.type === "pointerup" && state === "tucked") {
-      // A click, not a drag
+    }
+  };
+  const endDrag = (event) => {
+    if (!dragFrom || wheelAt) {
+      return;
+    }
+    const clicked = !dragMode && event.type === "pointerup";
+    if (sliver.hasPointerCapture?.(event.pointerId)) {
+      sliver.releasePointerCapture(event.pointerId);
+    }
+    finishDrag();
+    if (clicked && state === "tucked") {
       slideOut();
     }
   };
   sliver.addEventListener("pointerup", endDrag);
   sliver.addEventListener("pointercancel", endDrag);
+
+  // Two fingers on a trackpad move the window, as in Arc and Dia: it goes with them, no
+  // click needed, and a flick carries it on. They drag it as the pointer does the strip, so
+  // all of that holds: taken far enough past a side it tucks, tucked it comes out or goes
+  // along the side. A mouse's wheel, which counts in lines, does nothing.
+  // A scroll reaches a window only while the pointer's over it, and this one moves out from
+  // under the pointer: from there it carries on by itself, at the speed it had, slowing down
+  // as a scroll does. (Taking the pointer along with it kept the scroll coming, but it isn't
+  // where you left it then. And macOS's own events can't be listened to: a callback from
+  // there into a script crashes Firefox.)
+  const TWO_FINGER_PREF = "zia.pip.two-finger-drag";
+  const WHEEL_END_MS = 200; // this long without a scroll, it's over
+  const WHEEL_SLACK = 12; // a brush over the strip doesn't pull it out
+  const COAST_MS = 325; // how fast it slows: to a third of its speed in this long
+  const COAST_MAX = 4; // px per ms
+  const COAST_STOP = 0.04;
+  let wheelAt = null; // where a pointer would be, had it dragged as far as the fingers have
+  let wheelSpent = false; // done with (it tucked, or a click stopped it), its momentum still coming
+  let wheelTucks = false;
+  let wheelTimer = 0;
+  let wheelTrail = []; // [time, x, y] of the last few scrolls
+  let coastId = 0;
+
+  // With "natural scrolling" off, a scroll runs against the fingers. Firefox doesn't say
+  // which it is, so macOS is asked.
+  const naturalScroll = (() => {
+    if (Services.appinfo.OS !== "Darwin") {
+      return true;
+    }
+    let cf = null;
+    try {
+      const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
+      cf = ctypes.open("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation");
+      const ref = ctypes.voidptr_t;
+      const string = cf.declare("CFStringCreateWithCString", ctypes.default_abi, ref, ref, ctypes.char.ptr, ctypes.uint32_t);
+      const read = cf.declare("CFPreferencesGetAppBooleanValue", ctypes.default_abi, ctypes.uint8_t, ref, ref, ctypes.uint8_t.ptr);
+      const free = cf.declare("CFRelease", ctypes.default_abi, ctypes.void_t, ref);
+      const UTF8 = 0x08000100;
+      const key = string(null, "com.apple.swipescrolldirection", UTF8);
+      const app = string(null, "kCFPreferencesCurrentApplication", UTF8);
+      const known = ctypes.uint8_t(0);
+      const on = read(key, app, known.address());
+      free(key);
+      free(app);
+      return !known.value || !!on;
+    } catch (err) {
+      console.debug("[Zia] picture-in-picture: scroll direction", err);
+      return true;
+    } finally {
+      cf?.close();
+    }
+  })();
+
+  // Held at the top and bottom, and at the sides if it can't be tucked, or a flick would lose
+  // it off the screen; not where another screen is beyond, which it crosses to
+  const holdOnScreen = () => {
+    const b = screenBox();
+    const open = openSides();
+    const x = dragFrom.windowX + wheelAt.screenX - dragFrom.x;
+    const y = dragFrom.windowY + wheelAt.screenY - dragFrom.y;
+    const left = open.left && !wheelTucks ? b.left : -Infinity;
+    const right = open.right && !wheelTucks ? b.right - W() : Infinity;
+    wheelAt.screenX += clamp(x, left, right) - x;
+    wheelAt.screenY += clamp(y, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity) - y;
+  };
+  const dropWheel = () => {
+    coastId++;
+    // (by how far past a side it is alone: the momentum has had its say)
+    trail = [];
+    finishDrag();
+    wheelAt = null;
+    if (state !== "free") {
+      return;
+    }
+    // Not far enough past a side to tuck: back onto the screen
+    const b = screenBox();
+    const open = openSides();
+    const x = clamp(window.screenX, open.left ? b.left : -Infinity, open.right ? b.right - W() : Infinity);
+    const y = clamp(window.screenY, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity);
+    if (x !== window.screenX || y !== window.screenY) {
+      glide(x, y, 220);
+    }
+    updateButton();
+  };
+  const endWheel = () => {
+    clearTimeout(wheelTimer);
+    wheelSpent = false;
+    if (wheelAt) {
+      dropWheel();
+    }
+  };
+  const waitForMore = () => {
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(endWheel, WHEEL_END_MS);
+  };
+  const spendWheel = () => {
+    dropWheel();
+    wheelSpent = true;
+    waitForMore();
+  };
+  const startWheel = () => {
+    glideId++;
+    animating = false;
+    // (peeking, or on its way out: it's all but out already)
+    if (root.hasAttribute("zia-peeking") || root.hasAttribute("zia-emerging")) {
+      clearTimeout(peekTimer);
+      release();
+    }
+    // Pulled out of one side, a flick stops at the far one rather than tucking there
+    wheelTucks = state === "free" && pref("zia.pip.tuck", true);
+    wheelAt = { screenX: 0, screenY: 0 };
+    wheelTrail = [];
+    restartDrag(wheelAt);
+    dragMode = state === "free" ? "free" : null;
+    trail = [];
+  };
+  const moveByFingers = (dx, dy) => {
+    wheelAt.screenX += dx;
+    wheelAt.screenY += dy;
+    if (dragMode === "free") {
+      holdOnScreen();
+    } else if (!dragMode && Math.hypot(wheelAt.screenX, wheelAt.screenY) < WHEEL_SLACK) {
+      return;
+    }
+    dragTo(wheelAt);
+    if (dragMode === "free" && wheelTucks && pastSide() >= 1) {
+      spendWheel();
+    }
+  };
+  const coast = () => {
+    const last = wheelTrail.at(-1);
+    const recent = wheelTrail.filter(([time]) => last[0] - time <= 80);
+    // (the first of them says when the rest began; on its own, it's a frame's worth)
+    const counted = recent.length > 1 ? recent.slice(1) : recent;
+    const time = recent.length > 1 ? Math.max(last[0] - recent[0][0], 1) : 16;
+    let vx = counted.reduce((sum, [, x]) => sum + x, 0) / time;
+    let vy = counted.reduce((sum, [, , y]) => sum + y, 0) / time;
+    const over = Math.hypot(vx, vy) / COAST_MAX;
+    if (over > 1) {
+      vx /= over;
+      vy /= over;
+    }
+    clearTimeout(wheelTimer);
+    const id = ++coastId;
+    let then = performance.now();
+    const step = (now) => {
+      if (id !== coastId) {
+        return;
+      }
+      const passed = clamp(now - then, 0, 50);
+      then = now;
+      const slowed = Math.exp(-passed / COAST_MS);
+      const far = COAST_MS * (1 - slowed);
+      const [x, y] = [vx * far, vy * far];
+      vx *= slowed;
+      vy *= slowed;
+      moveByFingers(x, y);
+      if (id !== coastId) {
+        return;
+      }
+      if (Math.hypot(vx, vy) < COAST_STOP) {
+        endWheel();
+      } else {
+        requestAnimationFrame(step);
+      }
+    };
+    requestAnimationFrame(step);
+  };
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      // (a pinch arrives as a wheel with Ctrl)
+      if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL || event.ctrlKey || document.fullscreenElement) {
+        return;
+      }
+      if (!wheelAt && !wheelSpent) {
+        if (dragFrom || !pref(TWO_FINGER_PREF, true) || event.target.closest?.("#settings, .zia-pip-picker")) {
+          return;
+        }
+        startWheel();
+      }
+      event.preventDefault();
+      // (the fingers have it again, if it was carrying on by itself)
+      coastId++;
+      waitForMore();
+      if (wheelSpent) {
+        return;
+      }
+      // (read before the window moves: they're worked out from where it is as they're read)
+      const { screenX: x, screenY: y } = event;
+      const way = naturalScroll ? -1 : 1;
+      const [dx, dy] = [way * event.deltaX, way * event.deltaY];
+      wheelTrail.push([event.timeStamp, dx, dy]);
+      if (wheelTrail.length > 12) {
+        wheelTrail.shift();
+      }
+      moveByFingers(dx, dy);
+      if (wheelAt && dragMode && !(x >= lastX && x < lastX + W() && y >= lastY && y < lastY + H())) {
+        coast();
+      }
+    },
+    { capture: true, passive: false }
+  );
+  // A press stops it, as it does a page's scroll
+  window.addEventListener("pointerdown", () => wheelAt && spendWheel(), true);
 
   // A playlist moving on to its next video (or a video changing shape) has
   // Firefox fit the window to it again. Tucked, the window's middle is off
@@ -1051,7 +1065,7 @@
         lastX = x;
         lastY = y;
       };
-      // (again once the new size has taken: a right or bottom tuck goes by it)
+      // (again once the new size has taken: a right tuck goes by it)
       retuck();
       requestAnimationFrame(retuck);
       setTimeout(retuck, 120);
@@ -1070,7 +1084,7 @@
     // Zia is moving the window itself: gliding it, or following a drag of
     // the tucked strip. The window's position can lag a moment behind, so
     // none of that counts as the window being dragged.
-    if (animating || dragFrom || snapping) {
+    if (animating || dragFrom) {
       return;
     }
     const x = window.screenX;
@@ -1103,7 +1117,7 @@
       return;
     }
     // Just let go after a drag (never where Firefox first puts it): tuck if
-    // it was thrown at a side or corner.
+    // it was thrown at a side.
     const sinceMove = now - movedAt;
     if (state === "free" && trail.length && sinceMove > 200) {
       const name = thrownTo();

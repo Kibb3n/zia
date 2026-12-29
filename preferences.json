@@ -823,7 +823,14 @@
   },
   {
     "type": "checkbox",
-    "label": "Push picture-in-picture against a screen edge, or right-click it, to tuck it away",
+    "label": "Move picture-in-picture with two fingers on the trackpad, no click needed",
+    "property": "zia.pip.two-finger-drag",
+    "defaultValue": true,
+    "since": "2.127.0"
+  },
+  {
+    "type": "checkbox",
+    "label": "Push picture-in-picture against a side of the screen, or right-click it, to tuck it away",
     "property": "zia.pip.tuck",
     "defaultValue": true
   },
@@ -844,18 +851,6 @@
       {
         "label": "Right side",
         "value": "right"
-      },
-      {
-        "label": "Bottom",
-        "value": "bottom"
-      },
-      {
-        "label": "Bottom-left corner",
-        "value": "bottom-left"
-      },
-      {
-        "label": "Bottom-right corner",
-        "value": "bottom-right"
       }
     ],
     "conditions": [
@@ -886,6 +881,13 @@
     "label": "A playing video goes picture-in-picture as you leave its tab (Firefox's own)",
     "property": "zia.pip.auto-on-tab-switch",
     "defaultValue": false
+  },
+  {
+    "type": "checkbox",
+    "label": "A playing video goes picture-in-picture as you minimise its window, and back as you restore it",
+    "property": "zia.pip.auto-on-minimise",
+    "defaultValue": true,
+    "since": "2.127.0"
   },
   {
     "type": "checkbox",

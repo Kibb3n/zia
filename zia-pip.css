@@ -696,7 +696,7 @@
   outline-offset: 1px;
 }
 
-/* The picker: a map of the screen with its five spots */
+/* The picker: the screen's two sides */
 .zia-pip-picker {
   display: none;
 }
@@ -730,18 +730,13 @@
 
 .zia-pip-picker-map {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 26px);
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: 26px;
   gap: 6px;
   padding: 6px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-}
-
-/* left and right either side of the screen, then the bottom row */
-.zia-pip-spot[data-spot="right"] {
-  grid-column: 3;
 }
 
 .zia-pip-spot {
@@ -808,11 +803,10 @@
   pointer-events: none;
 }
 
-/* Tucked: only a strip of the window shows (a side or the bottom), or a
- * small square (a bottom corner), frosted, with an arrow pointing back out. Hovering nudges the
- * window out 12px (zia-pip.js); clicking brings it back. The strip covers
- * the nudged view too (24px + 12px, or 44px + 12px in a corner), so no video
- * ever shows beside it. */
+/* Tucked: only a strip of the window shows, frosted, with an arrow pointing
+ * back out. Hovering nudges the window out 12px (zia-pip.js); clicking
+ * brings it back. The strip covers the nudged view too (24px + 12px), so no
+ * video ever shows beside it. */
 .zia-pip-sliver {
   display: none;
 }
@@ -849,12 +843,6 @@
   width: 36px;
 }
 
-:root[zia-tucked="bottom"] .zia-pip-sliver {
-  left: 0;
-  right: 0;
-  height: 36px;
-}
-
 :root[zia-tucked="right"] .zia-pip-sliver {
   left: 0;
   justify-content: flex-start;
@@ -867,33 +855,6 @@
   justify-content: flex-end;
   padding-right: 5px;
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12);
-}
-
-:root[zia-tucked="bottom"] .zia-pip-sliver {
-  top: 0;
-  align-items: flex-start;
-  padding-top: 5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-/* Corners: the window's opposite corner shows, rounded on the inside */
-:root[zia-tucked*="-"] .zia-pip-sliver {
-  width: 56px;
-  height: 56px;
-}
-
-:root[zia-tucked="bottom-right"] .zia-pip-sliver {
-  left: 0;
-  top: 0;
-  border-bottom-right-radius: 16px;
-  box-shadow: inset -1px -1px 0 rgba(255, 255, 255, 0.12);
-}
-
-:root[zia-tucked="bottom-left"] .zia-pip-sliver {
-  right: 0;
-  top: 0;
-  border-bottom-left-radius: 16px;
-  box-shadow: inset 1px -1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .zia-pip-sliver::after {
