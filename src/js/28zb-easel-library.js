@@ -72,6 +72,7 @@
         openEaselMenu(
           [
             { label: "Open", run: () => this.open(easel) },
+            { label: "Copy Link", run: () => easelWindow.copy(easelStore().urlOf(easel.id)) },
             { label: "Rename…", run: () => renameEasel(easel) },
             null,
             { label: "Delete…", run: () => deleteEasel(easel) },

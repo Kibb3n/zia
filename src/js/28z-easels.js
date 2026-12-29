@@ -6,7 +6,7 @@
   const EASELS_PREF = "zia.features.easels";
   const EASEL_ICON = "chrome://sine/content/zia/easel/icons/easel.svg";
   // (the same ?v= as easel/easel.js has, or it'd be another store)
-  const easelStore = () => ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=1").EaselStore;
+  const easelStore = () => ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=2").EaselStore;
   const EASEL_PAGE = "chrome://sine/content/zia/easel/index.html";
   // (not in private windows: an easel, and the address of what's captured onto it, are kept)
   const easelsOn = () => featureOn("easels") && !window.PrivateBrowsingUtils?.isWindowPrivate(window);
@@ -19,6 +19,37 @@
     } catch (err) {
       return false;
     }
+  }
+
+  // An easel's address as it's shown: easel/ and its name, not the file it is. (Only shown: what's
+  // copied, and opened with Return, is the address itself.)
+  function easelAddress(spec) {
+    if (!spec.startsWith(EASEL_PAGE) || !window.gBrowser) {
+      return null;
+    }
+    const tab = gBrowser.tabs.find((one) => one.linkedBrowser?.currentURI?.spec === spec);
+    const name = (tab?.linkedBrowser.contentTitle || tab?.label || "").trim();
+    return name && !name.startsWith("chrome://") ? `easel/${name}` : "easel";
+  }
+  // (written before the page had its name, or it has another since)
+  function renewEaselAddress(spec) {
+    if (!gURLBar.focused && gURLBar.inputField.value !== plainAddress(spec)) {
+      gURLBar.setURI();
+    }
+  }
+  // the same in the rows under it
+  function watchEaselRows() {
+    const rows = gURLBar.view?.panel?.querySelector(".urlbarView-results") || document.querySelector("#urlbar .urlbarView-results");
+    if (!rows) {
+      return;
+    }
+    new MutationObserver(() => {
+      for (const url of rows.querySelectorAll(".urlbarView-url")) {
+        if (url.textContent.startsWith(EASEL_PAGE)) {
+          url.textContent = "easel";
+        }
+      }
+    }).observe(rows, { childList: true, subtree: true, characterData: true });
   }
 
   function openEasel(id) {
@@ -268,6 +299,7 @@
     // (there whether they're on or not: an easel already open in a tab goes on working)
     window.ZiaEasels = { ...easelWindow, available: () => on, create: newEasel, capture: startEaselCapture, shot: takeEaselShot, show: showEaselLibrary, open: openEasel };
     safely("easels: screenshots", watchEaselPreviews);
+    safely("easels: address bar", watchEaselRows);
     watchPrefs(EASELS_PREF, sync);
     sync();
     window.addEventListener("unload", () => on && Services.obs.removeObserver(changed, "zia-easel-changed"));

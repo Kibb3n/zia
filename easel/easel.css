@@ -1,9 +1,11 @@
-/* An easel's page (index.html). Its sizes and colours are Arc's (NOTICE.md); the toolbar and the
-   canvas take the space's own colour, handed over by easel.js. */
+/* An easel's page (index.html). Its sizes and colours are Arc's (NOTICE.md); the toolbar, the
+   panels and the canvas take the easel's theme, the space's own colour unless another was
+   chosen, handed over by easel.js (themes.js). */
 :root {
   --accent: rgb(120, 120, 128);
-  --backdrop: rgb(40, 40, 46);
-  --veil: rgba(0, 0, 0, 0.5);
+  --backdrop: none;
+  --veil: transparent;
+  --mark: rgba(255, 255, 255, 0.13);
   --base: rgb(28, 28, 32);
   --ink: rgb(255, 255, 255);
   --pick: #7fb8d6;
@@ -27,8 +29,7 @@
   font: 14px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif;
 }
 :root[light] {
-  --backdrop: rgb(220, 220, 226);
-  --veil: rgba(255, 255, 255, 0.86);
+  --mark: rgba(0, 0, 0, 0.11);
   --base: rgb(255, 255, 255);
   --ink: rgb(0, 0, 0);
   --pick: #62b5d8;
@@ -91,12 +92,32 @@ button {
   inset: 0;
   overflow: auto;
   outline: none;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  /* (its edge isn't the page's: no going back a page from there) */
+  overscroll-behavior: contain;
   touch-action: pan-x pan-y;
 }
 #canvas {
   position: relative;
   overflow: clip;
+  background-position: var(--from, 0) var(--fall, 0);
+  background-size: var(--cell, 20px) var(--cell, 20px);
+
+  :root[data-pattern="dots"] & {
+    /* (a cell's dot is in its middle: shifted, so it's where the lines would cross) */
+    background-image: radial-gradient(circle, var(--mark) 1.1px, transparent 1.6px);
+    background-position: calc(var(--from, 0px) + var(--cell, 20px) / 2) calc(var(--fall, 0px) + var(--cell, 20px) / 2);
+  }
+  :root[data-pattern="grid"] & {
+    background-image: linear-gradient(to right, var(--mark) 1px, transparent 1px), linear-gradient(var(--mark) 1px, transparent 1px);
+  }
+  :root[data-pattern="lines"] & {
+    background-image: linear-gradient(var(--mark) 1px, transparent 1px);
+    background-size: auto calc(var(--cell, 20px) * 1.5);
+  }
+}
+#tab-ink {
+  color: oklch(from var(--accent) var(--tab-light, 0.8) min(c * 1.5, 0.17) h);
 }
 #world,
 #over {
@@ -118,6 +139,22 @@ button {
 }
 :root[data-tool="text"] #canvas {
   cursor: text;
+}
+:root[data-tool="hand"] #canvas,
+:root[panning] #canvas {
+  cursor: grab;
+}
+:root[panning] #canvas {
+  & * {
+    pointer-events: none;
+  }
+  &:active {
+    cursor: grabbing;
+  }
+}
+/* (the eraser has to know what it's over) */
+:root[data-tool="eraser"] #canvas .item {
+  pointer-events: auto;
 }
 
 /* ---------- text: Arc's four looks */
@@ -142,6 +179,10 @@ button {
   }
   &[data-font="mono"] {
     font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+    font-weight: 700;
+  }
+  &[data-font="hand"] {
+    font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Neue", cursive;
     font-weight: 700;
   }
   &[contenteditable] {
@@ -189,12 +230,23 @@ button {
     overflow: visible;
   }
 }
-.item:is(.arrow, .freehand):not([picked]) {
+.item:is(.arrow, .line, .freehand, [hollow]):not([picked]) {
   pointer-events: none;
 
   & path {
     pointer-events: stroke;
   }
+}
+/* (with a tool in hand that draws, the canvas takes every press) */
+:root:not([data-tool="pointer"], [data-tool="eraser"]) #canvas path,
+:root[panning] #canvas path {
+  pointer-events: none;
+}
+.item[locked] {
+  cursor: default;
+}
+.item[going] {
+  opacity: 0.25 !important;
 }
 .grip {
   fill: none;
@@ -205,6 +257,10 @@ button {
   display: block;
   width: 100%;
   height: 100%;
+
+  .image[round] & {
+    border-radius: 14px;
+  }
 }
 
 .item:is(.link, .capture) {
@@ -237,6 +293,11 @@ button {
     width: 100%;
     height: 100%;
     object-fit: cover;
+
+    /* (another easel's: its name is at its top) */
+    &.top {
+      object-position: top;
+    }
   }
   & .video {
     position: absolute;
@@ -265,6 +326,8 @@ button {
   padding: 0 17.5px 0 17px;
 
   & .site {
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
     width: 26px;
     height: 26px;
     border-radius: 5px;
@@ -374,6 +437,21 @@ button {
   &:is(.text, .link, .capture) {
     border-radius: 10px;
   }
+  &.one {
+    outline-width: 1px;
+    opacity: 0.7;
+  }
+  &.many {
+    outline: 1.5px dashed var(--pick);
+    outline-offset: 5px;
+
+    & .corner {
+      margin: -5px;
+    }
+  }
+  &.line {
+    outline: none;
+  }
   &.freehand,
   &.arrow {
     outline: none;
@@ -417,6 +495,39 @@ button {
   &[data-at$="e"] { right: -9px; }
   &[data-grab="nw"], &[data-grab="se"] { cursor: nwse-resize; }
   &[data-grab="ne"], &[data-grab="sw"] { cursor: nesw-resize; }
+}
+/* (a line's ends, taken hold of to turn it) */
+.corner.tip {
+  margin: -8px 0 0 -8px;
+  cursor: move;
+
+  .arrow > & {
+    margin: 0;
+  }
+}
+.corner.turner {
+  top: -36px;
+  left: calc(50% - 8px);
+  cursor: grab;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 13px;
+    left: 7.5px;
+    height: 22px;
+    border-inline-start: 1px solid color-mix(in srgb, var(--pick) 60%, transparent);
+    pointer-events: none;
+  }
+  .many > & {
+    margin: -5px 0 0;
+  }
+}
+.marquee {
+  position: absolute;
+  border: 1px solid var(--pick);
+  background: color-mix(in srgb, var(--pick) 12%, transparent);
+  pointer-events: none;
 }
 .guide {
   position: absolute;
@@ -465,6 +576,7 @@ button {
     &[data-font="serif"] { font-family: "New York", ui-serif, Georgia, serif; }
     &[data-font="wide"] { font-stretch: 150%; font-variation-settings: "wdth" 150; font-weight: 800; }
     &[data-font="mono"] { font-family: ui-monospace, Menlo, Consolas, monospace; }
+    &[data-font="hand"] { font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", cursive; }
   }
   & .icon {
     width: 14px;
@@ -482,7 +594,7 @@ button {
   width: 180px;
   height: 69px;
   padding: 11px 0;
-  margin: -84px 0 0 -90px;
+  margin: -114px 0 0 -90px;
   border-radius: 8px;
   background: var(--panel);
   box-shadow: var(--panel-shadow);
@@ -541,12 +653,29 @@ button {
   }
 }
 
-/* ---------- the toolbar */
-#tools {
+/* ---------- the smaller icons, drawn in the page (glyphs.js) */
+.glyph {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* ---------- the toolbar, and undo and zoom in the other corner */
+#tools,
+#view {
   position: absolute;
   left: 16px;
   bottom: 16px;
   z-index: 2;
+  max-width: calc(100% - 32px);
+  overflow: auto hidden;
+  scrollbar-width: none;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -565,8 +694,22 @@ button {
     background: var(--tool-line);
   }
 }
+#view {
+  left: auto;
+  right: 16px;
+
+  /* (no room for the two side by side) */
+  @media (max-width: 940px) {
+    bottom: 68px;
+  }
+  & .glyph {
+    width: 18px;
+    height: 18px;
+  }
+}
 .tool {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -599,6 +742,210 @@ button {
   &:is(:hover, [aria-pressed="true"]) .key {
     opacity: 1;
   }
+  &:disabled {
+    opacity: 0.35;
+    background: none;
+  }
+  &.number {
+    width: 48px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- the Style and Theme panels (panels.js) */
+.panel {
+  position: absolute;
+  left: 16px;
+  bottom: 70px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 218px;
+  max-height: calc(100% - 86px);
+  padding: 12px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: 12px;
+  color: var(--tool-ink);
+  background: var(--tool-bar);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--tool-ink) 16%, transparent), 0 6px 20px rgba(0, 0, 0, 0.22);
+
+  &[hidden] {
+    display: none;
+  }
+  & .row {
+    flex: none;
+  }
+  & .row-name {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.72;
+  }
+}
+#look {
+  z-index: 3;
+  width: 316px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.choice {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tool-ink) 7%, transparent);
+
+  & .glyph {
+    width: 18px;
+    height: 18px;
+  }
+  &:hover {
+    background: var(--tool-hover);
+  }
+  &[aria-pressed="true"] {
+    background: var(--tool-picked);
+
+    :root[light] & {
+      color: #fff;
+    }
+  }
+  &.wordy {
+    width: auto;
+    padding: 0 10px;
+    font-weight: 500;
+  }
+  &[data-font="serif"] { font-family: "New York", ui-serif, Georgia, serif; }
+  &[data-font="wide"] { font-stretch: 150%; font-variation-settings: "wdth" 150; font-weight: 800; }
+  &[data-font="mono"] { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  &[data-font="hand"] { font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", cursive; }
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(7, 20px);
+  gap: 7px 9px;
+}
+.swatch {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool-ink) 28%, transparent);
+
+  &:hover {
+    scale: 1.12;
+  }
+  &[aria-pressed="true"] {
+    outline: 2px solid var(--pick);
+    outline-offset: 1.5px;
+  }
+  &.empty {
+    background: linear-gradient(to top right, transparent 46%, #f53714 46% 54%, transparent 54%);
+  }
+  &.as-stroke {
+    background: linear-gradient(to right, var(--tool-ink) 50%, transparent 50%);
+  }
+  &.own {
+    background: var(--dot, conic-gradient(#f53714, #ffd335, #34e895, #00c7f3, #3139fb, #c0009f, #f53714));
+  }
+}
+/* (a colour of one's own: the whole of what it's in opens the computer's picker) */
+.panel input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+.slide input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--tool-picked);
+}
+.themes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 6px;
+}
+.theme {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+
+  & .theme-face {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 40px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool-ink) 20%, transparent);
+  }
+  & .theme-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &[aria-pressed="true"] .theme-face {
+    outline: 2px solid var(--pick);
+    outline-offset: 1.5px;
+  }
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+
+  & input {
+    margin: 0;
+  }
+}
+.first-look {
+  flex: none;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--tool-hover);
+
+  &:hover:not(:disabled) {
+    background: var(--tool-picked);
+
+    :root[light] & {
+      color: #fff;
+    }
+  }
+  &:disabled {
+    background: none;
+    font-weight: 500;
+    opacity: 0.6;
+  }
+}
+:root[quiet] :is(#tools, #view, .panel, .pill, .colors) {
+  display: none;
 }
 
 /* ---------- questions */
@@ -692,6 +1039,35 @@ button {
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
 }
+.ask.keys {
+  width: 760px;
+  padding: 26px 28px;
+
+  & .key-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px 28px;
+  }
+  & h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.6;
+  }
+}
+.key-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 12.5px;
+
+  & .key-hint {
+    opacity: 0.65;
+    text-align: end;
+    white-space: nowrap;
+  }
+}
 .ribbon {
   position: absolute;
   top: 26px;
@@ -711,12 +1087,20 @@ button {
 /* ---------- drawn for a picture of itself, and an easel that's gone */
 :root[still] {
   & #tools,
+  & #view,
+  & .panel,
   & #over,
   & .capture-bar {
     display: none;
   }
   & #scroller {
-    scrollbar-width: none;
+    overflow: hidden;
+  }
+}
+:root[clear] {
+  & body,
+  & #canvas {
+    background: none;
   }
 }
 .still-frame {

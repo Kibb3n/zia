@@ -1,12 +1,17 @@
 // An easel's page: the canvas, its tools and everything on it. Sizes, colours and keys are Arc's,
 // as measured for Cra (NOTICE.md). The easel itself is a plain object, saved as JSON by
-// EaselStore.sys.mjs; x is measured from the middle of the canvas, so an easel stays centred
-// however wide the page is, and y from its top.
-const { EaselStore: store, EASEL_CHANGED } = ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=1");
+// EaselStore.sys.mjs; x is measured from the title's middle, so an easel is centred however wide
+// the page is, and y from a little over the title. The canvas goes on every way from there.
+import { GRID, dressOf, lookOf } from "./themes.js";
+import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, lineOf, middleOf, routeOf, smooth, solidOf, spun, wayOf } from "./shapes.js";
+import { CAN, lookRows, styleOf, styleRows } from "./panels.js";
+import { glyph, hasGlyph } from "./glyphs.js";
+
+const { EaselStore: store, EASEL_CHANGED } = ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=2");
 
 const id = location.hash.slice(1);
 // (drawn without its tools, for a picture of it: exporting, and the Library's cover)
-const still = location.search === "?still";
+const still = location.search.startsWith("?still");
 // (asked for each time: a tab can be dragged to another window)
 const browserWindow = () => window.browsingContext.topChromeWindow;
 const isMac = AppConstants().platform === "macosx";
@@ -18,19 +23,20 @@ const world = $("#world");
 const over = $("#over");
 const titleBox = $("#title");
 root.toggleAttribute("still", still);
+root.toggleAttribute("clear", location.search === "?still&clear");
 
 function AppConstants() {
   return ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs").AppConstants;
 }
 
-const CANVAS_HEIGHT = 2436;
+const ROOM = 4000; // past the furthest thing on the canvas, every way
 const TITLE = { width: 894, top: 52, size: 34 };
 const TEXT = { size: 18, step: 4, min: 10, max: 96 };
 const PLACED = 200;
 const LINK = { w: 459, h: 324 };
 const SNAP = 6;
 const SMALLEST = 16;
-const FONTS = ["standard", "serif", "wide", "mono"];
+const FONTS = ["standard", "serif", "wide", "mono", "hand"];
 const PALETTES = {
   vibrant: {
     gray: "#BBBBBB", pink: "#FF994E", red: "#F53714", yellow: "#FFD335", lightGreen: "#34E895", darkGreen: "#107A00",
@@ -49,27 +55,56 @@ const COLOR_NAMES = {
   black: "Black", white: "White", gray: "Gray", pink: "Pink", red: "Red", yellow: "Yellow", lightGreen: "Light green",
   darkGreen: "Dark green", lightBlue: "Light blue", darkBlue: "Dark blue", purple: "Purple",
 };
-const FIRST_COLOR = { rectangle: "lightGreen", ellipse: "red", arrow: "lightBlue", freehand: "black" };
+const FIRST_COLOR = { rectangle: "lightGreen", ellipse: "red", diamond: "yellow", arrow: "lightBlue", line: "black", freehand: "black" };
+// [name, label, its key, and the number that picks it too, as in Excalidraw]
 const TOOLS = [
-  ["pointer", "Select", "v"], ["image", "Image", "i"], ["text", "Text", "t"], ["ellipse", "Ellipse", "o"],
-  ["rectangle", "Rectangle", "r"], ["arrow", "Arrow", "a"], ["freehand", "Draw", "p"],
+  ["pointer", "Select", "v", "1"], ["hand", "Move around (or hold Space)", "h"], ["image", "Image", "i", "9"], ["text", "Text", "t", "8"], ["ellipse", "Ellipse", "o", "4"],
+  ["rectangle", "Rectangle", "r", "2"], ["diamond", "Diamond", "d", "3"], ["line", "Line", "l", "6"], ["arrow", "Arrow", "a", "5"], ["freehand", "Draw", "p", "7"], ["eraser", "Eraser", "e", "0"],
 ];
+const PASSING = new Set(["pointer", "hand", "eraser"]); // tools that draw nothing
 const icon = (name) => `chrome://sine/content/zia/easel/icons/${name}.svg`;
 
 let easel;
 let dark = true;
 let zoom = 1;
 let tool = "pointer";
-let picked = null; // an item's id, or "title"
+let picked = null; // an item's id when it's the only one picked, or "title"
+const picks = new Set(); // the ids of all the items picked
+let keepTool = false; // a tool stays in hand once it has drawn something
+let spaceHeld = false;
 let editing = null;
-let half = 0; // from the canvas's middle to its edge, on the canvas
+let half = 0; // from the canvas's left edge to where x is 0, on the canvas
+let rise = 0; // and from its top to where y is 0
 const undone = [];
 const done = [];
 const drawn = new Map(); // an item's id: its element
 
 const itemOf = (which) => easel.items.find((item) => item.id === which);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const pickedItems = () => easel.items.filter((item) => picks.has(item.id));
+// what's picked, set: nothing, "title", or items by id, each with the rest of its group
+function choose(which) {
+  picks.clear();
+  const ids = which && which !== "title" ? [which].flat() : [];
+  const groups = new Set(ids.map((one) => itemOf(one)?.group).filter(Boolean));
+  for (const item of easel.items) {
+    if (ids.includes(item.id) || groups.has(item.group)) {
+      picks.add(item.id);
+    }
+  }
+  picked = which === "title" ? "title" : picks.size === 1 ? [...picks][0] : null;
+}
+// the box round some things, turned or not
+function around(things) {
+  const boxes = things.map(boundsOf);
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return { x, y, w: Math.max(...boxes.map((box) => box.x + box.w)) - x, h: Math.max(...boxes.map((box) => box.y + box.h)) - y };
+}
 const colorOf = (name, isDark = dark) => {
+  if (/^#[0-9a-f]{6}$/i.test(name)) {
+    return name;
+  }
   if (name === "black" || name === "white") {
     return (name === "black") === isDark ? "#FFFFFF" : "#000000";
   }
@@ -101,23 +136,54 @@ function iconImage(name) {
   return make("img", "icon", { src: icon(name), alt: "", draggable: "false" });
 }
 
-// ---------- The space's colours, as the window has them
+// ---------- The easel's theme: by default the space's own colours, as the window has them
+let space = { dark: true, backdrop: "", accent: "" };
+let worn = "";
 function wear() {
   const theirs = browserWindow().document.documentElement;
-  const look = browserWindow().getComputedStyle(theirs);
   const says = theirs.getAttribute("zen-should-be-dark-mode");
+  const valueOf = (el, name) => (el && browserWindow().getComputedStyle(el).getPropertyValue(name).trim()) || "";
+  space = {
+    dark: theirs.hasAttribute("zia-light") ? false : says ? says === "true" : matchMedia("(prefers-color-scheme: dark)").matches,
+    // (the space's gradient is on the element Zen paints it with; the window itself only has a grey)
+    backdrop: valueOf(paintOf(theirs.ownerDocument), "--zen-main-browser-background") || valueOf(theirs, "--zen-main-browser-background") || "transparent",
+    accent: valueOf(theirs, "--zen-primary-color") || "rgb(120, 120, 128)",
+  };
+  const look = lookOf(easel);
+  const dress = dressOf(look, space);
+  const now = JSON.stringify([dress, look.pattern, space.dark]);
+  if (now === worn) {
+    return;
+  }
+  worn = now;
   const wasDark = dark;
-  dark = theirs.hasAttribute("zia-light") ? false : says ? says === "true" : matchMedia("(prefers-color-scheme: dark)").matches;
+  dark = dress.dark;
   root.toggleAttribute("light", !dark);
-  for (const [mine, name] of [["--backdrop", "--zen-main-browser-background"], ["--accent", "--zen-primary-color"]]) {
-    const value = look.getPropertyValue(name).trim();
-    if (value) {
-      root.style.setProperty(mine, value);
-    }
+  root.dataset.pattern = look.pattern;
+  for (const name of ["backdrop", "veil", "accent"]) {
+    root.style.setProperty(`--${name}`, dress[name]);
+  }
+  if (!still) {
+    colorTab();
   }
   if (easel && dark !== wasDark) {
     render();
   }
+}
+const paintOf = (doc) => doc.getElementById("zen-browser-background");
+
+// The tab's icon, in the easel's colour as a site's is in its own: a plain grey one left the open
+// tab without the glow others have (it's taken from the icon), and looked asleep. As light as
+// the sidebar needs, whatever the easel is.
+const SQUIGGLE = "M2.2 6.6C3.6 4.4 6 2.2 7 3c1.300 1-3.600 5.500-2.700 6.500 1 1.100 5-4.900 6.300-3.900 1.200.9-3.100 5-2.200 6 .9.900 3.200-2.400 4.300-1.700.8.500-.1 1.700.3 2.100.300.300.700.200 1-.1";
+function colorTab() {
+  root.style.setProperty("--tab-light", space.dark ? 0.8 : 0.52);
+  const swatch = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  swatch.fillStyle = getComputedStyle($("#tab-ink")).color;
+  swatch.fillRect(0, 0, 1, 1);
+  const [r, g, b] = swatch.getImageData(0, 0, 1, 1).data;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 16 16" fill="none" stroke="rgb(${r}, ${g}, ${b})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${SQUIGGLE}"/></svg>`;
+  $("link[rel=icon]").href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 let followed = null; // the window whose colours these are, and what tells of their changing
@@ -131,11 +197,15 @@ function followWindow() {
   followed = now;
   colors = new now.MutationObserver(() => requestAnimationFrame(wear));
   colors.observe(now.document.documentElement, { attributes: true, attributeFilter: ["style", "zia-light", "zen-should-be-dark-mode"] });
+  const paint = paintOf(now.document);
+  if (paint) {
+    colors.observe(paint, { attributes: true, attributeFilter: ["style"] });
+  }
   wear();
 }
 
 // ---------- Undo: the easel as it was before each step
-const KEPT = ["title", "titleFont", "titleSize", "palette", "thumbnail", "items"];
+const KEPT = ["title", "titleFont", "titleSize", "palette", "thumbnail", "look", "items"];
 const snapshot = () => JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, easel[key]])));
 
 function step(before) {
@@ -163,9 +233,10 @@ function travel(from, to) {
   for (const key of KEPT) {
     easel[key] = then[key];
   }
-  if (picked !== "title" && !itemOf(picked)) {
-    picked = null;
+  if (picked !== "title") {
+    choose([...picks]);
   }
+  wear();
   changed();
 }
 const undo = () => travel(done, undone);
@@ -175,6 +246,8 @@ let saveTimer = 0;
 let coverTimer = 0;
 function changed() {
   render();
+  showView();
+  showLook();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 300);
   clearTimeout(coverTimer);
@@ -192,25 +265,35 @@ const viewHeight = () => scroller.clientHeight / zoom;
 
 function toWorld(event) {
   const box = canvas.getBoundingClientRect();
-  return { x: (event.clientX - box.left) / zoom - half, y: (event.clientY - box.top) / zoom };
+  return { x: (event.clientX - box.left) / zoom - half, y: (event.clientY - box.top) / zoom - rise };
 }
 function middleOfView() {
-  return { x: (scroller.scrollLeft + scroller.clientWidth / 2) / zoom - half, y: (scroller.scrollTop + scroller.clientHeight / 2) / zoom };
+  return { x: (scroller.scrollLeft + scroller.clientWidth / 2) / zoom - half, y: (scroller.scrollTop + scroller.clientHeight / 2) / zoom - rise };
 }
 
-// as wide as the page, wider for what lies past its edges, and down past the lowest thing on it
+// Open on every side: room past the furthest things on it, which grows as they're put further out.
+// Drawn for a picture of itself, only as much as is on it.
 function sizeCanvas() {
-  const reach = Math.max(0, ...easel.items.map((item) => Math.max(-item.x, item.x + item.w))) + 40;
-  const now = Math.max(viewWidth() / 2, reach);
-  const height = Math.max(CANVAS_HEIGHT, viewHeight(), ...easel.items.map((item) => item.y + item.h + 400));
+  const boxes = easel.items.map(boundsOf);
+  const [across, up] = still ? [60, 0] : [Math.max(ROOM, viewWidth()), Math.max(ROOM, viewHeight())];
+  const now = Math.max(TITLE.width / 2, ...boxes.map((box) => Math.max(-box.x, box.x + box.w))) + across;
+  const above = Math.max(0, ...boxes.map((box) => (still && box.y < 0 ? 60 : 0) - box.y)) + up;
+  const below = Math.max(TITLE.top + titleBox.offsetHeight, ...boxes.map((box) => box.y + box.h)) + (still ? 60 : up);
   canvas.style.width = `${now * 2 * zoom}px`;
-  canvas.style.height = `${height * zoom}px`;
-  world.style.transform = `translateX(${now * zoom}px) scale(${zoom})`;
-  over.style.transform = `translateX(${now * zoom}px)`;
-  if (now !== half) {
-    const moved = half ? (now - half) * zoom : now * zoom - scroller.clientWidth / 2;
-    half = now;
-    scroller.scrollLeft += moved;
+  canvas.style.height = `${(above + below) * zoom}px`;
+  world.style.transform = `translate(${now * zoom}px, ${above * zoom}px) scale(${zoom})`;
+  over.style.transform = `translate(${now * zoom}px, ${above * zoom}px)`;
+  // (the pattern: from the middle out, and thinned as it's zoomed away from)
+  const cell = GRID * zoom * (zoom < 0.4 ? 5 : 1);
+  canvas.style.setProperty("--cell", `${cell}px`);
+  canvas.style.setProperty("--from", `${(now * zoom) % cell}px`);
+  canvas.style.setProperty("--fall", `${(above * zoom) % cell}px`);
+  // what's in view stays where it is as the room round it changes; at first, the title at the top
+  const by = half ? [now - half, above - rise] : [now - viewWidth() / 2, above];
+  half = now;
+  rise = above;
+  if (!still && (by[0] || by[1])) {
+    scroller.scrollBy({ left: by[0] * zoom, top: by[1] * zoom, behavior: "instant" });
   }
 }
 
@@ -222,59 +305,53 @@ function setZoom(to, at = null) {
   const box = scroller.getBoundingClientRect();
   const x = at ? at.clientX - box.left : box.width / 2;
   const y = at ? at.clientY - box.top : box.height / 2;
-  const point = { x: (scroller.scrollLeft + x) / zoom - half, y: (scroller.scrollTop + y) / zoom };
+  const point = { x: (scroller.scrollLeft + x) / zoom - half, y: (scroller.scrollTop + y) / zoom - rise };
   zoom = next;
   sizeCanvas();
   scroller.scrollLeft = (point.x + half) * zoom - x;
-  scroller.scrollTop = point.y * zoom - y;
+  scroller.scrollTop = (point.y + rise) * zoom - y;
   place();
+  showView();
 }
 
-// ---------- Drawing
-function smooth(points) {
-  const at = ([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
-  if (points.length < 3) {
-    return `M${at(points[0])}L${at(points.at(-1))}`;
-  }
-  let path = `M${at(points[0])}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [x, y] = points[i];
-    const [nx, ny] = points[i + 1];
-    path += `Q${at([x, y])} ${at([(x + nx) / 2, (y + ny) / 2])}`;
-  }
-  return `${path}L${at(points.at(-1))}`;
+// all of it in view, or what's picked
+function zoomToFit() {
+  const boxes = picks.size ? pickedItems() : [boxOf("title"), ...easel.items];
+  const box = around(boxes);
+  setZoom(clamp(Math.min((scroller.clientWidth - 80) / box.w, (scroller.clientHeight - 80) / box.h), 0.1, picks.size ? 2 : 1));
+  scroller.scrollLeft = (box.x + box.w / 2 + half) * zoom - scroller.clientWidth / 2;
+  scroller.scrollTop = (box.y + box.h / 2 + rise) * zoom - scroller.clientHeight / 2;
 }
 
-// an arrow's head: two flares at 45° back from its end, along the way the line arrives there
-function flares(points) {
-  const end = points.at(-1);
-  let length = 0;
-  for (let i = 1; i < points.length; i++) {
-    length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-  }
-  const from = points.findLast(([x, y]) => Math.hypot(x - end[0], y - end[1]) > 12) || points[0];
-  const angle = Math.atan2(end[1] - from[1], end[0] - from[0]);
-  const size = Math.min(32, 0.3 * length);
-  const flare = (turn) => [end[0] - size * Math.cos(angle + turn), end[1] - size * Math.sin(angle + turn)];
-  const [a, b] = [flare(Math.PI / 4), flare(-Math.PI / 4)];
-  return `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${end[0]} ${end[1]}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
-}
+// ---------- Drawing (the shapes themselves are shapes.js's)
+const strokeOf = (item) => (WIDTHS[item.width] || WIDTHS.medium) * (item.type === "freehand" ? 1.6 : 1);
 
 function drawShape(el, item) {
   const color = colorOf(item.color);
+  const width = strokeOf(item);
+  const pen = { fill: "none", stroke: color, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" };
+  const dash = dashOf(item.dash, width);
   const svg = drawSvg("svg", { width: item.w, height: item.h });
-  if (item.type === "rectangle") {
-    svg.append(drawSvg("rect", { width: item.w, height: item.h, fill: color, "fill-opacity": 0.75, stroke: color, "stroke-width": 2.5 }));
-  } else if (item.type === "ellipse") {
-    svg.append(drawSvg("ellipse", { cx: item.w / 2, cy: item.h / 2, rx: item.w / 2, ry: item.h / 2, fill: color, "fill-opacity": 0.75, stroke: color, "stroke-width": 2.5 }));
+  const hollow = item.fill === "none";
+  if (SOLIDS.has(item.type)) {
+    const { area, edge, hatching } = solidOf(item, width);
+    const fill = hollow ? null : item.fill && item.fill !== "same" ? colorOf(item.fill) : color;
+    if (hollow) {
+      svg.append(drawSvg("path", { d: area, class: "grip" }));
+    } else if (hatching) {
+      // (what's between the lines can still be taken hold of)
+      svg.append(drawSvg("path", { d: area, fill: "transparent" }), drawSvg("path", { d: hatching, ...pen, stroke: fill, "stroke-width": Math.max(1, width * 0.6) }));
+    } else {
+      svg.append(drawSvg("path", { d: area, fill, "fill-opacity": 0.75 }));
+    }
+    svg.append(drawSvg("path", { d: edge, ...pen, ...(dash ? { "stroke-dasharray": dash } : { "stroke-linejoin": item.round ? "round" : "miter" }) }));
   } else {
-    const d = item.type === "arrow" ? smooth(item.paths[0]) + flares(item.paths[0]) : item.paths.map(smooth).join("");
+    const { path, ends } = LINES.has(item.type) ? lineOf(item) : { path: item.paths.map(smooth).join(""), ends: [] };
     // (a wider, unseen line under it, so a thin one is easy to take hold of)
-    svg.append(
-      drawSvg("path", { d, class: "grip" }),
-      drawSvg("path", { d, fill: "none", stroke: color, "stroke-width": item.type === "arrow" ? 2.5 : 4, "stroke-linecap": "round", "stroke-linejoin": "round" })
-    );
+    svg.append(drawSvg("path", { d: path, class: "grip" }), drawSvg("path", { d: path, ...pen, ...(dash ? { "stroke-dasharray": dash } : {}) }));
+    svg.append(...ends.map((end) => drawSvg("path", { d: end.path, ...pen, ...(end.filled ? { fill: color } : {}) })));
   }
+  el.toggleAttribute("hollow", hollow);
   el.replaceChildren(svg);
 }
 
@@ -286,6 +363,8 @@ function dressText(el, font, size) {
 function drawText(el, item) {
   dressText(el, item.font, item.size);
   el.style.width = item.fixed ? `${item.w}px` : "";
+  el.style.color = item.color ? colorOf(item.color) : "";
+  el.style.textAlign = item.align || "";
   if (editing !== item.id && el.textContent !== item.text) {
     el.textContent = item.text;
   }
@@ -302,6 +381,7 @@ function drawPicture(el, item) {
     img.src = src;
   }
   img.alt = item.alt || "";
+  el.toggleAttribute("round", !!item.round);
 }
 
 const hostOf = (url) => {
@@ -315,6 +395,30 @@ const hostOf = (url) => {
 const siteIcon = (item) => (item.icon ? store.pictureUrl(easel.id, item.icon) : `page-icon:${item.url}`);
 const VIDEO_HOSTS = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|twitch\.tv|dailymotion\.com)$/;
 
+// ---------- Links to other easels: a card with the other's cover and name, as they are now
+let others = []; // every easel, as the store's list has them
+async function readOthers() {
+  others = await store.list();
+}
+function drawEaselLink(el, item) {
+  const other = others.find((one) => one.id === item.easel);
+  const name = other?.title || "Deleted easel";
+  const cover = other?.cover ? store.pictureUrl(other.id, other.cover) : "";
+  const top = el.querySelector(".link-picture");
+  let img = top.querySelector(".cover");
+  if (!cover) {
+    img?.remove();
+  } else if (img?.src !== cover) {
+    img ??= make("img", "cover top", { alt: "", draggable: "false" });
+    img.src = cover;
+    top.append(img);
+  }
+  el.querySelector(".site").src = icon("easel");
+  el.querySelector(".name").textContent = name;
+  el.querySelector("[data-act=open]").hidden = !other;
+  el.title = name;
+}
+
 function drawLink(el, item) {
   if (!el.firstChild) {
     const bar = make("div", "link-bar");
@@ -322,6 +426,10 @@ function drawLink(el, item) {
     open.append(iconImage("open"));
     bar.append(make("img", "site", { alt: "", draggable: "false" }), make("span", "name"), open);
     el.append(make("div", "link-picture"), bar);
+  }
+  if (item.easel) {
+    drawEaselLink(el, item);
+    return;
   }
   const top = el.querySelector(".link-picture");
   if (item.file && !top.querySelector(".cover")) {
@@ -366,7 +474,7 @@ function drawCapture(el, item) {
 }
 
 const DRAW = {
-  rectangle: drawShape, ellipse: drawShape, arrow: drawShape, freehand: drawShape,
+  rectangle: drawShape, ellipse: drawShape, diamond: drawShape, arrow: drawShape, line: drawShape, freehand: drawShape,
   text: drawText, image: drawPicture, link: drawLink, capture: drawCapture,
 };
 
@@ -386,6 +494,11 @@ function render() {
   }
   easel.items.forEach((item, index) => {
     let el = drawn.get(item.id);
+    // (a link that turned out to be a picture is made anew)
+    if (el && !el.classList.contains(item.type)) {
+      el.remove();
+      el = null;
+    }
     if (!el) {
       el = make("div", `item ${item.type}`, { "data-id": item.id });
       drawn.set(item.id, el);
@@ -399,6 +512,9 @@ function render() {
       el.style.width = `${item.w}px`;
       el.style.height = `${item.h}px`;
     }
+    el.style.rotate = item.turn ? `${item.turn}deg` : "";
+    el.style.opacity = item.opacity ? item.opacity / 100 : "";
+    el.toggleAttribute("locked", !!item.locked);
     DRAW[item.type](el, item);
     if (item.type === "text") {
       item.w = el.offsetWidth;
@@ -419,10 +535,12 @@ function boxOf(which) {
   }
   return itemOf(which);
 }
-const RESIZES = new Set(["image", "rectangle", "ellipse", "capture", "text"]);
-const FROM_EDGES = { rectangle: ["n", "e", "s", "w"], ellipse: ["n", "e", "s", "w"], text: ["e", "w"] };
+const RESIZES = new Set(["image", "rectangle", "ellipse", "diamond", "freehand", "capture", "text"]);
+const ALL_EDGES = ["n", "e", "s", "w"];
+const FROM_EDGES = { rectangle: ALL_EDGES, ellipse: ALL_EDGES, diamond: ALL_EDGES, text: ["e", "w"] };
 
-function put(el, { x, y, w, h }) {
+function put(el, { x, y, w, h, turn }) {
+  el.style.rotate = turn ? `${turn}deg` : "";
   el.style.left = `${x * zoom}px`;
   el.style.top = `${y * zoom}px`;
   if (w !== undefined) {
@@ -437,7 +555,7 @@ function place() {
     return;
   }
   for (const [which, el] of drawn) {
-    el.toggleAttribute("picked", which === picked);
+    el.toggleAttribute("picked", picks.has(which));
   }
   const parts = [];
   const box = picked && boxOf(picked);
@@ -452,20 +570,48 @@ function place() {
         outline.append(make("div", "corner", picked === "title" ? { "data-at": corner } : { "data-at": corner, "data-grab": corner }));
       }
     }
-    parts.push(outline);
-    if (type === "text") {
-      parts.push(textButtons(box));
-    } else if (FIRST_COLOR[type] && !drag) {
-      parts.push(colorButtons(box));
+    if (LINES.has(type)) {
+      const way = wayOf(box);
+      for (const [end, [x, y]] of [["start", way[0]], ["end", way.at(-1)]]) {
+        const dot = make("div", "corner tip", { "data-grab": end });
+        dot.style.left = `${x * zoom}px`;
+        dot.style.top = `${y * zoom}px`;
+        outline.append(dot);
+      }
+    } else if (picked !== "title" && !box.live) {
+      outline.append(turner());
     }
+    parts.push(outline);
+    // (what's over the thing itself is for when the Style panel is shut; the title has only this)
+    if (type === "text" && (picked === "title" || !styleOpen)) {
+      parts.push(textButtons({ ...box, ...boundsOf(box) }));
+    } else if (FIRST_COLOR[type] && !drag && !styleOpen) {
+      parts.push(colorButtons({ ...box, ...boundsOf(box) }));
+    }
+  } else if (picks.size > 1) {
+    const items = pickedItems();
+    parts.push(...items.map((item) => put(make("div", "outline one"), item)));
+    const outline = put(make("div", "outline many"), around(items));
+    for (const corner of ["nw", "ne", "sw", "se"]) {
+      outline.append(make("div", "corner", { "data-at": corner, "data-grab": corner }));
+    }
+    outline.append(turner());
+    parts.push(outline);
+  }
+  if (drag?.kind === "marquee" && drag.box) {
+    parts.push(put(make("div", "marquee"), drag.box));
   }
   for (const guide of guides) {
     const upright = guide.axis === "x";
     parts.push(put(make("div", `guide ${upright ? "upright" : "level"}`), upright ? { x: guide.at, y: guide.from, w: 0, h: guide.to - guide.from } : { x: guide.from, y: guide.at, w: guide.to - guide.from, h: 0 }));
   }
   over.replaceChildren(...parts);
+  showStyle();
   placeLives();
 }
+
+// what's taken hold of to turn it
+const turner = () => make("div", "corner turner", { "data-grab": "turn", title: "Rotate (double-click to straighten)" });
 
 function textButtons(box) {
   const pill = make("div", "pill", { role: "toolbar", "aria-label": "Text" });
@@ -499,7 +645,7 @@ function colorButtons(box) {
     picker.append(line);
   }
   put(picker, { x: box.x + box.w / 2, y: box.y });
-  picker.toggleAttribute("below", box.y * zoom - scroller.scrollTop < 84);
+  picker.toggleAttribute("below", (box.y + rise) * zoom - scroller.scrollTop < 114);
   picker.style.setProperty("--tall", `${box.h * zoom}px`);
   return picker;
 }
@@ -516,7 +662,7 @@ over.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.color) {
-    change(() => (itemOf(picked).color = button.dataset.color));
+    setStyle("color", button.dataset.color);
     return;
   }
   change(() => {
@@ -536,15 +682,207 @@ function pick(which) {
   if (editing && editing !== which) {
     stopEditing();
   }
-  picked = which;
+  choose(which);
   place();
 }
 
+// ---------- The Style panel: how what's picked looks, or what the tool in hand will draw
+const STYLE_OPEN = "zia.easels.style-open";
+const PEN = "zia.easels.pen";
+const stylePanel = $("#style");
+const lookPanel = $("#look");
+let styleOpen = Services.prefs.getBoolPref(STYLE_OPEN, true);
+let adjusting = null; // the easel before a slider or a color began to be dragged
+
+// what each kind of thing was last given, for the next one drawn
+const pen = (() => {
+  try {
+    return JSON.parse(Services.prefs.getStringPref(PEN, "{}")) || {};
+  } catch (err) {
+    return {};
+  }
+})();
+const penOf = (type) => ({ ...(FIRST_COLOR[type] ? { color: FIRST_COLOR[type] } : {}), ...pen[type] });
+
+// what the panel is for: the items picked, or one yet to be drawn
+const styled = () => (picks.size ? pickedItems() : PASSING.has(tool) || tool === "image" ? [] : [{ type: tool, ...penOf(tool) }]);
+
+let styleShown = "";
+function showStyle() {
+  // (as it was while something's dragged)
+  if (adjusting || drag || !easel) {
+    return;
+  }
+  const items = styleOpen ? styled() : [];
+  const keys = new Set(items.flatMap((item) => CAN[item.type]));
+  const value = (key) => {
+    const all = items.filter((item) => CAN[item.type].includes(key)).map((item) => styleOf(item, key));
+    return all.every((one) => one === all[0]) ? all[0] : undefined;
+  };
+  const what = {
+    keys, value, count: picks.size, grouped: picks.size > 0 && isGroup(),
+    paint: { colorOf, dark, names: COLOR_NAMES },
+  };
+  const now = JSON.stringify([[...keys].map((key) => [key, value(key)]), what.count, what.grouped, dark, easel.palette]);
+  stylePanel.hidden = !items.length || !(keys.size || picks.size);
+  if (stylePanel.hidden || now === styleShown) {
+    return;
+  }
+  styleShown = now;
+  refill(stylePanel, styleRows(what));
+}
+// (the keyboard stays where it was in a panel that's drawn again)
+function refill(panel, rows) {
+  const { set, value, look, act } = panel.contains(document.activeElement) ? document.activeElement.dataset : {};
+  const top = panel.scrollTop;
+  panel.replaceChildren(...rows);
+  panel.scrollTop = top;
+  if (set || look || act) {
+    [...panel.querySelectorAll("button, input")].find((one) => one.dataset.set === set && one.dataset.value === value && one.dataset.look === look && one.dataset.act === act)?.focus({ preventScroll: true });
+  }
+}
+
+function setStyle(key, value, live = false) {
+  const before = adjusting ?? snapshot();
+  const can = (type) => CAN[type].includes(key);
+  const items = pickedItems().filter((item) => can(item.type));
+  for (const item of items) {
+    item[key] = value;
+  }
+  if (live) {
+    adjusting = before;
+    render();
+    return;
+  }
+  adjusting = null;
+  const types = picks.size ? new Set(items.map((item) => item.type)) : can(tool) ? [tool] : [];
+  for (const type of types) {
+    pen[type] = { ...pen[type], [key]: value };
+  }
+  Services.prefs.setStringPref(PEN, JSON.stringify(pen));
+  step(before);
+  showStyle();
+}
+
+for (const panel of [stylePanel, lookPanel]) {
+  panel.addEventListener("mousedown", (event) => {
+    // (typing goes on, and the canvas keeps the keys)
+    if (event.target.closest("button")) {
+      event.preventDefault();
+    }
+  });
+}
+stylePanel.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button?.dataset.set) {
+    setStyle(button.dataset.set, JSON.parse(button.dataset.value));
+  } else if (button) {
+    ACTS[button.dataset.act]();
+  }
+});
+const inputValue = (input) => (input.type === "range" ? Number(input.value) : input.value);
+stylePanel.addEventListener("input", (event) => {
+  setStyle(event.target.dataset.set, inputValue(event.target), true);
+  const number = event.target.closest(".row").querySelector("output");
+  if (number) {
+    number.textContent = `${event.target.value}%`;
+  }
+});
+stylePanel.addEventListener("change", (event) => setStyle(event.target.dataset.set, inputValue(event.target)));
+
+const ACTS = {
+  duplicate, trash: removePicked, group: groupPicked, ungroup: ungroupPicked, lock: lockPicked,
+  back: () => restack("back"), backward: () => restack("backward"), forward: () => restack("forward"), front: () => restack("front"),
+  ...Object.fromEntries(["alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "spreadAcross", "spreadDown"].map((name) => [name, () => lineUp(name)])),
+};
+
+// ---------- The Theme panel
+const LOOK = "zia.easels.look";
+function toggleLook(open = lookPanel.hidden) {
+  lookPanel.hidden = !open;
+  bar.querySelector("[data-act=theme]").setAttribute("aria-pressed", open);
+  if (open) {
+    showLook();
+  }
+  placeLives();
+}
+function showLook() {
+  if (lookPanel.hidden || adjusting) {
+    return;
+  }
+  const look = lookOf(easel);
+  const first = JSON.stringify(lookOf({ look: store.firstLook() }));
+  refill(lookPanel, lookRows({ look, space, palette: easel.palette === "chill" ? "chill" : "vibrant", gridSnap: !!easel.gridSnap, isFirst: first === JSON.stringify(look) }));
+}
+function setLook(key, value, live = false) {
+  if (key === "gridSnap") {
+    easel.gridSnap = value;
+    save();
+    return;
+  }
+  const before = adjusting ?? snapshot();
+  if (key === "palette") {
+    easel.palette = value;
+  } else {
+    // (a color of your own is picked by choosing it)
+    easel.look = { ...lookOf(easel), [key]: value, ...(key === "paper" ? { theme: "own" } : {}) };
+  }
+  wear();
+  if (live) {
+    adjusting = before;
+    return;
+  }
+  adjusting = null;
+  step(before);
+  showLook();
+}
+lookPanel.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button?.dataset.look) {
+    setLook(button.dataset.look, button.dataset.value);
+  } else if (button?.dataset.act === "firstLook") {
+    Services.prefs.setStringPref(LOOK, JSON.stringify(lookOf(easel)));
+    showLook();
+  }
+});
+lookPanel.addEventListener("input", (event) => event.target.type === "color" && setLook("paper", event.target.value, true));
+lookPanel.addEventListener("change", (event) => setLook(event.target.dataset.look, event.target.type === "checkbox" ? event.target.checked : event.target.value));
+document.addEventListener("pointerdown", (event) => {
+  if (!lookPanel.hidden && !event.target.closest("#look, #tools")) {
+    toggleLook(false);
+  }
+}, true);
+
+// ---------- Undo, redo and zoom, in the other corner
+const view = $("#view");
+for (const [act, label] of [["undo", "Undo"], ["redo", "Redo"], [], ["zoomOut", "Zoom out", "minus"], ["zoom", "Back to 100%"], ["zoomIn", "Zoom in", "plus"], ["fit", "Zoom to fit"]]) {
+  if (!act) {
+    view.append(make("span", "line"));
+    continue;
+  }
+  const button = make("button", act === "zoom" ? "tool number" : "tool", { "data-act": act, "aria-label": label, title: label });
+  if (act !== "zoom") {
+    button.append(glyph({ zoomOut: "minus", zoomIn: "plus" }[act] || act));
+  }
+  view.append(button);
+}
+function showView() {
+  view.querySelector("[data-act=zoom]").textContent = `${Math.round(zoom * 100)}%`;
+  view.querySelector("[data-act=undo]").disabled = !done.length;
+  view.querySelector("[data-act=redo]").disabled = !undone.length;
+}
+view.addEventListener("mousedown", (event) => event.preventDefault());
+view.addEventListener("click", (event) => {
+  const acts = { undo, redo, zoomOut: () => setZoom(zoom / 1.25), zoomIn: () => setZoom(zoom * 1.25), zoom: () => setZoom(1), fit: zoomToFit };
+  acts[event.target.closest("button")?.dataset.act]?.();
+});
+
 // ---------- The toolbar
 const bar = $("#tools");
+const FILES = new Set(["arrow"]); // (whose icon is a file, though there's a smaller one by the name)
 for (const [name, label, key] of TOOLS) {
   const button = make("button", "tool", { "data-tool": name, "aria-label": label, title: `${label} (${key.toUpperCase()})` });
-  button.append(iconImage(name));
+  button.append(hasGlyph(name) && !FILES.has(name) ? glyph(name) : iconImage(name));
   if (name !== "pointer") {
     const hint = make("span", "key", { "aria-hidden": "true" });
     hint.textContent = key;
@@ -552,14 +890,31 @@ for (const [name, label, key] of TOOLS) {
   }
   bar.append(button);
 }
-const copyButton = make("button", "tool", { "data-act": "duplicate", "aria-label": "Duplicate", title: "Duplicate" });
-copyButton.append(iconImage("duplicate"));
-bar.append(make("span", "line"), copyButton);
+bar.append(make("span", "line"));
+for (const [act, label, name] of [["keep", "Keep the tool after drawing (Q)", "lock"], ["duplicate", "Duplicate", "duplicate"], ["style", "Style panel", "style"], ["theme", "Theme and background", "theme"]]) {
+  const button = make("button", "tool", { "data-act": act, "aria-label": label, title: label });
+  button.append(glyph(name));
+  bar.append(button);
+}
 bar.addEventListener("mousedown", (event) => event.preventDefault());
+const BAR = {
+  duplicate,
+  theme: () => toggleLook(),
+  keep() {
+    keepTool = !keepTool;
+    showTool();
+  },
+  style() {
+    styleOpen = !styleOpen;
+    Services.prefs.setBoolPref(STYLE_OPEN, styleOpen);
+    showTool();
+    place();
+  },
+};
 bar.addEventListener("click", (event) => {
   const button = event.target.closest("button");
-  if (button?.dataset.act === "duplicate") {
-    duplicate();
+  if (button?.dataset.act) {
+    BAR[button.dataset.act]();
   } else if (button) {
     useTool(button.dataset.tool);
   }
@@ -573,8 +928,8 @@ function useTool(name) {
     name = "pointer";
   }
   tool = name;
-  if (tool !== "pointer") {
-    picked = null;
+  if (tool !== "pointer" && tool !== "hand") {
+    choose(null);
   }
   showTool();
   place();
@@ -584,6 +939,8 @@ function showTool() {
   for (const button of bar.querySelectorAll("[data-tool]")) {
     button.setAttribute("aria-pressed", button.dataset.tool === tool);
   }
+  bar.querySelector("[data-act=keep]").setAttribute("aria-pressed", keepTool);
+  bar.querySelector("[data-act=style]").setAttribute("aria-pressed", styleOpen);
 }
 $("#file").addEventListener("change", (event) => {
   addPictures([...event.target.files]);
@@ -593,7 +950,7 @@ $("#file").addEventListener("change", (event) => {
 // ---------- Text
 function startEditing(which, select = false) {
   const el = which === "title" ? titleBox : drawn.get(which);
-  picked = which;
+  choose(which);
   if (editing !== which) {
     stopEditing();
     editing = which;
@@ -627,7 +984,7 @@ function stopEditing() {
     item.text = typedIn(el);
     if (!item.text.trim()) {
       easel.items = easel.items.filter((one) => one !== item);
-      picked = null;
+      choose(null);
     }
   }
   scroller.focus({ preventScroll: true });
@@ -653,7 +1010,7 @@ world.addEventListener("input", () => {
 });
 
 function addText(at, text = "") {
-  const item = { id: store.newId(), type: "text", x: at.x, y: at.y - 14, w: 240, h: 27, text, size: TEXT.size, font: "standard" };
+  const item = { id: store.newId(), type: "text", x: at.x, y: at.y - 14, w: 240, h: 27, text, size: TEXT.size, font: "standard", ...penOf("text") };
   if (text) {
     change(() => easel.items.push(item));
     pick(item.id);
@@ -679,7 +1036,8 @@ scroller.addEventListener("mousedown", (event) => held && event.preventDefault()
 
 scroller.addEventListener("pointerdown", (event) => {
   held = false;
-  if (event.button !== 0 || event.target.closest(".pill, .colors")) {
+  const pans = event.button === 1 || (event.button === 0 && (spaceHeld || tool === "hand"));
+  if ((event.button !== 0 && !pans) || event.target.closest(".pill, .colors")) {
     return;
   }
   // (the scrollbars)
@@ -688,8 +1046,21 @@ scroller.addEventListener("pointerdown", (event) => {
     return;
   }
   const at = toWorld(event);
+  if (pans) {
+    drag = { kind: "pan", from: { x: scroller.scrollLeft + event.clientX, y: scroller.scrollTop + event.clientY } };
+    root.setAttribute("panning", "");
+    hold(event);
+    return;
+  }
+  if (tool === "eraser") {
+    drag = { kind: "erase", gone: new Set(), before: snapshot() };
+    hold(event);
+    erase(event);
+    return;
+  }
   const grab = event.target.closest("[data-grab]")?.dataset.grab;
-  const el = event.target.closest(".item, #title");
+  // (what's locked is part of the canvas)
+  const el = event.target.closest(".item:not([locked]), #title");
   const which = el === titleBox ? "title" : el?.dataset.id;
 
   if (tool === "pointer") {
@@ -700,21 +1071,33 @@ scroller.addEventListener("pointerdown", (event) => {
       return;
     }
     if (grab) {
-      drag = { kind: "resize", grab, from: { ...boxOf(picked) }, before: snapshot() };
+      const items = pickedItems();
+      const from = picked ? structuredClone(itemOf(picked)) : around(items);
+      // (taken hold of a little off the edge, it doesn't jump to the pointer)
+      const on = upright(at, from);
+      const slip = grab === "start" || grab === "end" ? { x: 0, y: 0 } : { x: grab.includes("e") ? on.x - from.x - from.w : on.x - from.x, y: grab.includes("s") ? on.y - from.y - from.h : on.y - from.y };
+      drag = { kind: grab === "turn" ? "turn" : "resize", at, grab, from, slip, items: structuredClone(items), before: snapshot() };
     } else if (which === "title") {
       held = true;
       startEditing("title", easel.title === store.UNTITLED);
       return;
-    } else if (which) {
-      const again = picked === which;
-      pick(which);
-      const item = itemOf(which);
-      drag = { kind: "move", at, from: { x: item.x, y: item.y }, before: snapshot(), again };
-    } else {
-      stopEditing();
-      pick(null);
+    } else if (which && event.shiftKey) {
+      const group = itemOf(which).group;
+      const those = easel.items.filter((item) => item.id === which || (group && item.group === group)).map((item) => item.id);
+      pick(picks.has(which) ? [...picks].filter((one) => !those.includes(one)) : [...picks, ...those]);
+      held = true;
       scroller.focus({ preventScroll: true });
       return;
+    } else if (which) {
+      const again = picked === which;
+      if (!picks.has(which)) {
+        pick(which);
+      }
+      drag = { kind: "move", at, which, copies: event.altKey, from: around(pickedItems()), was: placesOf(pickedItems()), before: snapshot(), again };
+    } else {
+      stopEditing();
+      drag = { kind: "marquee", at, kept: event.shiftKey ? [...picks] : [] };
+      pick(drag.kept);
     }
   } else if (tool === "text") {
     held = true;
@@ -723,13 +1106,23 @@ scroller.addEventListener("pointerdown", (event) => {
     addText(at);
     return;
   } else {
-    drag = { kind: "draw", at, points: [[at.x, at.y]], before: snapshot() };
+    const from = tool === "freehand" ? at : onGrid(at, event);
+    drag = { kind: "draw", at: from, points: [[from.x, from.y]], before: snapshot() };
   }
+  hold(event);
+});
+function hold(event) {
   held = true;
   scroller.focus({ preventScroll: true });
   scroller.setPointerCapture(event.pointerId);
   drag.pointer = event;
-});
+}
+const placesOf = (items) => new Map(items.map(({ id: which, x, y }) => [which, { x, y }]));
+
+// (Cmd or Ctrl held: moved freely)
+const isFree = (event) => (isMac ? event.metaKey : event.ctrlKey);
+const gridded = (value) => Math.round(value / GRID) * GRID;
+const onGrid = (at, event) => (easel.gridSnap && !isFree(event) ? { x: gridded(at.x), y: gridded(at.y) } : at);
 
 scroller.addEventListener("pointermove", (event) => {
   if (!drag) {
@@ -745,26 +1138,71 @@ scroller.addEventListener("pointermove", (event) => {
     move(at, event);
   } else if (drag.kind === "resize") {
     resize(at, event);
+  } else if (drag.kind === "turn") {
+    turnTo(at, event);
+  } else if (drag.kind === "pan") {
+    scroller.scrollTo({ left: drag.from.x - event.clientX, top: drag.from.y - event.clientY, behavior: "instant" });
+  } else if (drag.kind === "erase") {
+    erase(event);
+  } else if (drag.kind === "marquee") {
+    sweepUp(at);
   } else {
     draw(at, event);
   }
 });
 
+// everything wholly inside the box dragged out, and what was picked before with Shift held
+function sweepUp(at) {
+  const box = { x: Math.min(at.x, drag.at.x), y: Math.min(at.y, drag.at.y), w: Math.abs(at.x - drag.at.x), h: Math.abs(at.y - drag.at.y) };
+  drag.box = box;
+  const inside = easel.items.filter((item) => {
+    const { x, y, w, h } = boundsOf(item);
+    return !item.locked && x >= box.x && y >= box.y && x + w <= box.x + box.w && y + h <= box.y + box.h;
+  });
+  choose([...drag.kept, ...inside.map((item) => item.id)]);
+  place();
+}
+
+// whatever the eraser passes over fades, and goes as it's let go
+function erase(event) {
+  const passed = event.getCoalescedEvents?.() || [];
+  for (const { clientX, clientY } of passed.length ? passed : [event]) {
+    const el = document.elementFromPoint(clientX, clientY)?.closest(".item:not([locked])");
+    const group = el && itemOf(el.dataset.id)?.group;
+    for (const item of el ? easel.items.filter((one) => one.id === el.dataset.id || (group && one.group === group)) : []) {
+      drag.gone.add(item.id);
+      drawn.get(item.id).setAttribute("going", "");
+    }
+  }
+}
+
 function move(at, event) {
-  const item = itemOf(picked);
-  item.x = drag.from.x + at.x - drag.at.x;
-  item.y = Math.max(0, drag.from.y + at.y - drag.at.y);
+  if (drag.copies) {
+    // Alt held as it's picked up: a copy goes, and this one stays
+    drag.copies = false;
+    const copies = regroup(pickedItems().map((item) => ({ ...structuredClone(item), id: store.newId() })));
+    easel.items.push(...copies);
+    choose(copies.map((item) => item.id));
+    drag.was = placesOf(copies);
+  }
+  const { from, was } = drag;
+  const box = { ...from, x: from.x + at.x - drag.at.x, y: from.y + at.y - drag.at.y };
   guides = [];
-  // (Cmd or Ctrl held: moved freely)
-  if (easel.guides !== false && !(isMac ? event.metaKey : event.ctrlKey)) {
-    snap(item);
+  if (easel.gridSnap) {
+    Object.assign(box, onGrid(box, event));
+  } else if (easel.guides !== false && !isFree(event)) {
+    snap(box);
+  }
+  for (const item of pickedItems()) {
+    item.x = was.get(item.id).x + box.x - from.x;
+    item.y = was.get(item.id).y + box.y - from.y;
   }
   render();
 }
 
 // onto the nearest edge or middle of the others, within a few points
 function snap(item) {
-  const others = [boxOf("title"), ...easel.items.filter((one) => one !== item)];
+  const others = [boxOf("title"), ...easel.items.filter((one) => !picks.has(one.id)).map(boundsOf)];
   const lines = (box, axis) => (axis === "x" ? [box.x, box.x + box.w / 2, box.x + box.w] : [box.y, box.y + box.h / 2, box.y + box.h]);
   for (const axis of ["x", "y"]) {
     let best = null;
@@ -791,9 +1229,124 @@ function snap(item) {
   }
 }
 
-function resize(at, event) {
+// ---------- Turning. An item's `turn` is in degrees, about its middle; a line's points are turned
+// themselves, and a live website stays upright (it's shown by the window, which can't turn it).
+function turnAbout(items, [cx, cy], by) {
+  for (const was of items) {
+    const item = itemOf(was.id);
+    if (LINES.has(was.type)) {
+      Object.assign(item, boxed(was.paths.map((points) => points.map(([x, y]) => spun([x + was.x, y + was.y], [cx, cy], by)))));
+      continue;
+    }
+    const [x, y] = spun(middleOf(was), [cx, cy], by);
+    Object.assign(item, { x: x - was.w / 2, y: y - was.h / 2 });
+    if (!was.live) {
+      setTurn(item, (was.turn || 0) + by);
+    }
+  }
+}
+function setTurn(item, to) {
+  const turn = +((((to % 360) + 540) % 360) - 180).toFixed(1);
+  if (turn) {
+    item.turn = turn;
+  } else {
+    delete item.turn;
+  }
+}
+function turnTo(at, event) {
+  const { items, from } = drag;
+  const middle = middleOf(from);
+  const angle = (point) => (Math.atan2(point.y - middle[1], point.x - middle[0]) * 180) / Math.PI;
+  let by = angle(at) - angle(drag.at);
+  // to every 15° with Shift held; without, just upright and the quarters take hold
+  const now = (items.length === 1 && items[0].turn) || 0;
+  const nearest = (step) => Math.round((now + by) / step) * step - now;
+  if (event.shiftKey) {
+    by = nearest(15);
+  } else if (Math.abs(nearest(90) - by) < 3 && !isFree(event)) {
+    by = nearest(90);
+  }
+  turnAbout(items, middle, by);
+  render();
+}
+function turnBy(degrees) {
+  const items = structuredClone(pickedItems());
+  change(() => turnAbout(items, middleOf(around(items)), degrees));
+}
+function straighten() {
+  change(() => pickedItems().forEach((item) => delete item.turn));
+}
+// a point as it'd be if what it's by weren't turned
+function upright(at, box) {
+  const [x, y] = box.turn ? spun([at.x, at.y], middleOf(box), -box.turn) : [at.x, at.y];
+  return { x, y };
+}
+// a turned box with its size changed has another middle, which it turns about: moved, so the side
+// that isn't being pulled stays where it was
+function settle(item, from) {
+  if (from.turn) {
+    const [x, y] = spun(middleOf(item), middleOf(from), from.turn);
+    Object.assign(item, { x: x - item.w / 2, y: y - item.h / 2 });
+  }
+}
+
+// a line by one of its ends: the whole of it turns and stretches after, about the other
+function reshape(item, at, event) {
+  const { from, grab } = drag;
+  const points = (routeOf(from) === "hand" ? from.paths[0] : [from.paths[0][0], from.paths[0].at(-1)]).map(([x, y]) => [x + from.x, y + from.y]);
+  const [moving, fixed] = grab === "end" ? [points.at(-1), points[0]] : [points[0], points.at(-1)];
+  const to = event.shiftKey ? turned(fixed, [at.x, at.y]) : [at.x, at.y];
+  const [ax, ay, bx, by] = [moving[0] - fixed[0], moving[1] - fixed[1], to[0] - fixed[0], to[1] - fixed[1]];
+  const length = ax * ax + ay * ay;
+  if (!length || Math.hypot(bx, by) < 4) {
+    return;
+  }
+  const [cos, sin] = [(ax * bx + ay * by) / length, (ax * by - ay * bx) / length];
+  Object.assign(item, boxed([points.map(([x, y]) => [fixed[0] + (x - fixed[0]) * cos - (y - fixed[1]) * sin, fixed[1] + (x - fixed[0]) * sin + (y - fixed[1]) * cos])]));
+}
+// the way from one point to another, at the nearest 15°
+function turned(from, to) {
+  const angle = Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 12)) * (Math.PI / 12);
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return [from[0] + length * Math.cos(angle), from[1] + length * Math.sin(angle)];
+}
+
+const stretched = (paths, across, down) => paths.map((points) => points.map(([x, y]) => [+(x * across).toFixed(1), +(y * down).toFixed(1)]));
+
+// several at once: all of it bigger or smaller, from the corner across
+function resizeMany(at) {
+  const { grab, from, items } = drag;
+  const [west, north] = [grab.includes("w"), grab.includes("n")];
+  const by = Math.max(0.05, (west ? from.x + from.w - at.x : at.x - from.x) / (from.w || 1), (north ? from.y + from.h - at.y : at.y - from.y) / (from.h || 1));
+  const [x, y] = [west ? from.x + from.w : from.x, north ? from.y + from.h : from.y];
+  for (const was of items) {
+    const item = itemOf(was.id);
+    Object.assign(item, { x: x + (was.x - x) * by, y: y + (was.y - y) * by, w: was.w * by, h: was.h * by });
+    if (was.paths) {
+      item.paths = stretched(was.paths, by, by);
+    }
+    if (was.type === "text") {
+      Object.assign(item, { size: clamp(was.size * by, 4, 400), fixed: true });
+    }
+  }
+  render();
+}
+
+function resize(pointer, event) {
+  const { grab, from, slip } = drag;
+  const on = upright(pointer, from);
+  const free = { x: on.x - slip.x, y: on.y - slip.y };
+  const at = from.turn ? free : onGrid(free, event);
   const item = itemOf(picked);
-  const { grab, from } = drag;
+  if (!item) {
+    resizeMany(at);
+    return;
+  }
+  if (grab === "start" || grab === "end") {
+    reshape(item, at, event);
+    render();
+    return;
+  }
   const right = from.x + from.w;
   const bottom = from.y + from.h;
   let w = from.w;
@@ -806,7 +1359,8 @@ function resize(at, event) {
   }
   if (item.type === "text") {
     // (its width only: it's as tall as its text)
-    Object.assign(item, { fixed: true, w, x: grab.includes("w") ? right - w : from.x });
+    Object.assign(item, { fixed: true, w, h: from.h, x: grab.includes("w") ? right - w : from.x, y: from.y });
+    settle(item, from);
     render();
     return;
   }
@@ -825,13 +1379,18 @@ function resize(at, event) {
     }
   }
   Object.assign(item, { w, h, x: grab.includes("w") ? right - w : from.x, y: grab.includes("n") ? bottom - h : from.y });
+  if (from.paths) {
+    item.paths = stretched(from.paths, w / from.w, h / from.h);
+  }
+  settle(item, from);
   render();
 }
 
-function draw(at, event) {
+function draw(pointer, event) {
+  const at = tool === "freehand" ? pointer : onGrid(pointer, event);
   let { x, y } = at;
   const start = drag.at;
-  if (tool === "arrow" || tool === "freehand") {
+  if (LINES.has(tool) || tool === "freehand") {
     // (every point the pointer passed through, not only one a frame)
     const passed = event.getCoalescedEvents?.() || [];
     for (const one of passed.length ? passed : [event]) {
@@ -841,8 +1400,11 @@ function draw(at, event) {
         drag.points.push([point.x, point.y]);
       }
     }
+    if (LINES.has(tool) && at !== pointer) {
+      drag.points[drag.points.length > 1 ? drag.points.length - 1 : 1] = [x, y];
+    }
     if (event.shiftKey) {
-      drag.points = [drag.points[0], [x, y]];
+      drag.points = [drag.points[0], tool === "freehand" ? [x, y] : turned(drag.points[0], [x, y])];
     }
   } else if (event.shiftKey) {
     const side = Math.max(Math.abs(x - start.x), Math.abs(y - start.y));
@@ -872,37 +1434,39 @@ function straightened(points) {
   return length && strays < Math.max(4, length * 0.05) ? [points[0], points.at(-1)] : points;
 }
 
-// lines on the canvas as an item: its box, and its points from that box's corner
-function lined(type, paths, color) {
-  const all = paths.flat();
-  const x = Math.min(...all.map((point) => point[0]));
-  const y = Math.min(...all.map((point) => point[1]));
-  return {
-    type, x, y, color,
-    w: Math.max(1, Math.max(...all.map((point) => point[0])) - x),
-    h: Math.max(1, Math.max(...all.map((point) => point[1])) - y),
-    paths: paths.map((points) => points.map(([px, py]) => [+(px - x).toFixed(1), +(py - y).toFixed(1)])),
-  };
-}
-
 function shapeFrom({ at, to, points }) {
-  if (tool === "arrow" || tool === "freehand") {
+  const style = penOf(tool);
+  if (LINES.has(tool) || tool === "freehand") {
     if (points.length < 2) {
       return null;
     }
-    return lined(tool, [tool === "arrow" ? straightened(points) : points], FIRST_COLOR[tool]);
+    const way = tool === "freehand" ? points : routeOf({ type: tool, ...style }) === "hand" ? straightened(points) : [points[0], points.at(-1)];
+    return { type: tool, ...style, ...boxed([way]) };
   }
-  return { type: tool, x: Math.min(at.x, to.x), y: Math.min(at.y, to.y), w: Math.abs(to.x - at.x), h: Math.abs(to.y - at.y), color: FIRST_COLOR[tool] };
+  return { type: tool, ...style, x: Math.min(at.x, to.x), y: Math.min(at.y, to.y), w: Math.abs(to.x - at.x), h: Math.abs(to.y - at.y) };
 }
 
 function endDrag() {
   if (!drag) {
     return;
   }
-  const { kind, before, at, again, moved } = drag;
-  const which = drag.id;
+  const { kind, before, at, again, moved, gone } = drag;
+  const which = kind === "move" ? drag.which : drag.id;
   drag = null;
   guides = [];
+  if (kind === "pan") {
+    root.removeAttribute("panning");
+    return;
+  }
+  if (kind === "marquee") {
+    place();
+    return;
+  }
+  if (kind === "erase") {
+    easel.items = easel.items.filter((item) => !gone.has(item.id));
+    step(before);
+    return;
+  }
   if (kind === "draw") {
     let item = itemOf(which);
     if (tool === "freehand") {
@@ -912,18 +1476,25 @@ function endDrag() {
       step(before);
       return;
     }
-    if (!item || (tool !== "arrow" && item.w + item.h < 6)) {
+    if (!item || item.w + item.h < 6) {
       easel.items = easel.items.filter((one) => one.id !== which);
       item = null;
-      if (tool !== "arrow") {
-        item = { id: store.newId(), type: tool, x: at.x - PLACED / 2, y: at.y - PLACED / 2, w: PLACED, h: PLACED, color: FIRST_COLOR[tool] };
+      if (SOLIDS.has(tool)) {
+        item = { id: store.newId(), type: tool, ...penOf(tool), x: at.x - PLACED / 2, y: at.y - PLACED / 2, w: PLACED, h: PLACED };
         easel.items.push(item);
       }
     }
-    tool = "pointer";
-    showTool();
-    picked = item?.id || null;
+    if (!keepTool) {
+      tool = "pointer";
+      showTool();
+      choose(item?.id || null);
+    }
   } else if (kind === "move" && !moved) {
+    if (picks.size > 1 && !itemOf(which).group) {
+      // (a click on one of several picks just that one)
+      pick(which);
+      return;
+    }
     // (a second click on a text goes into it)
     if (again && itemOf(picked)?.type === "text") {
       startEditing(picked);
@@ -940,8 +1511,9 @@ scroller.addEventListener("pointercancel", endDrag);
 // not put down since, joins them
 function joinStroke(item) {
   const into = stroke && itemOf(stroke);
+  const same = (key) => styleOf(into, key) === styleOf(item, key);
   const near =
-    into &&
+    into && !into.turn && CAN.freehand.every(same) &&
     item.x < into.x + into.w + NEAR && item.x + item.w > into.x - NEAR &&
     item.y < into.y + into.h + NEAR && item.y + item.h > into.y - NEAR;
   if (!near) {
@@ -949,13 +1521,13 @@ function joinStroke(item) {
     return;
   }
   const out = (one) => one.paths.map((points) => points.map(([x, y]) => [x + one.x, y + one.y]));
-  Object.assign(into, lined("freehand", [...out(into), ...out(item)], into.color));
+  Object.assign(into, boxed([...out(into), ...out(item)]));
   easel.items = easel.items.filter((one) => one !== item);
 }
 
 // by the edge of the page, what's dragged takes the canvas along
 setInterval(() => {
-  if (!drag?.moved || drag.kind === "draw") {
+  if (!drag?.moved || (drag.kind !== "move" && drag.kind !== "resize")) {
     return;
   }
   const area = scroller.getBoundingClientRect();
@@ -971,8 +1543,19 @@ setInterval(() => {
 scroller.addEventListener("dblclick", (event) => {
   // (the pointer was held by the canvas, so that's what the event is on)
   const on = document.elementFromPoint(event.clientX, event.clientY);
+  if (tool === "pointer" && on?.closest(".turner")) {
+    straighten();
+    return;
+  }
   const item = itemOf(on?.closest(".item")?.dataset.id);
-  if (!item || on.closest("button")) {
+  if (tool !== "pointer" || item?.locked || on?.closest("button, .corner, .edge")) {
+    return;
+  }
+  if (!item) {
+    // (on the bare canvas: a text there, as in Excalidraw)
+    if (on === canvas || on === scroller) {
+      addText(toWorld(event));
+    }
     return;
   }
   if (item.type === "text") {
@@ -985,13 +1568,26 @@ world.addEventListener("click", (event) => {
   const act = event.target.closest("button")?.dataset.act;
   const item = act && itemOf(event.target.closest(".item").dataset.id);
   if (act === "open") {
-    browserWindow().ZiaEasels.openLink(item.url, item.container);
+    openLinked(item);
   } else if (act === "live") {
     toggleLive(item);
   }
 });
 // (as Arc's opens in a Peek, Zen's Glance)
+function openLinked(item) {
+  if (item.easel) {
+    browserWindow().ZiaEasels.open(item.easel);
+  } else {
+    browserWindow().ZiaEasels.openLink(item.url, item.container);
+  }
+}
 function openPage(item, event) {
+  if (item.easel) {
+    if (others.some((one) => one.id === item.easel)) {
+      openLinked(item);
+    }
+    return;
+  }
   browserWindow().ZiaEasels.peek(item.url, item.container, event);
 }
 
@@ -1002,8 +1598,21 @@ scroller.addEventListener("wheel", (event) => {
     setZoom(zoom * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01), event);
   }
 }, { passive: false });
-scroller.addEventListener("scroll", () => (picked ? place() : placeLives()), { passive: true });
-new ResizeObserver(() => easel && (followWindow(), sizeCanvas(), place())).observe(scroller);
+scroller.addEventListener("scroll", () => (picked || picks.size ? place() : placeLives()), { passive: true });
+let lastWide = 0;
+new ResizeObserver(() => {
+  if (!easel) {
+    return;
+  }
+  // (what's in the middle stays there)
+  if (lastWide && !still) {
+    scroller.scrollLeft += (lastWide - scroller.clientWidth) / 2;
+  }
+  lastWide = scroller.clientWidth;
+  followWindow();
+  sizeCanvas();
+  place();
+}).observe(scroller);
 
 // ---------- Live websites: the captured part of the page, loaded over its picture. Firefox only
 // lets a window hold another page, not a page in a tab, so they're in the window, in a layer on
@@ -1121,7 +1730,7 @@ function placeLives() {
   liveLayer.hidden = !!$("dialog");
   // (the page can be zoomed, and the window not)
   const much = window.devicePixelRatio / browserWindow().devicePixelRatio;
-  const bars = [...document.querySelectorAll("#tools, .pill, .colors, .corner")];
+  const bars = [...document.querySelectorAll("#tools, #view, #style, #look, .pill, .colors, .corner")];
   for (const item of wanted) {
     if (!lives.has(item.id)) {
       goLive(item);
@@ -1162,7 +1771,12 @@ async function toggleLive(item) {
     }
     Services.prefs.setBoolPref(LIVE_ASKED, true);
   }
-  change(() => (item.live = !item.live));
+  change(() => {
+    item.live = !item.live;
+    if (item.live) {
+      delete item.turn;
+    }
+  });
 }
 function reloadLive() {
   for (const { box, live } of lives.values()) {
@@ -1252,14 +1866,9 @@ async function addPictures(files, at = middleOfView()) {
     }
     try {
       const name = await store.addPicture(easel.id, file);
-      const img = new Image();
-      img.src = store.pictureUrl(easel.id, name);
-      await img.decode();
-      // (a drawing without a size of its own says 0)
-      const [w, h] = [img.naturalWidth || 300, img.naturalHeight || 300];
-      const scale = Math.min(1, 560 / w, 560 / h);
+      const { w, h } = await sizeOfPicture(name);
       const shift = added.length * 24;
-      added.push({ id: store.newId(), type: "image", file: name, w: w * scale, h: h * scale, x: at.x - (w * scale) / 2 + shift, y: Math.max(0, at.y - (h * scale) / 2 + shift) });
+      added.push({ id: store.newId(), type: "image", file: name, w, h, x: at.x - w / 2 + shift, y: at.y - h / 2 + shift });
     } catch (err) {
       console.error("[Zia] Couldn't add a picture to the easel:", err);
     }
@@ -1282,21 +1891,72 @@ function webAddress(text) {
   }
 }
 
+// a website's address, or another easel's
+const addressOf = (text) => webAddress(text) || (store.idOf(text?.trim()) ? text.trim() : null);
+
 async function addLink(url, at = middleOfView()) {
-  const item = { id: store.newId(), type: "link", url, ...LINK, x: at.x - LINK.w / 2, y: Math.max(0, at.y - LINK.h / 2) };
+  const other = store.idOf(url);
+  const item = { id: store.newId(), type: "link", url, ...(other ? { easel: other } : {}), ...LINK, x: at.x - LINK.w / 2, y: at.y - LINK.h / 2 };
   change(() => easel.items.push(item));
   pick(item.id);
+  if (other) {
+    return;
+  }
   // Its title and picture, read off the page once, without its cookies. (Filled in wherever
   // the card then is, moved or undone and redone, and not a step of its own.)
   const found = await readPage(url).catch(() => null);
-  if (found) {
-    const mine = itemOf(item.id);
-    if (mine) {
-      Object.assign(mine, found);
-      drawn.get(mine.id)?.replaceChildren();
-      changed();
-    }
+  const size = found?.picture && (await sizeOfPicture(found.picture).catch(() => null));
+  const mine = itemOf(item.id);
+  if (!found || !mine || (found.picture && !size)) {
+    return;
   }
+  const fill = (one) => {
+    if (!found.picture) {
+      Object.assign(one, found);
+      return;
+    }
+    // The address of a picture: the card gives way to the picture itself, kept with the easel
+    const [x, y] = middleOf(one);
+    Object.assign(one, { type: "image", file: found.picture, ...size, x: x - size.w / 2, y: y - size.h / 2 });
+    delete one.url;
+  };
+  fill(mine);
+  // (and in the steps so far, or undoing another would bring back the empty card)
+  for (const steps of [done, undone]) {
+    steps.forEach((was, i) => {
+      const then = JSON.parse(was);
+      const one = then.items.find((other) => other.id === item.id);
+      if (one) {
+        fill(one);
+        steps[i] = JSON.stringify(then);
+      }
+    });
+  }
+  drawn.get(mine.id)?.replaceChildren();
+  changed();
+}
+
+// as big as it is, or as fits
+async function sizeOfPicture(name) {
+  const img = new Image();
+  img.src = store.pictureUrl(easel.id, name);
+  await img.decode();
+  // (a drawing without a size of its own says 0)
+  const [w, h] = [img.naturalWidth || 300, img.naturalHeight || 300];
+  const scale = Math.min(1, 560 / w, 560 / h);
+  return { w: w * scale, h: h * scale };
+}
+
+// A picture from what an address answered with, by what it says it is, or by its name where the
+// server only says it's a file
+const BY_NAME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon" };
+function pictureType(answer, url) {
+  const says = (answer.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (says.startsWith("image/")) {
+    return says === "image/jpg" ? "image/jpeg" : says;
+  }
+  const name = new URL(url).pathname.split(".").pop().toLowerCase();
+  return !says || says === "application/octet-stream" || says === "binary/octet-stream" ? BY_NAME[name] || null : null;
 }
 
 const PAGE_LIMIT = 2_000_000;
@@ -1304,6 +1964,11 @@ const PICTURE_LIMIT = 15_000_000;
 async function readPage(url) {
   const get = (address) => fetch(address, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(12000) });
   const answer = await get(url);
+  const type = answer.ok && pictureType(answer, url);
+  if (type) {
+    const blob = Number(answer.headers.get("content-length")) > PICTURE_LIMIT ? null : await answer.blob();
+    return blob && blob.size <= PICTURE_LIMIT ? { picture: await store.addPicture(easel.id, new Blob([blob], { type })) } : null;
+  }
   if (!answer.ok || !/html/.test(answer.headers.get("content-type") || "")) {
     return null;
   }
@@ -1334,17 +1999,18 @@ const clipboard = Cc["@mozilla.org/widget/clipboard;1"].getService(Ci.nsIClipboa
 const clipboardTurn = () => clipboard.getNativeClipboardSequenceNumber?.(Ci.nsIClipboard.kGlobalClipboard) ?? null;
 
 function copyPicked(data) {
-  const item = itemOf(picked);
-  if (!item) {
+  const items = pickedItems();
+  if (!items.length) {
     return false;
   }
-  const text = item.type === "text" ? item.text : item.url || easel.title;
-  store.clipboard = { from: easel.id, items: [structuredClone(item)], text, turn: null };
+  const item = items[0];
+  const text = items.map((one) => (one.type === "text" ? one.text : one.url)).filter(Boolean).join("\n") || easel.title;
+  store.clipboard = { from: easel.id, items: structuredClone(items), text, turn: null };
   data.setData("text/plain", text);
   // (for other apps too, once the browser has put it there)
   const note = store.clipboard;
   setTimeout(async () => {
-    if ((item.type === "image" || item.type === "capture") && !item.file.endsWith(".svg")) {
+    if (items.length === 1 && (item.type === "image" || item.type === "capture") && !item.file.endsWith(".svg")) {
       try {
         const img = drawn.get(item.id)?.querySelector("img");
         const paper = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
@@ -1381,13 +2047,18 @@ async function paste(files, text, at) {
   const own = store.clipboard;
   // Still what was copied off an easel, if nothing has been copied since
   if (own && (own.turn === null ? own.text === text : own.turn === clipboardTurn())) {
-    const items = await store.bring(own.items, own.from, easel.id);
+    const items = regroup(await store.bring(own.items, own.from, easel.id));
+    const box = around(items);
+    // by the ones it's a copy of, or from another easel, in the middle
+    const original = own.from === easel.id && itemOf(own.items[0].id);
+    const by = original ? { x: original.x + 20 - items[0].x, y: original.y + 20 - items[0].y } : { x: at.x - box.x - box.w / 2, y: at.y - box.h / 2 - box.y };
     for (const item of items) {
-      const original = own.from === easel.id && itemOf(own.items[0].id);
-      Object.assign(item, original ? { x: original.x + 20, y: original.y + 20 } : { x: at.x - item.w / 2, y: Math.max(0, at.y - item.h / 2) });
+      item.x += by.x;
+      item.y += by.y;
+      delete item.locked;
     }
     change(() => easel.items.push(...items));
-    pick(items.at(-1).id);
+    pick(items.map((item) => item.id));
     return;
   }
   takeIn(files, text, at);
@@ -1412,12 +2083,32 @@ const byMenu = {
   },
 };
 
+// (a picture written out as text, data:image/png;base64,...)
+function pictureInText(text) {
+  const [, type, data] = /^data:(image\/[a-z+.-]+);base64,([a-z0-9+/=\s]+)$/i.exec(text?.trim() || "") || [];
+  try {
+    return data ? new File([Uint8Array.from(atob(data.replace(/\s+/g, "")), (letter) => letter.charCodeAt(0))], "picture", { type: type.toLowerCase() }) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+const MOST_LINKS = 20;
 function takeIn(files, text, at) {
-  const url = webAddress(text);
+  const written = pictureInText(text);
+  if (written) {
+    files = [written];
+  }
+  const url = addressOf(text);
+  // several addresses, one to a line, are as many things
+  const lines = (text || "").trim().split(/\s*\n\s*/);
+  const urls = lines.length > 1 && lines.length <= MOST_LINKS && lines.every(addressOf) ? lines.map(addressOf) : [];
   if (files.some((file) => file.type.startsWith("image/"))) {
     addPictures(files, at);
   } else if (url) {
     addLink(url, at);
+  } else if (urls.length) {
+    urls.forEach((one, i) => addLink(one, { x: at.x + i * 28, y: at.y + i * 28 }));
   } else if (text?.trim()) {
     addText(at, text.trim());
   }
@@ -1430,36 +2121,125 @@ scroller.addEventListener("drop", (event) => {
   }
   event.preventDefault();
   const data = event.dataTransfer;
-  const link = (data.getData("text/uri-list") || data.getData("text/x-moz-url")).split("\n").find((line) => webAddress(line));
+  const link = (data.getData("text/uri-list") || data.getData("text/x-moz-url")).split("\n").find((line) => addressOf(line));
   takeIn([...data.files], link || data.getData("text/plain"), toWorld(event));
 });
 
-function duplicate() {
-  const item = itemOf(picked);
-  if (!item) {
-    return;
+// (a copy of a group is a group of its own)
+function regroup(items) {
+  const groups = new Map();
+  for (const item of items) {
+    if (item.group) {
+      groups.set(item.group, groups.get(item.group) || store.newId());
+      item.group = groups.get(item.group);
+    }
   }
-  const copy = { ...structuredClone(item), id: store.newId(), x: item.x + 20, y: item.y + 20 };
-  change(() => easel.items.push(copy));
-  pick(copy.id);
+  return items;
+}
+function duplicate() {
+  const copies = regroup(pickedItems().map((item) => ({ ...structuredClone(item), id: store.newId(), x: item.x + 20, y: item.y + 20 })));
+  if (copies.length) {
+    change(() => easel.items.push(...copies));
+    pick(copies.map((item) => item.id));
+  }
 }
 function removePicked() {
-  if (itemOf(picked)) {
-    change(() => (easel.items = easel.items.filter((item) => item.id !== picked)));
+  if (picks.size) {
+    change(() => (easel.items = easel.items.filter((item) => !picks.has(item.id))));
     pick(null);
   }
 }
-function restack(toFront) {
-  const item = itemOf(picked);
+function restack(where) {
   change(() => {
-    const rest = easel.items.filter((one) => one !== item);
-    easel.items = toFront ? [...rest, item] : [item, ...rest];
+    const [mine, rest] = [pickedItems(), easel.items.filter((item) => !picks.has(item.id))];
+    if (where === "front" || where === "back") {
+      easel.items = where === "front" ? [...rest, ...mine] : [...mine, ...rest];
+      return;
+    }
+    // one step: past the next thing that isn't picked too
+    const items = where === "forward" ? [...easel.items].reverse() : [...easel.items];
+    for (let i = 1; i < items.length; i++) {
+      if (picks.has(items[i].id) && !picks.has(items[i - 1].id)) {
+        [items[i - 1], items[i]] = [items[i], items[i - 1]];
+      }
+    }
+    easel.items = where === "forward" ? items.reverse() : items;
+  });
+}
+const isGroup = () => {
+  const groups = new Set(pickedItems().map((item) => item.group));
+  return groups.size === 1 && !groups.has(undefined);
+};
+function groupPicked() {
+  if (picks.size > 1) {
+    const group = store.newId();
+    change(() => pickedItems().forEach((item) => (item.group = group)));
+  }
+}
+function ungroupPicked() {
+  change(() => pickedItems().forEach((item) => delete item.group));
+}
+function lockPicked() {
+  change(() => pickedItems().forEach((item) => (item.locked = true)));
+  pick(null);
+}
+function unlock(items) {
+  change(() => items.forEach((item) => delete item.locked));
+  pick(items.map((item) => item.id));
+}
+function pickAll() {
+  useTool("pointer");
+  pick(easel.items.filter((item) => !item.locked).map((item) => item.id));
+}
+
+// Several in line, or evenly apart. A group keeps its shape: it moves as one.
+function lineUp(how) {
+  const parts = [...Map.groupBy(pickedItems(), (item) => item.group || item.id).values()].map((items) => ({ items, ...around(items) }));
+  const all = around(parts);
+  const shift = (part, x, y) => part.items.forEach((item) => {
+    item.x += x;
+    item.y += y;
+  });
+  change(() => {
+    if (how.startsWith("spread")) {
+      const [at, long] = how === "spreadAcross" ? ["x", "w"] : ["y", "h"];
+      const order = parts.toSorted((a, b) => a[at] - b[at]);
+      const gap = (all[long] - order.reduce((sum, part) => sum + part[long], 0)) / (order.length - 1 || 1);
+      let next = all[at];
+      for (const part of order) {
+        shift(part, at === "x" ? next - part.x : 0, at === "y" ? next - part.y : 0);
+        next += part[long] + gap;
+      }
+      return;
+    }
+    const to = {
+      alignLeft: (part) => [all.x - part.x, 0], alignCenter: (part) => [all.x + all.w / 2 - part.x - part.w / 2, 0], alignRight: (part) => [all.x + all.w - part.x - part.w, 0],
+      alignTop: (part) => [0, all.y - part.y], alignMiddle: (part) => [0, all.y + all.h / 2 - part.y - part.h / 2], alignBottom: (part) => [0, all.y + all.h - part.y - part.h],
+    }[how];
+    parts.forEach((part) => shift(part, ...to(part)));
+  });
+}
+
+// How one thing looks, put on others
+function copyStyle() {
+  const item = pickedItems()[0];
+  store.style = item ? Object.fromEntries(CAN[item.type].map((key) => [key, styleOf(item, key)])) : store.style;
+}
+function pasteStyle() {
+  change(() => {
+    for (const item of pickedItems()) {
+      for (const key of CAN[item.type]) {
+        if (store.style && Object.hasOwn(store.style, key)) {
+          item[key] = store.style[key];
+        }
+      }
+    }
   });
 }
 
 // ---------- Menus (the browser's own, so they look and work as its others do)
 document.addEventListener("contextmenu", (event) => {
-  if (editing || event.target.closest("dialog, #tools")) {
+  if (editing || event.target.closest("dialog, #tools, #view, #style, #look")) {
     return;
   }
   event.preventDefault();
@@ -1467,12 +2247,33 @@ document.addEventListener("contextmenu", (event) => {
   const at = toWorld(event);
   const pasteRow = { label: "Paste", run: () => byMenu.paste(at) };
   let rows;
-  if (el) {
-    pick(el.dataset.id);
-    const item = itemOf(picked);
+  if (el?.hasAttribute("locked")) {
+    rows = [{ label: "Unlock", run: () => unlock([itemOf(el.dataset.id)]) }, null, pasteRow];
+  } else if (el) {
+    if (!picks.has(el.dataset.id)) {
+      pick(el.dataset.id);
+    }
+    const item = itemOf(el.dataset.id);
+    const [first, last] = [easel.items[0], easel.items.at(-1)];
+    const grouped = !!item.group;
+    const alone = picks.size === 1;
     rows = [
-      { label: "Bring to Front", run: () => restack(true), off: easel.items.at(-1) === item },
-      { label: "Send to Back", run: () => restack(false), off: easel.items[0] === item },
+      { label: "Bring to Front", run: () => restack("front"), off: alone && last === item },
+      { label: "Bring Forward", run: () => restack("forward"), off: alone && last === item },
+      { label: "Send Backward", run: () => restack("backward"), off: alone && first === item },
+      { label: "Send to Back", run: () => restack("back"), off: alone && first === item },
+      null,
+      ...(picks.size > 1 ? [{ label: "Group", run: groupPicked, off: isGroup() }] : []),
+      ...(grouped ? [{ label: "Ungroup", run: ungroupPicked }] : []),
+      {
+        label: "Rotate",
+        rows: [
+          { label: "90° Right", run: () => turnBy(90) },
+          { label: "90° Left", run: () => turnBy(-90) },
+          { label: "Straighten", run: straighten, off: !pickedItems().some((one) => one.turn) },
+        ],
+      },
+      { label: "Lock", run: lockPicked },
       { label: "Delete", run: removePicked },
       null,
       {
@@ -1485,8 +2286,10 @@ document.addEventListener("contextmenu", (event) => {
       pasteRow,
       null,
       { label: "Duplicate", run: duplicate },
+      { label: "Copy Style", run: copyStyle, off: !CAN[item.type].length },
+      { label: "Paste Style", run: pasteStyle, off: !store.style },
     ];
-    if (item.type === "image" || item.type === "capture") {
+    if (alone && (item.type === "image" || item.type === "capture")) {
       rows.push(
         null,
         { label: item.alt ? "Edit Alt Text…" : "Add Alt Text…", run: () => editAlt(item) },
@@ -1495,7 +2298,7 @@ document.addEventListener("contextmenu", (event) => {
           : { label: "Set as Easel Thumbnail", run: () => change(() => (easel.thumbnail = item.id)) }
       );
     }
-    if (item.type === "capture") {
+    if (alone && item.type === "capture") {
       rows.push(
         null,
         ...(item.area ? [{ label: item.live ? "Show Screenshot" : "Show Live Website", run: () => toggleLive(item) }] : []),
@@ -1503,27 +2306,102 @@ document.addEventListener("contextmenu", (event) => {
       );
     }
   } else {
+    const locked = easel.items.filter((item) => item.locked);
+    const linkable = others.filter((one) => one.id !== easel.id).slice(0, 20);
     rows = [
       pasteRow,
+      ...(linkable.length ? [{ label: "Link to Easel", rows: linkable.map((one) => ({ label: one.title, icon: icon("easel"), run: () => addLink(store.urlOf(one.id), at) })) }] : []),
+      { label: "Copy Link to This Easel", run: () => browserWindow().ZiaEasels.copy(store.urlOf(easel.id)) },
+      { label: "Select All", run: pickAll, off: !easel.items.length },
+      ...(locked.length ? [{ label: "Unlock All", run: () => unlock(locked) }] : []),
       null,
+      { label: "Theme and Background…", run: () => toggleLook(true) },
       {
         label: "Color Palette",
         rows: ["vibrant", "chill"].map((name) => ({
-          label: name === "chill" ? "Chill" : "Vibrant", radio: (easel.palette === "chill" ? "chill" : "vibrant") === name, run: () => change(() => (easel.palette = name)),
+          label: name === "chill" ? "Chill" : "Vibrant", radio: (easel.palette === "chill" ? "chill" : "vibrant") === name, run: () => setLook("palette", name),
         })),
       },
       null,
+      { label: "Snap to Grid", checked: !!easel.gridSnap, run: toggleGridSnap },
       {
         label: "Use Alignment Guides", checked: easel.guides !== false, run: () => {
           easel.guides = easel.guides === false;
           save();
         },
       },
-      { label: "Export as Image…", run: exportImage },
+      { label: "Hide Tools", checked: root.hasAttribute("quiet"), run: hideTools },
+      { label: "Keyboard Shortcuts…", run: showKeys },
+      null,
+      { label: "Copy as Image", run: copyImage },
+      { label: "Export as Image…", run: () => exportImage() },
+      { label: "Export without Background…", run: () => exportImage(true) },
+      null,
+      { label: "Clear Easel", run: clearEasel, off: !easel.items.length },
     ];
   }
   browserWindow().ZiaEasels.menu(rows, event.screenX, event.screenY);
 });
+
+function toggleGridSnap() {
+  setLook("gridSnap", !easel.gridSnap);
+  showLook();
+}
+function hideTools() {
+  root.toggleAttribute("quiet");
+  toggleLook(false);
+}
+// (one step, so an undo brings it all back)
+function clearEasel() {
+  change(() => (easel.items = []));
+  pick(null);
+}
+
+const MOD = isMac ? "⌘" : "Ctrl+";
+const ALT = isMac ? "⌥" : "Alt+";
+const SHIFT = isMac ? "⇧" : "Shift+";
+const KEYS = [
+  ["Tools", TOOLS.map(([, label, key, number]) => [label, number ? `${key.toUpperCase()} or ${number}` : key.toUpperCase()]).concat([["Keep the tool", "Q"]])],
+  ["Selection", [
+    ["Select all", `${MOD}A`], ["Add or take away", `${SHIFT}click`], ["Duplicate", `${MOD}D or ${ALT}drag`], ["Group, ungroup", `${MOD}G`],
+    ["Forward, backward", `${MOD}] and ${MOD}[`], ["To front, to back", `with ${isMac ? "⇧" : "Shift"} too`], ["Lock", `${isMac ? "⇧⌘" : "Ctrl+Shift+"}L`],
+    ["Copy, paste style", `${isMac ? "⌥⌘" : "Ctrl+Alt+"}C and V`], ["Nudge", `Arrows, ${SHIFT}Arrows`], ["Rotate by 15°", `${SHIFT}drag its handle`],
+  ]],
+  ["View", [
+    ["Zoom", `${MOD}+ and ${MOD}−, or pinch`], ["Back to 100%", `${MOD}0`], ["Zoom to fit", `${SHIFT}1`], ["Move around", "Space and drag"], ["Snap to grid", `${MOD}'`],
+    ["Snap to nothing", `hold ${isMac ? "⌘" : "Ctrl"}`], ["Hide the tools", `${ALT}Z`], ["Undo", `${MOD}Z`], ["Redo", isMac ? "⇧⌘Z" : "Ctrl+Y"], ["These shortcuts", "?"],
+  ]],
+];
+function showKeys() {
+  const dialog = make("dialog", "ask keys", { "aria-label": "Keyboard shortcuts" });
+  const heading = make("h2", "");
+  heading.textContent = "Keyboard shortcuts";
+  const columns = make("div", "key-columns");
+  for (const [name, all] of KEYS) {
+    const column = make("div", "");
+    const title = make("h3", "");
+    title.textContent = name;
+    column.append(title, ...all.map(([label, keys]) => {
+      const row = make("div", "key-row");
+      const [words, hint] = [make("span", ""), make("span", "key-hint")];
+      words.textContent = label;
+      hint.textContent = keys;
+      row.append(words, hint);
+      return row;
+    }));
+    columns.append(column);
+  }
+  dialog.append(heading, columns);
+  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    placeLives();
+    scroller.focus({ preventScroll: true });
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  placeLives();
+}
 
 async function editAlt(item) {
   const alt = await ask({ title: "Alt text", text: "Describes this picture to someone who can't see it.", field: item.alt || "", confirm: "Save" });
@@ -1555,8 +2433,43 @@ window.addEventListener("keydown", (event) => {
     }
     return;
   }
+  // (by the key itself where Alt or Shift makes another letter of it)
+  const { code } = event;
+  if (code === "Space" && !accel && !event.altKey && !event.target.closest?.("button, input")) {
+    take();
+    spaceHeld = true;
+    root.setAttribute("panning", "");
+    return;
+  }
+  if (event.altKey && !accel && !event.ctrlKey && code === "KeyZ") {
+    take();
+    hideTools();
+    return;
+  }
+  if (accel && event.altKey && picks.size && (code === "KeyC" || code === "KeyV")) {
+    take();
+    (code === "KeyC" ? copyStyle : pasteStyle)();
+    return;
+  }
   if (accel) {
-    if (key === "z") {
+    const layer = { BracketRight: ["forward", "front"], BracketLeft: ["backward", "back"] }[code];
+    if (layer && picks.size && !event.altKey) {
+      take();
+      restack(layer[event.shiftKey ? 1 : 0]);
+    } else if (key === "a" && !event.shiftKey && !event.altKey) {
+      take();
+      pickAll();
+    } else if (key === "g" && !event.altKey && picks.size) {
+      take();
+      // (without Shift too: other mods have Cmd+Shift+G for groups of tabs)
+      (event.shiftKey || isGroup() ? ungroupPicked : groupPicked)();
+    } else if (key === "l" && event.shiftKey && !event.altKey && picks.size) {
+      take();
+      lockPicked();
+    } else if (code === "Quote" && !event.shiftKey && !event.altKey) {
+      take();
+      toggleGridSnap();
+    } else if (key === "z") {
       take();
       (event.shiftKey ? redo : undo)();
     } else if (key === "y" && !isMac) {
@@ -1564,7 +2477,7 @@ window.addEventListener("keydown", (event) => {
       redo();
     } else if (key === "r" && !event.shiftKey && reloadLive()) {
       take();
-    } else if (key === "d" && !event.shiftKey && itemOf(picked)) {
+    } else if (key === "d" && !event.shiftKey && picks.size) {
       take();
       duplicate();
     }
@@ -1574,9 +2487,21 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   const item = itemOf(picked);
-  if (event.key === "Escape") {
+  // (a slider has the arrows, and a color its own keys)
+  if (event.target.closest?.("input") && event.key !== "Escape") {
+    return;
+  }
+  if (event.key === "?") {
     take();
-    if (tool === "pointer") {
+    showKeys();
+  } else if (event.shiftKey && code === "Digit1") {
+    take();
+    zoomToFit();
+  } else if (event.key === "Escape") {
+    take();
+    if (!lookPanel.hidden) {
+      toggleLook(false);
+    } else if (tool === "pointer") {
       pick(null);
     } else {
       useTool("pointer");
@@ -1587,15 +2512,20 @@ window.addEventListener("keydown", (event) => {
   } else if (event.key === "Enter" && item?.type === "text") {
     take();
     startEditing(item.id);
-  } else if (event.key.startsWith("Arrow") && item) {
+  } else if (event.key.startsWith("Arrow") && picks.size) {
     take();
     const by = event.shiftKey ? 10 : 1;
     change(() => {
-      item.x += { ArrowLeft: -by, ArrowRight: by }[event.key] || 0;
-      item.y = Math.max(0, item.y + ({ ArrowUp: -by, ArrowDown: by }[event.key] || 0));
+      for (const one of pickedItems()) {
+        one.x += { ArrowLeft: -by, ArrowRight: by }[event.key] || 0;
+        one.y += { ArrowUp: -by, ArrowDown: by }[event.key] || 0;
+      }
     });
+  } else if (key === "q") {
+    take();
+    BAR.keep();
   } else {
-    const found = TOOLS.find((one) => one[2] === key);
+    const found = TOOLS.find((one) => one[2] === key || one[3] === key);
     if (found && !event.target.closest?.("button")) {
       take();
       useTool(found[0]);
@@ -1603,10 +2533,21 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+function letGoOfSpace() {
+  if (spaceHeld) {
+    spaceHeld = false;
+    if (drag?.kind !== "pan") {
+      root.removeAttribute("panning");
+    }
+  }
+}
+window.addEventListener("keyup", (event) => event.code === "Space" && letGoOfSpace());
+window.addEventListener("blur", letGoOfSpace);
+
 // ---------- A picture of the whole easel: the page once more, out of sight and without its
 // tools, drawn off that (so nothing flickers here)
-async function picture(pickBox, mostWide) {
-  const frame = make("iframe", "still-frame", { src: `${location.pathname}?still#${easel.id}`, tabindex: "-1", "aria-hidden": "true" });
+async function picture(pickBox, mostWide, clear = false) {
+  const frame = make("iframe", "still-frame", { src: `${location.pathname}?still${clear ? "&clear" : ""}#${easel.id}`, tabindex: "-1", "aria-hidden": "true" });
   const ready = new Promise((resolve, reject) => {
     frame.addEventListener("ZiaEaselStill", resolve, { once: true });
     setTimeout(() => reject(new Error("the easel's picture took too long")), 15000);
@@ -1616,6 +2557,10 @@ async function picture(pickBox, mostWide) {
     await ready;
     const { bounds, paper } = frame.contentWindow.ziaStill;
     const box = pickBox(bounds);
+    // (as big as what's asked for, or it'd be cut off at the frame's edge)
+    frame.style.width = `${Math.ceil(Math.max(bounds.w, box.x + box.w))}px`;
+    frame.style.height = `${Math.ceil(Math.max(bounds.h, box.y + box.h))}px`;
+    await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve)));
     const scale = Math.min(2, mostWide / box.w);
     const drawing = await frame.browsingContext.currentWindowGlobal.drawSnapshot(new DOMRect(box.x, box.y, box.w, box.h), scale, paper);
     const sheet = new OffscreenCanvas(drawing.width, drawing.height);
@@ -1627,10 +2572,15 @@ async function picture(pickBox, mostWide) {
   }
 }
 
-async function exportImage() {
+async function exportImage(clear = false) {
   await save();
-  const blob = await picture((bounds) => bounds, 8000);
+  const blob = await picture((bounds) => bounds, 8000, clear);
   browserWindow().ZiaEasels.saveImage(blob, easel.title);
+}
+async function copyImage() {
+  await save();
+  const blob = await picture((bounds) => bounds, 4000);
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
 let covering = false;
@@ -1645,9 +2595,9 @@ async function drawCover() {
     const blob = await picture((bounds) => {
       if (chosen) {
         const side = Math.min(chosen.w, chosen.h);
-        return { x: chosen.x + bounds.middle, y: chosen.y, w: side, h: side };
+        return { x: chosen.x + bounds.middle, y: chosen.y + bounds.top, w: side, h: side };
       }
-      return { x: bounds.middle - 480, y: 0, w: 960, h: 960 };
+      return { x: bounds.middle - 480, y: bounds.top, w: 960, h: 960 };
     }, 320);
     const old = easel.cover;
     easel.cover = await store.addPicture(easel.id, blob);
@@ -1664,9 +2614,7 @@ async function drawCover() {
 async function drawStill() {
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
   await document.fonts.ready;
-  const lowest = Math.max(TITLE.top + titleBox.offsetHeight, ...easel.items.map((item) => item.y + item.h));
-  const reach = Math.max(TITLE.width / 2, ...easel.items.map((item) => Math.max(-item.x, item.x + item.w))) + 60;
-  window.ziaStill = { bounds: { x: half - reach, y: 0, w: reach * 2, h: lowest + 60, middle: half }, paper: dark ? "rgb(20, 20, 24)" : "rgb(255, 255, 255)" };
+  window.ziaStill = { bounds: { x: 0, y: 0, w: canvas.offsetWidth, h: canvas.offsetHeight, middle: half, top: rise }, paper: root.hasAttribute("clear") ? "rgba(0, 0, 0, 0)" : dark ? "rgb(20, 20, 24)" : "rgb(255, 255, 255)" };
   requestAnimationFrame(() => requestAnimationFrame(() => window.frameElement.dispatchEvent(new CustomEvent("ZiaEaselStill"))));
 }
 
@@ -1678,15 +2626,19 @@ const page = {
   // items sent here from elsewhere, a capture say
   take(items) {
     change(() => easel.items.push(...items));
-    pick(items.at(-1).id);
+    pick(items.map((item) => item.id));
     const at = items.at(-1);
-    scroller.scrollTo({ top: Math.max(0, (at.y + at.h / 2) * zoom - scroller.clientHeight / 2), behavior: "smooth" });
+    scroller.scrollTo({ left: (at.x + at.w / 2 + half) * zoom - scroller.clientWidth / 2, top: (at.y + at.h / 2 + rise) * zoom - scroller.clientHeight / 2, behavior: "smooth" });
   },
 };
 const watcher = {
   observe(subject) {
     const { id: which, from } = subject.wrappedJSObject;
-    if (which !== easel?.id || from === page) {
+    if (which !== easel?.id) {
+      readOthers().then(() => !drag && !editing && easel.items.some((item) => item.easel) && render());
+      return;
+    }
+    if (from === page) {
       return;
     }
     if (store.removed.has(which)) {
@@ -1697,7 +2649,10 @@ const watcher = {
     store.load(which).then((other) => {
       if (!drag && !editing && !saveTimer && other.updated > easel.updated) {
         easel = other;
+        choose(picked === "title" ? "title" : [...picks]);
+        wear();
         render();
+        showLook();
       }
     });
   },
@@ -1713,14 +2668,17 @@ function showGone() {
 }
 
 async function start() {
-  wear();
   try {
     easel = await store.load(id);
   } catch (err) {
+    wear();
     showGone();
     return;
   }
+  await readOthers().catch(() => {});
+  wear();
   showTool();
+  showView();
   render();
   if (still) {
     drawStill();

@@ -81,6 +81,7 @@
     }
     // and an easel by its own name
     if (valid && isEaselURI(uri)) {
+      renewEaselAddress(uri.spec);
       showTitle(titleEl, title || "Easel", "");
       showTitle(plainEl, title || "Easel", "");
       urlbar.setAttribute("zia-has-title", "true");
@@ -123,6 +124,10 @@
     // trimHttps, decides on its scheme, #519)
     if (typeof value !== "string" || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       return value;
+    }
+    const easel = easelAddress(value);
+    if (easel) {
+      return easel;
     }
     return value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(BARE_SLASH, "$1");
   }

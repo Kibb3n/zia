@@ -23,6 +23,18 @@ export const EaselStore = {
   // what was last copied off an easel, for pasting it into this one or another
   clipboard: null,
 
+  // how something copied with Copy Style looks
+  style: null,
+
+  // the theme new easels start with, if one was chosen (themes.js knows what's in it)
+  firstLook() {
+    try {
+      return JSON.parse(Services.prefs.getStringPref("zia.easels.look", "null"));
+    } catch (err) {
+      return null;
+    }
+  },
+
   newId,
   urlOf: (id) => `${PAGE}#${id}`,
   idOf(spec) {
@@ -82,7 +94,8 @@ export const EaselStore = {
   },
 
   async create({ title = this.UNTITLED, items = [] } = {}) {
-    const easel = { id: newId(), version: 1, title, palette: "vibrant", items, created: Date.now() };
+    const look = this.firstLook();
+    const easel = { id: newId(), version: 1, title, palette: "vibrant", ...(look ? { look } : {}), items, created: Date.now() };
     await this.save(easel);
     return easel;
   },
