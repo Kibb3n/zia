@@ -6,6 +6,7 @@ import { dressOf, gridOf, lookOf } from "./themes.js";
 import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, endsOf, lineOf, middleOf, routeOf, smooth, solidOf, spotOf, spun, tieTo, wayOf } from "./shapes.js";
 import { CAN, lookRows, styleOf, styleRows } from "./panels.js";
 import { glyph, hasGlyph } from "./glyphs.js";
+import { asList, boxAt, drawLines, isBlank, pasted, readLines, ticked, typeIn } from "./lists.js";
 
 const { EaselStore: store, EASEL_CHANGED } = ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=2");
 
@@ -70,6 +71,7 @@ let optionsOpen = false; // how things look is being set: only once asked for, a
 let keepTool = false; // a tool stays in hand once it has drawn something
 let spaceHeld = false;
 let editing = null;
+let typing = null; // and what does it, for a text (lists.js)
 let half = 0; // from the canvas's left edge to where x is 0, on the canvas
 let rise = 0; // and from its top to where y is 0
 const undone = [];
@@ -377,8 +379,9 @@ function drawText(el, item) {
   el.style.width = item.fixed ? `${item.w}px` : "";
   el.style.color = item.color ? colorOf(item.color) : "";
   el.style.textAlign = item.align || "";
-  if (editing !== item.id && el.textContent !== item.text) {
-    el.textContent = item.text;
+  if (editing !== item.id && el.drawnText !== item.text) {
+    drawLines(el, readLines(item.text));
+    el.drawnText = item.text;
   }
 }
 
@@ -793,7 +796,13 @@ function showStyle() {
   }
   const items = optionsOpen ? styled() : [];
   const keys = new Set(items.flatMap((item) => CAN[item.type]));
+  if (!picks.size) {
+    keys.delete("list"); // (made of a text that's there)
+  }
   const value = (key) => {
+    if (key === "list" && typing) {
+      return typing.kind();
+    }
     const all = items.filter((item) => CAN[item.type].includes(key)).map((item) => styleOf(item, key));
     return all.every((one) => one === all[0]) ? all[0] : undefined;
   };
@@ -820,7 +829,23 @@ function refill(panel, rows) {
   }
 }
 
+// a list made of the lines being typed in, or of all of what's picked
+function setList(kind) {
+  if (typing) {
+    typing.list(kind);
+  } else {
+    change(() => {
+      for (const item of pickedItems().filter((one) => one.type === "text")) {
+        item.text = asList(item.text, kind);
+      }
+    });
+  }
+}
 function setStyle(key, value, live = false) {
+  if (key === "list") {
+    setList(value);
+    return;
+  }
   const before = adjusting ?? snapshot();
   const can = (type) => CAN[type].includes(key);
   const items = pickedItems().filter((item) => can(item.type));
@@ -1033,6 +1058,9 @@ function startEditing(which, select = false) {
     editing = which;
     startEditing.before = snapshot();
     el.setAttribute("contenteditable", "plaintext-only");
+    if (which !== "title") {
+      typing = typeIn(el, itemOf(which).text, (text) => typed(itemOf(which), el, text));
+    }
     // (a snapshot's title or text is the element's while it's typed in)
   }
   place();
@@ -1051,15 +1079,18 @@ function stopEditing() {
   const which = editing;
   const el = which === "title" ? titleBox : drawn.get(which);
   const before = startEditing.before;
+  const text = typing?.stop();
   editing = null;
+  typing = null;
   el.removeAttribute("contenteditable");
   getSelection().removeAllRanges();
   if (which === "title") {
     easel.title = typedIn(el).trim() || store.UNTITLED;
   } else {
     const item = itemOf(which);
-    item.text = typedIn(el);
-    if (!item.text.trim()) {
+    item.text = text;
+    el.drawnText = null;
+    if (isBlank(text)) {
       easel.items = easel.items.filter((one) => one !== item);
       choose(null);
     }
@@ -1073,18 +1104,24 @@ world.addEventListener("input", () => {
   if (editing === "title") {
     easel.title = typedIn(titleBox).trim() || store.UNTITLED;
     document.title = easel.title;
-  } else if (editing) {
-    const item = itemOf(editing);
-    const el = drawn.get(editing);
-    item.text = typedIn(el);
-    item.w = el.offsetWidth;
-    item.h = el.offsetHeight;
-    sizeCanvas();
+    place();
+    saveSoon();
   }
+});
+function typed(item, el, text) {
+  item.text = text;
+  item.w = el.offsetWidth;
+  item.h = el.offsetHeight;
+  sizeCanvas();
   place();
+  saveSoon();
+}
+function saveSoon() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 300);
-});
+}
+// (what kind of list the caret's in, as it moves)
+document.addEventListener("selectionchange", () => typing && optionsOpen && showStyle());
 
 function addText(at, text = "") {
   const item = { id: store.newId(), type: "text", x: at.x, y: at.y - 14, w: 240, h: 27, text, size: TEXT.size, font: "standard", ...penOf("text") };
@@ -1144,6 +1181,18 @@ scroller.addEventListener("pointerdown", (event) => {
     if (event.target.closest("button")) {
       return;
     }
+    // (a to-do's box: ticked, and the text left as it was, picked or not)
+    const box = grab || event.shiftKey ? -1 : tickAt(which, at);
+    if (box >= 0) {
+      held = true;
+      if (editing === which) {
+        typing.tick(box);
+      } else {
+        stopEditing();
+        change(() => (itemOf(which).text = ticked(itemOf(which).text, box)));
+      }
+      return;
+    }
     if (editing && editing === which) {
       return;
     }
@@ -1188,6 +1237,15 @@ scroller.addEventListener("pointerdown", (event) => {
   }
   hold(event);
 });
+// which line of a text has its box at a point, or -1
+function tickAt(which, at) {
+  const item = itemOf(which);
+  if (item?.type !== "text") {
+    return -1;
+  }
+  const on = upright(at, item);
+  return boxAt(drawn.get(which), on.x - item.x, on.y - item.y);
+}
 function hold(event) {
   held = true;
   scroller.focus({ preventScroll: true });
@@ -1736,7 +1794,9 @@ scroller.addEventListener("dblclick", (event) => {
     return;
   }
   if (item.type === "text") {
-    startEditing(item.id);
+    if (tickAt(item.id, toWorld(event)) < 0) {
+      startEditing(item.id);
+    }
   } else if (item.type === "link" || (item.type === "capture" && !item.live)) {
     openPage(item, event);
   }
@@ -2297,7 +2357,7 @@ function takeIn(files, text, at) {
   } else if (urls.length) {
     urls.forEach((one, i) => addLink(one, { x: at.x + i * 28, y: at.y + i * 28 }));
   } else if (text?.trim()) {
-    addText(at, text.trim());
+    addText(at, pasted(text.trim()));
   }
 }
 
@@ -2412,7 +2472,7 @@ function lineUp(how) {
 // How one thing looks, put on others
 function copyStyle() {
   const item = pickedItems()[0];
-  store.style = item ? Object.fromEntries(CAN[item.type].map((key) => [key, styleOf(item, key)])) : store.style;
+  store.style = item ? Object.fromEntries(CAN[item.type].filter((key) => key !== "list").map((key) => [key, styleOf(item, key)])) : store.style;
 }
 function pasteStyle() {
   change(() => {
@@ -2446,8 +2506,15 @@ document.addEventListener("contextmenu", (event) => {
     const [first, last] = [easel.items[0], easel.items.at(-1)];
     const grouped = !!item.group;
     const alone = picks.size === 1;
+    const texts = pickedItems().filter((one) => one.type === "text");
     rows = [
       { label: "Style Options", checked: optionsOpen, run: toggleOptions },
+      ...(texts.length ? [{
+        label: "List",
+        rows: [["none", "None"], ["bullet", "Bullets"], ["number", "Numbers"], ["todo", "To-Do"]].map(([kind, label]) => ({
+          label, radio: texts.every((one) => styleOf(one, "list") === kind), run: () => setList(kind),
+        })),
+      }] : []),
       null,
       { label: "Bring to Front", run: () => restack("front"), off: alone && last === item },
       { label: "Bring Forward", run: () => restack("forward"), off: alone && last === item },
@@ -2558,6 +2625,10 @@ const KEYS = [
     ["Forward, backward", `${MOD}] and ${MOD}[`], ["To front, to back", `with ${isMac ? "⇧" : "Shift"} too`], ["Lock", `${isMac ? "⇧⌘" : "Ctrl+Shift+"}L`],
     ["Copy, paste style", `${isMac ? "⌥⌘" : "Ctrl+Alt+"}C and V`], ["Nudge", `Arrows, ${SHIFT}Arrows`], ["Rotate by 15°", `${SHIFT}drag its handle`],
   ]],
+  ["Lists", [
+    ["Bullets", `- and Space, or ${isMac ? "⇧⌘" : "Ctrl+Shift+"}8`], ["Numbers", `1. and Space, or ${isMac ? "⇧⌘" : "Ctrl+Shift+"}7`], ["To-do", `[] and Space, or ${isMac ? "⇧⌘" : "Ctrl+Shift+"}9`],
+    ["Tick it", `Click its box, or ${MOD}Enter`], ["Further in, back out", `Tab, ${SHIFT}Tab`],
+  ]],
   ["View", [
     ["Zoom", `${MOD}+ and ${MOD}−, or pinch`], ["Back to 100%", `${MOD}0`], ["Zoom to fit", `${SHIFT}1`], ["Move around", "Space and drag"], ["Snap to grid", `${MOD}'`],
     ["No snapping or sticking", `hold ${isMac ? "⌘" : "Ctrl"}`], ["Hide the tools", `${ALT}Z`], ["Undo", `${MOD}Z`], ["Redo", isMac ? "⇧⌘Z" : "Ctrl+Y"], ["These shortcuts", "?"],
@@ -2569,7 +2640,8 @@ function showKeys() {
   heading.textContent = "Keyboard shortcuts";
   const columns = make("div", "key-columns");
   for (const [name, all] of KEYS) {
-    const column = make("div", "");
+    // (few enough to go under the ones before)
+    const column = name === "Lists" ? columns.lastChild : make("div", "");
     const title = make("h3", "");
     title.textContent = name;
     column.append(title, ...all.map(([label, keys]) => {
@@ -2615,6 +2687,19 @@ window.addEventListener("keydown", (event) => {
   if (accel && !event.altKey && ["=", "+", "-", "0"].includes(key)) {
     take();
     setZoom(key === "0" ? 1 : key === "-" ? zoom / 1.25 : zoom * 1.25);
+    return;
+  }
+  const kind = accel && event.shiftKey && !event.altKey && { Digit7: "number", Digit8: "bullet", Digit9: "todo" }[event.code];
+  const texts = typing ? [] : pickedItems().filter((one) => one.type === "text");
+  if (kind && (typing || texts.length)) {
+    take();
+    const already = typing ? typing.kind() === kind : texts.every((one) => styleOf(one, "list") === kind);
+    setList(already ? "none" : kind);
+    return;
+  }
+  if (typing && accel && !event.altKey && (key === "z" || (key === "y" && !isMac))) {
+    take();
+    (key === "y" || event.shiftKey ? typing.redo : typing.undo)();
     return;
   }
   if (editing) {

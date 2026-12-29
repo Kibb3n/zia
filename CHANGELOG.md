@@ -43,6 +43,10 @@ Every release of Zia, newest first. The format follows
     however far it's zoomed. Lines hold things up and down only. On a plain easel it puts dots on.
   - The canvas goes on in every direction, with zoom to fit, undo and zoom buttons, Copy as Image,
     export without a background, and every shortcut under "?".
+- Lists in an easel's text: type "- ", "1. " or "[] " for bullets, numbers or a to-do. Enter makes the
+  next one, or ends the list on an empty one; Tab and Shift+Tab move it in and out. Click a to-do's
+  box, or press Cmd/Ctrl+Enter, to tick it. Also under List in the Style panel and on a right-click,
+  and Cmd/Ctrl+Shift+7, 8 and 9. Lists pasted from Markdown or other apps become lists here.
 - An easel takes the address of a picture and shows the picture, or several, one to a line.
 - An easel can be put on another: paste its link, or right-click the canvas for "Link to Easel". The
   card has its name and cover as they are now, and opens it.

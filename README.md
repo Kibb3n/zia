@@ -172,6 +172,8 @@ A whiteboard in a tab, after Arc's. Press the squiggle on the line under your pi
 
 An easel takes its space's colour, a little darker. The palette button has other themes, a colour of your own, and a grid, dots or lines to draw on. The **Style** button beside what you pick sets colours, fills, hand-drawn edges, line ends and text. Arrows stick to the shapes you draw them between. Pick several things to align, group or rotate them, scroll any way you like, and press **?** for the shortcuts.
 
+In a text, type `- ` for bullets, `1. ` for numbers or `[] ` for a to-do, and click a to-do's box to tick it. **Tab** moves an item in, **Shift+Tab** back out. **List** in the Style panel does the same for a text you've already written.
+
 Take a screenshot with Zen's own tool and press **Easel** to put it on one. A piece of a website can be shown live there instead of as a picture: press ▶ on it.
 
 Your easels are in the Library, under **Easels**, and in the address bar: type a name, or "easel" for the latest. They're kept in your Zen profile, on your computer.

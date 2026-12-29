@@ -205,6 +205,49 @@ button {
     max-width: none;
   }
 }
+/* (a line of it, and a list's marks: lists.js) */
+.para {
+  position: relative;
+
+  &::selection {
+    background: color-mix(in srgb, #3a8bf0 45%, transparent);
+  }
+  &[data-list] {
+    --in: calc((var(--level, 0) + 1) * 1.6em);
+    padding-inline-start: var(--in);
+    text-align: start;
+  }
+  &[data-list]::before {
+    content: attr(data-mark);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: calc(100% - var(--in) + 0.45em);
+    white-space: nowrap;
+  }
+  &[data-list="todo"]::before {
+    content: "";
+    box-sizing: border-box;
+    inset-block-start: 0.15em;
+    width: 1em;
+    height: 1em;
+    border: max(1.5px, 0.09em) solid color-mix(in srgb, currentColor 65%, transparent);
+    border-radius: 0.28em;
+    cursor: default;
+  }
+  &[data-list="todo"]:hover::before {
+    border-color: currentColor;
+  }
+  &[data-done] {
+    color: color-mix(in srgb, currentColor 50%, transparent);
+    text-decoration: line-through;
+  }
+  &[data-done]::before {
+    border: 0;
+    background: url("icons/ticked.svg") center / 100% no-repeat;
+    -moz-context-properties: fill;
+    fill: currentColor;
+  }
+}
 #title {
   left: -447px;
   top: 52px;
@@ -1019,6 +1062,10 @@ button {
     font-size: 12px;
     font-weight: 600;
     opacity: 0.6;
+
+    &:not(:first-child) {
+      margin-top: 18px;
+    }
   }
 }
 .key-row {

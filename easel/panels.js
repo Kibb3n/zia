@@ -1,6 +1,7 @@
 // The easel's two panels, Style and Theme: what's in them, as elements. easel.js shows them and
 // acts on what's pressed, by the data- names here (set and value, act, look and value).
 import { glyph } from "./glyphs.js";
+import { listOf } from "./lists.js";
 import { THEMES, SHADES, PATTERNS, dressOf } from "./themes.js";
 
 // what each kind of thing on an easel can have changed
@@ -8,13 +9,14 @@ const SOLID = ["color", "fill", "fillStyle", "width", "dash", "rough", "round", 
 export const CAN = {
   rectangle: SOLID, diamond: SOLID, ellipse: SOLID.filter((key) => key !== "round"),
   arrow: ["color", "width", "dash", "rough", "route", "start", "end", "opacity"], line: ["color", "width", "dash", "rough", "route", "opacity"],
-  freehand: ["color", "width", "opacity"], text: ["color", "font", "size", "align", "opacity"], image: ["round", "opacity"], link: [], capture: [],
+  freehand: ["color", "width", "opacity"], text: ["list", "color", "font", "size", "align", "opacity"], image: ["round", "opacity"], link: [], capture: [],
 };
 const DEFAULTS = {
   color: "black", fill: "same", fillStyle: "solid", width: "medium", dash: "solid", rough: 0, round: false, route: "hand",
-  start: "none", end: "arrow", font: "standard", size: 18, align: "left", opacity: 100,
+  start: "none", end: "arrow", list: "none", font: "standard", size: 18, align: "left", opacity: 100,
 };
-export const styleOf = (item, key) => item[key] ?? (key === "route" && item.type === "line" ? "straight" : DEFAULTS[key]);
+// (a list is in the text itself)
+export const styleOf = (item, key) => (key === "list" ? listOf(item.text || "") : item[key] ?? (key === "route" && item.type === "line" ? "straight" : DEFAULTS[key]));
 
 const ENDS = [["none", "None", "none"], ["arrow", "Arrow", "arrow"], ["triangle", "Triangle", "triangle"], ["dot", "Dot", "dot"], ["bar", "Bar", "bar"]];
 // [name of the row, [value, label, icon (or the text itself)]...]
@@ -27,6 +29,7 @@ const ROWS = {
   route: ["Line type", [["hand", "As drawn", "handway"], ["straight", "Straight", "straight"], ["elbow", "Elbow", "elbow"]]],
   start: ["Start", ENDS],
   end: ["End", ENDS],
+  list: ["List", [["none", "No list", "unlisted"], ["bullet", "Bullets", "bullets"], ["number", "Numbers", "numbers"], ["todo", "To-do", "todo"]]],
   font: ["Font", [["standard", "Standard"], ["serif", "Serif"], ["wide", "Wide"], ["mono", "Mono"], ["hand", "Handwritten"]]],
   size: ["Text size", [[14, "Small", null, "S"], [18, "Medium", null, "M"], [28, "Large", null, "L"], [44, "Extra large", null, "XL"]]],
   align: ["Text align", [["left", "Left", "left"], ["center", "Center", "center"], ["right", "Right", "right"]]],
