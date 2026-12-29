@@ -52,6 +52,29 @@
     }).observe(rows, { childList: true, subtree: true, characterData: true });
   }
 
+  // Easels in the address bar's results, by name, or the latest for "easel": rows like Zen's
+  // actions, found as the commands are (28p-address-bar-commands.js). One that's open is gone to.
+  const EASEL_ROWS = 4;
+  async function easelResults({ searchString, isPrivate }, firstIndex) {
+    if (isPrivate || !featureOn("easels")) {
+      return [];
+    }
+    try {
+      const { makeActionResult } = ChromeUtils.importESModule("resource:///modules/ZenUBActionsProvider.sys.mjs");
+      const named = (easel) => namesCommand(searchString, { payload: { title: easel.title, prettyName: "Easel" } });
+      return (await easelStore().list())
+        .filter(named)
+        .slice(0, EASEL_ROWS)
+        .map((easel, i) => {
+          const action = { label: easel.title, icon: EASEL_ICON, command: (win) => win.ZiaEasels.open(easel.id), extraPayload: { prettyName: "Easel" } };
+          return makeActionResult(window, action, { query: searchString, suggestedIndex: firstIndex + i });
+        });
+    } catch (err) {
+      noteError("easels: address bar results", err);
+      return [];
+    }
+  }
+
   // when the easel in front was last drawn on, if it's one that's in front
   function easelChangedAt() {
     const uri = gBrowser.selectedBrowser?.currentURI;

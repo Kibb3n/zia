@@ -20086,15 +20086,21 @@
     }
     const original = provider.ziaOriginalStartQuery || provider.startQuery;
     provider.ziaOriginalStartQuery = original;
-    provider.startQuery = function (queryContext, addCallback) {
+    provider.startQuery = async function (queryContext, addCallback) {
       if (queryContext.searchMode) {
         return original.call(this, queryContext, addCallback);
       }
-      return original.call(this, queryContext, (from, result) => {
+      let next = 1;
+      await original.call(this, queryContext, (from, result) => {
         if (namesCommand(queryContext.searchString || "", result)) {
+          next = Math.max(next, (result.suggestedIndex || 0) + 1);
           addCallback(from, result);
         }
       });
+      // your easels, under the commands
+      for (const result of await easelResults(queryContext, next)) {
+        addCallback(this, result);
+      }
     };
   }
 
@@ -24105,6 +24111,29 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         }
       }
     }).observe(rows, { childList: true, subtree: true, characterData: true });
+  }
+
+  // Easels in the address bar's results, by name, or the latest for "easel": rows like Zen's
+  // actions, found as the commands are (28p-address-bar-commands.js). One that's open is gone to.
+  const EASEL_ROWS = 4;
+  async function easelResults({ searchString, isPrivate }, firstIndex) {
+    if (isPrivate || !featureOn("easels")) {
+      return [];
+    }
+    try {
+      const { makeActionResult } = ChromeUtils.importESModule("resource:///modules/ZenUBActionsProvider.sys.mjs");
+      const named = (easel) => namesCommand(searchString, { payload: { title: easel.title, prettyName: "Easel" } });
+      return (await easelStore().list())
+        .filter(named)
+        .slice(0, EASEL_ROWS)
+        .map((easel, i) => {
+          const action = { label: easel.title, icon: EASEL_ICON, command: (win) => win.ZiaEasels.open(easel.id), extraPayload: { prettyName: "Easel" } };
+          return makeActionResult(window, action, { query: searchString, suggestedIndex: firstIndex + i });
+        });
+    } catch (err) {
+      noteError("easels: address bar results", err);
+      return [];
+    }
   }
 
   // when the easel in front was last drawn on, if it's one that's in front

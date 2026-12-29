@@ -214,15 +214,21 @@
     }
     const original = provider.ziaOriginalStartQuery || provider.startQuery;
     provider.ziaOriginalStartQuery = original;
-    provider.startQuery = function (queryContext, addCallback) {
+    provider.startQuery = async function (queryContext, addCallback) {
       if (queryContext.searchMode) {
         return original.call(this, queryContext, addCallback);
       }
-      return original.call(this, queryContext, (from, result) => {
+      let next = 1;
+      await original.call(this, queryContext, (from, result) => {
         if (namesCommand(queryContext.searchString || "", result)) {
+          next = Math.max(next, (result.suggestedIndex || 0) + 1);
           addCallback(from, result);
         }
       });
+      // your easels, under the commands
+      for (const result of await easelResults(queryContext, next)) {
+        addCallback(this, result);
+      }
     };
   }
 

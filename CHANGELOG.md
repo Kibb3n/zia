@@ -21,6 +21,8 @@ Every release of Zia, newest first. The format follows
 - The Library has an Easels section: each easel drawn small, all of what's on it in view, with its
   name and when it was last worked on under it. It has search, and Copy Link, Rename and Delete on a
   right-click.
+- Your easels are in the address bar's list (Cmd/Ctrl+T): type part of a name, or "easel" for the
+  latest four, and pick one to open it, or to go to its tab if it's open.
 - Easels have themes. A new one takes its space's colour, a little darker; the palette button has how
   much darker, ten more themes, a colour of your own, and dots, a grid or lines behind it all. "Use
   for New Easels" makes any of it the look they start with.

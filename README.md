@@ -174,7 +174,7 @@ An easel takes its space's colour, a little darker. The palette button has other
 
 Take a screenshot with Zen's own tool and press **Easel** to put it on one. A piece of a website can be shown live there instead of as a picture: press ▶ on it.
 
-Your easels are in the Library, under **Easels**. They're kept in your Zen profile, on your computer.
+Your easels are in the Library, under **Easels**, and in the address bar: type a name, or "easel" for the latest. They're kept in your Zen profile, on your computer.
 
 ### Chat with the page
 
