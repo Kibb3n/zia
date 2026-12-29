@@ -1,0 +1,736 @@
+/* An easel's page (index.html). Its sizes and colours are Arc's (NOTICE.md); the toolbar and the
+   canvas take the space's own colour, handed over by easel.js. */
+:root {
+  --accent: rgb(120, 120, 128);
+  --backdrop: rgb(40, 40, 46);
+  --veil: rgba(0, 0, 0, 0.5);
+  --base: rgb(28, 28, 32);
+  --ink: rgb(255, 255, 255);
+  --pick: #7fb8d6;
+  --panel: rgb(0, 0, 0);
+  --panel-ink: rgb(255, 255, 255);
+  --panel-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --card: rgb(0, 0, 0);
+  --card-line: #686a6b;
+  --card-ink: #d8d8d8;
+  --card-chip: #1b1b1b;
+  --bar: #252832;
+  --bar-ink: rgb(255, 255, 255);
+  --bar-chip: rgba(246, 246, 246, 0.11);
+  /* the toolbar: the space's hue at the steps Arc's has */
+  --tool-bar: oklch(from var(--accent) 0.15 min(c, 0.02) h);
+  --tool-line: oklch(from var(--accent) 0.25 min(c, 0.015) h);
+  --tool-hover: oklch(from var(--accent) 0.355 min(c, 0.05) h);
+  --tool-picked: oklch(from var(--accent) 0.45 min(c, 0.078) h);
+  --tool-ink: oklch(from var(--accent) 0.95 min(c, 0.05) h);
+  color-scheme: dark;
+  font: 14px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif;
+}
+:root[light] {
+  --backdrop: rgb(220, 220, 226);
+  --veil: rgba(255, 255, 255, 0.86);
+  --base: rgb(255, 255, 255);
+  --ink: rgb(0, 0, 0);
+  --pick: #62b5d8;
+  --panel: rgb(255, 255, 255);
+  --panel-ink: rgb(90, 90, 96);
+  --panel-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 14px rgba(0, 0, 0, 0.14);
+  --card: rgb(255, 255, 255);
+  --card-line: rgba(0, 0, 0, 0.12);
+  --card-ink: rgb(40, 40, 44);
+  --card-chip: rgb(236, 236, 239);
+  --bar: rgb(243, 243, 245);
+  --bar-ink: rgb(84, 85, 90);
+  --bar-chip: rgb(222, 223, 226);
+  --tool-bar: oklch(from var(--accent) 0.99 min(c, 0.004) h);
+  --tool-line: oklch(from var(--accent) 0.88 min(c, 0.02) h);
+  --tool-hover: oklch(from var(--accent) 0.9 min(c, 0.025) h);
+  --tool-picked: oklch(from var(--accent) 0.74 min(c, 0.05) h);
+  --tool-ink: oklch(from var(--accent) 0.42 min(c, 0.08) h);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  color: var(--ink);
+  background: linear-gradient(var(--veil), var(--veil)), var(--backdrop), var(--base);
+  background-attachment: fixed;
+  user-select: none;
+  -moz-user-select: none;
+}
+button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--pick);
+  outline-offset: 1px;
+}
+.icon {
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* ---------- the canvas */
+#scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+}
+#canvas {
+  position: relative;
+  overflow: clip;
+}
+#world,
+#over {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+#over {
+  z-index: 1;
+}
+:root:not([data-tool="pointer"]) #canvas {
+  cursor: crosshair;
+
+  & * {
+    pointer-events: none;
+  }
+}
+:root[data-tool="text"] #canvas {
+  cursor: text;
+}
+
+/* ---------- text: Arc's four looks */
+.text {
+  position: absolute;
+  color: var(--ink);
+  line-height: 1.3;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+
+  &[data-font="serif"] {
+    font-family: "New York", ui-serif, "Iowan Old Style", Georgia, serif;
+    font-weight: 400;
+  }
+  &[data-font="wide"] {
+    font-family: "SF Pro", -apple-system, "Segoe UI Variable Display", system-ui, sans-serif;
+    font-stretch: 150%;
+    font-variation-settings: "wdth" 150;
+    font-weight: 800;
+  }
+  &[data-font="mono"] {
+    font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+    font-weight: 700;
+  }
+  &[contenteditable] {
+    user-select: text;
+    -moz-user-select: text;
+    cursor: text;
+  }
+  &::selection {
+    background: color-mix(in srgb, #3a8bf0 45%, transparent);
+  }
+}
+.item.text {
+  width: max-content;
+  min-width: 240px;
+  max-width: 560px;
+  min-height: 1.3em;
+  padding: 0 4px;
+
+  &[style*="width"] {
+    min-width: 0;
+    max-width: none;
+  }
+}
+#title {
+  left: -447px;
+  top: 52px;
+  width: 894px;
+  min-height: 112px;
+  padding: 3px 12px;
+  text-align: center;
+  line-height: 1.2;
+  z-index: 0;
+
+  &:not([data-font="serif"], [data-font="wide"]) {
+    font-weight: 700;
+  }
+}
+
+/* ---------- things on it */
+.item {
+  position: absolute;
+
+  & svg {
+    display: block;
+    overflow: visible;
+  }
+}
+.item:is(.arrow, .freehand):not([picked]) {
+  pointer-events: none;
+
+  & path {
+    pointer-events: stroke;
+  }
+}
+.grip {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+}
+.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.item:is(.link, .capture) {
+  border-radius: 10px;
+  color: var(--card-ink);
+  background: var(--card);
+}
+.item.link {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--card-line);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+.link-picture {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--card-line);
+
+  & .cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  & .video {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+
+    & .icon {
+      width: 26px;
+      height: 26px;
+    }
+  }
+}
+.link-bar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex: none;
+  height: 59px;
+  padding: 0 17.5px 0 17px;
+
+  & .site {
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+  }
+  & .name {
+    font-size: 21px;
+    font-weight: 500;
+  }
+  & .chip {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--card-chip);
+
+    & .icon {
+      width: 17px;
+      height: 17px;
+    }
+  }
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  opacity: 0.75;
+
+  &:hover {
+    opacity: 1;
+  }
+  &[hidden] {
+    display: none;
+  }
+}
+
+.capture-view {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: 10px;
+
+  & img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+.item.capture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--card-line);
+  border-radius: 10px;
+  pointer-events: none;
+}
+.capture-bar {
+  position: absolute;
+  inset: auto 6px 6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: 8px;
+  color: var(--bar-ink);
+  background: var(--bar);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.17);
+  opacity: 0;
+  transition: opacity 0.12s;
+
+  & .site {
+    width: 16px;
+    height: 16px;
+    margin-inline-end: 2px;
+    border-radius: 3px;
+  }
+  & .chip {
+    width: 23px;
+    height: 23px;
+    border-radius: 5px;
+    background: var(--bar-chip);
+
+    & .icon {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+.capture:is(:hover, [picked]) .capture-bar {
+  opacity: 1;
+}
+
+/* ---------- what's picked */
+.outline {
+  position: absolute;
+  outline: 2px solid var(--pick);
+  pointer-events: none;
+
+  &:is(.text, .link, .capture) {
+    border-radius: 10px;
+  }
+  &.freehand,
+  &.arrow {
+    outline: none;
+    background: color-mix(in srgb, var(--pick) 9%, transparent);
+
+    /* (a line has no edge of its own: its box's corners show) */
+    border: 1px solid color-mix(in srgb, var(--pick) 45%, transparent);
+    margin: -8px;
+    padding: 8px;
+    box-sizing: content-box;
+  }
+}
+.edge,
+.corner {
+  position: absolute;
+  pointer-events: auto;
+}
+.edge {
+  &[data-grab="n"] { inset: -8px 0 auto; height: 16px; cursor: ns-resize; }
+  &[data-grab="s"] { inset: auto 0 -8px; height: 16px; cursor: ns-resize; }
+  &[data-grab="w"] { inset: 0 auto 0 -8px; width: 12px; cursor: ew-resize; }
+  &[data-grab="e"] { inset: 0 -8px 0 auto; width: 12px; cursor: ew-resize; }
+}
+.corner {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+
+  &::before {
+    content: "";
+    width: 7.5px;
+    height: 7.5px;
+    border: 2.25px solid var(--pick);
+    border-radius: 50%;
+    background: var(--base);
+  }
+  &[data-at^="n"] { top: -9px; }
+  &[data-at^="s"] { bottom: -9px; }
+  &[data-at$="w"] { left: -9px; }
+  &[data-at$="e"] { right: -9px; }
+  &[data-grab="nw"], &[data-grab="se"] { cursor: nwse-resize; }
+  &[data-grab="ne"], &[data-grab="sw"] { cursor: nesw-resize; }
+}
+.guide {
+  position: absolute;
+  pointer-events: none;
+
+  &.upright { border-inline-start: 1px solid var(--pick); }
+  &.level { border-top: 1px solid var(--pick); }
+}
+
+/* + Aa − beside a text */
+.pill {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  width: 36px;
+  padding: 4px 0;
+  border-radius: 8px;
+  color: var(--panel-ink);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
+  pointer-events: auto;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 35px;
+    right: -5px;
+    border: 5px solid transparent;
+    border-inline-start-color: var(--panel);
+    border-inline-end: 0;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    opacity: 0.7;
+
+    &:hover {
+      opacity: 1;
+    }
+    &[data-act="font"] {
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 1;
+    }
+    &[data-font="serif"] { font-family: "New York", ui-serif, Georgia, serif; }
+    &[data-font="wide"] { font-stretch: 150%; font-variation-settings: "wdth" 150; font-weight: 800; }
+    &[data-font="mono"] { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  }
+  & .icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* the colours over a shape */
+.colors {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 180px;
+  height: 69px;
+  padding: 11px 0;
+  margin: -84px 0 0 -90px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
+  pointer-events: auto;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 84px;
+    border: 6px solid transparent;
+    border-top-color: var(--panel);
+    border-bottom: 0;
+  }
+  &[below] {
+    margin-top: calc(var(--tall) + 15px);
+
+    &::after {
+      top: -6px;
+      border: 6px solid transparent;
+      border-bottom-color: var(--panel);
+      border-top: 0;
+    }
+  }
+  & .row {
+    display: flex;
+    gap: 6px;
+  }
+  & .dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+
+    &:hover {
+      scale: 1.12;
+    }
+    &[data-color="black"] {
+      box-shadow: inset 0 0 0 1px rgb(38, 38, 38);
+    }
+    &[data-color="white"] {
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+    &[aria-pressed="true"]::after {
+      content: "";
+      display: block;
+      width: 5px;
+      height: 9px;
+      margin: -2px auto 0;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      rotate: 42deg;
+    }
+    &:is([data-color="white"], [data-color="yellow"])::after {
+      border-color: #000;
+    }
+  }
+}
+
+/* ---------- the toolbar */
+#tools {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  color: var(--tool-ink);
+  background: var(--tool-bar);
+
+  :root[light] & {
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+  & .line {
+    width: 1px;
+    height: 36px;
+    background: var(--tool-line);
+  }
+}
+.tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+
+  & .icon {
+    width: 20px;
+    height: 20px;
+  }
+  &:hover {
+    background: var(--tool-hover);
+  }
+  &[aria-pressed="true"] {
+    background: var(--tool-picked);
+
+    :root[light] & {
+      color: #fff;
+    }
+  }
+  & .key {
+    position: absolute;
+    right: 5.5px;
+    bottom: 1.5px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    opacity: 0;
+  }
+  &:is(:hover, [aria-pressed="true"]) .key {
+    opacity: 1;
+  }
+}
+
+/* ---------- questions */
+.ask {
+  width: 450px;
+  max-width: calc(100vw - 40px);
+  padding: 38px 28px 28px 38px;
+  border: 0;
+  border-radius: 12px;
+  overflow: clip;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--base) 96%, var(--accent));
+  box-shadow: 0 0 0 0.5px rgba(127, 127, 127, 0.35), 0 18px 50px rgba(0, 0, 0, 0.35);
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.18);
+  }
+  & h2 {
+    max-width: 300px;
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  & p {
+    margin: 0;
+    padding-inline-end: 12px;
+    line-height: 1.35;
+    opacity: 0.75;
+
+    & .icon {
+      width: 13px;
+      height: 13px;
+      vertical-align: -2px;
+    }
+  }
+  & textarea {
+    width: calc(100% - 10px);
+    margin-top: 14px;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    border-radius: 8px;
+    color: inherit;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    font: inherit;
+    resize: none;
+  }
+}
+.ask-icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+
+  & .icon {
+    width: 30px;
+    height: 30px;
+    opacity: 0.6;
+  }
+}
+.ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 34px;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 9px 0 12px;
+    border-radius: 7px;
+    font-weight: 500;
+    background: color-mix(in srgb, var(--ink) 9%, var(--base));
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 22%, transparent), 0 1px 2px rgba(0, 0, 0, 0.15);
+
+    &.primary {
+      color: #fff;
+      background: #3139fb;
+    }
+  }
+  & kbd {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: 600 11px/16px -apple-system, system-ui, sans-serif;
+    text-transform: uppercase;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+}
+.ribbon {
+  position: absolute;
+  top: 26px;
+  right: -44px;
+  width: 170px;
+  padding: 3px 0;
+  color: #1c1c1e;
+  background: #ffcf0f;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: center;
+  text-transform: uppercase;
+  rotate: 45deg;
+}
+
+/* ---------- drawn for a picture of itself, and an easel that's gone */
+:root[still] {
+  & #tools,
+  & #over,
+  & .capture-bar {
+    display: none;
+  }
+  & #scroller {
+    scrollbar-width: none;
+  }
+}
+.still-frame {
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  width: 1600px;
+  height: 1200px;
+  border: 0;
+  pointer-events: none;
+}
+.gone-text {
+  margin: 0;
+  padding-top: 40vh;
+  text-align: center;
+  opacity: 0.6;
+}

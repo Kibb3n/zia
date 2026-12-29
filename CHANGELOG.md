@@ -4,6 +4,19 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Easels: whiteboards in a tab, after Arc's. A button on the line under the pinned tabs, by Clear
+  (and by Tidy Tabs' broom, with that mod), opens a new one; right-click it for the latest. Text in
+  four looks, shapes, arrows, drawing, pictures and link cards, with undo, alignment guides, two
+  palettes and export as an image. Also Ctrl+Shift+E on a Mac, Alt+Shift+E elsewhere, and New Easel
+  in the + menu and the address bar. Not in private windows. "Easels" in Zia Settings turns it off.
+- Zen's screenshot tool has an Easel button beside Copy and Download, which puts the shot on an
+  easel, new or not. A shot of a website can then be shown live there.
+- The Library has an Easels section, with search, and Rename and Delete on a right-click.
+
 ## [2.126.0] — 2026-12-29
 
 ### Changed

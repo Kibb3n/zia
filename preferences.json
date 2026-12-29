@@ -444,6 +444,13 @@
   },
   {
     "type": "checkbox",
+    "label": "Easels: whiteboards in a tab, from a button on the line under the pinned tabs, by Clear",
+    "property": "zia.features.easels",
+    "defaultValue": true,
+    "since": "2.127.0"
+  },
+  {
+    "type": "checkbox",
     "label": "Bookmarks, History and Synced Tabs panels in Zia's look",
     "property": "zia.sidebar-panels.style",
     "defaultValue": true

@@ -166,6 +166,14 @@ Right-click a video and choose **Add to Multiview**. Up to four videos or live s
 
 ![Multiview with four videos](https://raw.githubusercontent.com/z1n-k/zia/readme-images/multiview-wall.webp)
 
+### Easels
+
+A whiteboard in a tab, after Arc's. Press the squiggle on the line under your pinned tabs, by **Clear**, or **Ctrl+Shift+E** on a Mac (**Alt+Shift+E** on Windows and Linux). Write, draw, add shapes and arrows, and paste or drop in pictures and links.
+
+Take a screenshot with Zen's own tool and press **Easel** to put it on one. A piece of a website can be shown live there instead of as a picture: press ▶ on it.
+
+Your easels are in the Library, under **Easels**. They're kept in your Zen profile, on your computer.
+
 ### Chat with the page
 
 Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens beside the page. Ask about it, summarize it, or drag in tabs, files and selected text. It works with Gemini, Claude, ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac.
@@ -237,6 +245,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Centred folder names | Off |
 | Icon picker | On |
 | Smart folder names | Off |
+| Easels | On |
 | Zia-style panels | On |
 | Panels beside the page | On |
 | Zen's Library look | Off |

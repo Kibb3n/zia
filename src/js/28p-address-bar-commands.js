@@ -128,6 +128,9 @@
       }
     }, (win) => win.gBrowser.visibleTabs.some((tab) => !tab.selected && tab.linkedPanel)),
     ziaAction("Add to Multiview", "split", (win) => win.ZiaCommands?.addToMultiview(), (win) => !!win.ZiaCommands?.canAddToMultiview()),
+    // Easels
+    ziaAction("New Easel", "plus", (win) => win.ZiaEasels.create(), (win) => !!win.ZiaEasels?.available()),
+    ziaAction("View Easels", "library", (win) => win.ZiaEasels.show(), (win) => !!win.ZiaEasels?.available()),
     // History and Zia
     ziaAction("Downloads", "downloads", "Tools:Downloads"),
     ziaAction("Clear Recent History", "history", "Tools:Sanitize"),

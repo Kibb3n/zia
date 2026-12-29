@@ -1,0 +1,173 @@
+/* Easels (28z-easels.js): the button on the line under the pinned tabs, captures shown live, and
+   the Library's section. An easel itself is a page with its own stylesheet, easel/easel.css. */
+
+/* ---------- the button. Zen draws the line's own buttons, Clear among them: a piece of the line
+   till the sidebar is pointed at, then the icon. This one takes all that; what's here is its
+   place (line, Tidy Tabs' broom, easel, Clear, in whatever order they were added) and the seam,
+   as Zen leaves 4px after a button's piece of the line and here another follows. */
+.pinned-tabs-container-separator {
+  & > .zia-easel-button {
+    order: 1;
+    margin: 0 !important;
+    min-width: 0;
+    background-size: 100% 1px !important;
+
+    & > .toolbarbutton-icon {
+      width: 13px !important;
+      height: 13px !important;
+      -moz-context-properties: fill, fill-opacity;
+      fill: currentColor;
+    }
+    & > .toolbarbutton-text {
+      display: none !important;
+    }
+  }
+  & > .zen-workspace-close-unpinned-tabs-button {
+    order: 2;
+  }
+
+  /* Tidy Tabs' wave runs the whole width of the line as it sorts */
+  &.separator-is-sorting > .zia-easel-button {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+}
+/* (the Library's Spaces shows copies of the tab lists, buttons and all) */
+zen-library .zia-easel-button {
+  display: none !important;
+}
+
+/* ---------- a capture shown live, over its place on the easel (easel/easel.js puts it there) */
+.zia-easel-live {
+  grid-area: 1 / 1;
+  position: relative;
+  overflow: clip;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+  & > div {
+    position: absolute;
+    overflow: clip;
+    opacity: 0;
+    transition: opacity 0.2s;
+
+    &[ready] {
+      opacity: 1;
+    }
+    &[ready][picked] {
+      pointer-events: auto;
+    }
+  }
+  & browser {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    background: #fff;
+  }
+}
+
+/* ---------- the Library's Easels */
+[data-section="easels"] :is(.zen-library-tab-icon-image, .empty-state-icon-image) {
+  width: var(--zen-library-sprite-size) !important;
+  background: url("chrome://sine/content/zia/easel/icons/easel.svg") center / 90% no-repeat !important;
+  fill: var(--zen-library-tab-icon-stroke) !important;
+  animation: none !important;
+}
+.zia-easel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 12px;
+  padding: 6px;
+  align-content: start;
+  -moz-window-dragging: no-drag;
+}
+.zia-easel-tile {
+  appearance: none;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 9px;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  background: var(--zen-library-pill-bg);
+  font: inherit;
+  transition: scale 0.1s ease-out, background 0.1s ease-out;
+
+  &:hover {
+    scale: 1.06;
+    background: var(--zen-library-pill-hover-bg);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--zen-primary-color);
+  }
+
+  & .zia-easel-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 3px solid rgb(255, 255, 255);
+    border-radius: 8px;
+    overflow: clip;
+    background: rgb(244, 244, 244);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  }
+  & .zia-easel-cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+  & .zia-easel-name {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 18px 7px 5px;
+    color: rgb(38, 38, 42);
+    background: linear-gradient(transparent, rgba(244, 244, 244, 0.94) 42%);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: start;
+
+    & img {
+      width: 17px;
+      height: 17px;
+      -moz-context-properties: fill, fill-opacity;
+      fill: rgb(247, 85, 108);
+    }
+    & span {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+  }
+  &.zia-easel-new .zia-easel-card {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 5px;
+    border: 1.5px dashed color-mix(in srgb, currentColor 32%, transparent);
+    background: none;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.8;
+
+    & img {
+      width: 18px;
+      height: 18px;
+      -moz-context-properties: fill, fill-opacity;
+      fill: currentColor;
+    }
+  }
+}

@@ -115,6 +115,7 @@
     "zia.folders.center-name": ["Centred folder names", "The icon stays at the start of the row."],
     "zia.features.icon-picker": ["Icon picker", "For folders and spaces, with 5,166 icons."],
     "zia.features.folder-icon-suggest": ["Smart folder names", "Names new folders and picks their icons with a local model. A one-time ~25 MB download."],
+    "zia.features.easels": ["Easels", "Whiteboards for drawing, text, pictures and pieces of web pages. A button on the line under pinned tabs, by Clear."],
     "zia.sidebar-panels.style": ["Zia-style panels", "Bookmarks, History and Synced Tabs."],
     "zia.sidebar-panels.beside": ["Panels beside the page", "Full height, as a second sidebar."],
     "zia.library.zen-look": ["Zen's Library look", "Off: Zia's."],

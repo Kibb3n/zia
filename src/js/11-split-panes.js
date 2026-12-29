@@ -196,7 +196,7 @@
     let isHomePage = false;
     try {
       const uri = browser.currentURI;
-      if (!isMultiviewURI(uri)) {
+      if (!isMultiviewURI(uri) && !isEaselURI(uri)) {
         host = /^https?$/.test(uri.scheme) ? uri.displayHost.replace(/^www\./, "") : uri.spec !== "about:blank" ? uri.spec : "";
       }
       isHomePage = (uri.filePath === "/" || uri.filePath === "") && !uri.query && !uri.ref;

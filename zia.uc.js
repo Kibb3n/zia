@@ -858,13 +858,13 @@
     registerActor("Zia", { scroll: { capture: true, mozSystemGroup: true }, DOMContentLoaded: {}, pageshow: {}, mousedown: { capture: true }, click: { capture: true } }, "scroll helper", { version: `?v=${Date.now()}` });
   }
 
-  function registerActor(name, events, label, { version = "", allFrames = false } = {}) {
+  function registerActor(name, events, label, { version = "", allFrames = false, groups = ["browsers"] } = {}) {
     try {
       ChromeUtils.registerWindowActor(name, {
         parent: { esModuleURI: `chrome://sine/content/zia/actors/${name}Parent.sys.mjs${version}` },
-        child: { esModuleURI: `chrome://sine/content/zia/actors/${name}Child.sys.mjs${version}`, events },
+        child: { esModuleURI: `chrome://sine/content/zia/actors/${name}Child.sys.mjs${version}`, ...(events && { events }) },
         allFrames,
-        messageManagerGroups: ["browsers"],
+        messageManagerGroups: groups,
         // Firefox only starts a helper inside a website's process when told it's
         // safe there; these only report back (the PDF one's browser side does nothing,
         // and a link the Zia one hands over is checked again before it opens)
@@ -1355,6 +1355,13 @@
     if (valid && isMultiviewURI(uri)) {
       showTitle(titleEl, title || "Multiview", "");
       showTitle(plainEl, title || "Multiview", "");
+      urlbar.setAttribute("zia-has-title", "true");
+      return;
+    }
+    // and an easel by its own name
+    if (valid && isEaselURI(uri)) {
+      showTitle(titleEl, title || "Easel", "");
+      showTitle(plainEl, title || "Easel", "");
       urlbar.setAttribute("zia-has-title", "true");
       return;
     }
@@ -5984,7 +5991,7 @@
     let isHomePage = false;
     try {
       const uri = browser.currentURI;
-      if (!isMultiviewURI(uri)) {
+      if (!isMultiviewURI(uri) && !isEaselURI(uri)) {
         host = /^https?$/.test(uri.scheme) ? uri.displayHost.replace(/^www\./, "") : uri.spec !== "about:blank" ? uri.spec : "";
       }
       isHomePage = (uri.filePath === "/" || uri.filePath === "") && !uri.query && !uri.ref;
@@ -11597,7 +11604,7 @@
   function tabCardDomain(tab) {
     try {
       const uri = tab.linkedBrowser?.currentURI;
-      if (!uri || isMultiviewURI(uri)) {
+      if (!uri || isMultiviewURI(uri) || isEaselURI(uri)) {
         return "";
       }
       if (/^https?$/.test(uri.scheme)) {
@@ -19788,6 +19795,9 @@
       }
     }, (win) => win.gBrowser.visibleTabs.some((tab) => !tab.selected && tab.linkedPanel)),
     ziaAction("Add to Multiview", "split", (win) => win.ZiaCommands?.addToMultiview(), (win) => !!win.ZiaCommands?.canAddToMultiview()),
+    // Easels
+    ziaAction("New Easel", "plus", (win) => win.ZiaEasels.create(), (win) => !!win.ZiaEasels?.available()),
+    ziaAction("View Easels", "library", (win) => win.ZiaEasels.show(), (win) => !!win.ZiaEasels?.available()),
     // History and Zia
     ziaAction("Downloads", "downloads", "Tools:Downloads"),
     ziaAction("Clear Recent History", "history", "Tools:Sanitize"),
@@ -23000,6 +23010,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.folders.center-name": ["Centred folder names", "The icon stays at the start of the row."],
     "zia.features.icon-picker": ["Icon picker", "For folders and spaces, with 5,166 icons."],
     "zia.features.folder-icon-suggest": ["Smart folder names", "Names new folders and picks their icons with a local model. A one-time ~25 MB download."],
+    "zia.features.easels": ["Easels", "Whiteboards for drawing, text, pictures and pieces of web pages. A button on the line under pinned tabs, by Clear."],
     "zia.sidebar-panels.style": ["Zia-style panels", "Bookmarks, History and Synced Tabs."],
     "zia.sidebar-panels.beside": ["Panels beside the page", "Full height, as a second sidebar."],
     "zia.library.zen-look": ["Zen's Library look", "Off: Zia's."],
@@ -23833,6 +23844,585 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       return opened;
     };
   }
+  // ---------- Easels: Arc's whiteboards. A button on the line under the pinned tabs, by Clear,
+  // opens a new one in a tab: easel/index.html, which runs by itself (easel/easel.js) and keeps
+  // its easels in the profile (easel/EaselStore.sys.mjs). Here is what the window adds: the
+  // button and its menu, the shortcuts, "New Easel" in the + menu, and what the page asks of the
+  // window. Screenshots are in 28za-easel-screenshots.js, the Library's Easels in 28zb-easel-library.js.
+  const EASELS_PREF = "zia.features.easels";
+  const EASEL_ICON = "chrome://sine/content/zia/easel/icons/easel.svg";
+  // (the same ?v= as easel/easel.js has, or it'd be another store)
+  const easelStore = () => ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=1").EaselStore;
+  const EASEL_PAGE = "chrome://sine/content/zia/easel/index.html";
+  // (not in private windows: an easel, and the address of what's captured onto it, are kept)
+  const easelsOn = () => featureOn("easels") && !window.PrivateBrowsingUtils?.isWindowPrivate(window);
+  const EASEL_MAC = AppConstants.platform === "macosx";
+
+  // Zia's own pages, which the address bar, split panes and hover cards show by name
+  function isEaselURI(uri) {
+    try {
+      return !!uri?.spec?.startsWith(EASEL_PAGE);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function openEasel(id) {
+    const url = easelStore().urlOf(id);
+    const open = gBrowser.tabs.find((tab) => tab.linkedBrowser?.currentURI?.spec === url && !tab.closing);
+    gBrowser.selectedTab = open || gBrowser.addTrustedTab(url);
+    return gBrowser.selectedTab;
+  }
+
+  async function newEasel() {
+    try {
+      openEasel((await easelStore().create()).id);
+    } catch (err) {
+      console.error("[Zia] Couldn't make an easel:", err);
+    }
+  }
+
+  async function renameEasel({ id, title }) {
+    const answer = { value: title };
+    if (!Services.prompt.prompt(window, "Rename Easel", "Name", answer, null, {}) || !answer.value.trim()) {
+      return;
+    }
+    const store = easelStore();
+    const page = store.open.get(id);
+    if (page) {
+      page.rename(answer.value.trim());
+      return;
+    }
+    const easel = await store.load(id);
+    easel.title = answer.value.trim();
+    await store.save(easel);
+  }
+
+  async function deleteEasel({ id, title }) {
+    const { prompt } = Services;
+    const buttons = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_CANCEL;
+    if (prompt.confirmEx(window, "Delete Easel", `Delete “${title}”? It can't be brought back.`, buttons, "Delete", null, null, null, {}) === 0) {
+      await easelStore().remove(id);
+    }
+  }
+
+  // ---------- A menu from rows: { label, run, off, checked, radio, icon, rows }, null a line
+  function fillEaselMenu(popup, rows) {
+    popup.replaceChildren(
+      ...rows.map((row) => {
+        if (!row) {
+          return document.createXULElement("menuseparator");
+        }
+        const item = document.createXULElement(row.rows ? "menu" : "menuitem");
+        item.setAttribute("label", row.label);
+        if (row.icon) {
+          item.setAttribute("image", row.icon);
+          item.classList.add(row.rows ? "menu-iconic" : "menuitem-iconic");
+        }
+        if (row.key) {
+          item.setAttribute("key", row.key);
+        }
+        if (row.off) {
+          item.setAttribute("disabled", "true");
+        }
+        for (const [kind, on] of [["checkbox", row.checked], ["radio", row.radio]]) {
+          if (on !== undefined) {
+            item.setAttribute("type", kind);
+            item.toggleAttribute("checked", on);
+            if (on) {
+              item.setAttribute("checked", "true");
+            }
+          }
+        }
+        if (row.rows) {
+          const inner = document.createXULElement("menupopup");
+          fillEaselMenu(inner, row.rows);
+          item.append(inner);
+        } else {
+          item.addEventListener("command", (event) => {
+            event.stopPropagation();
+            row.run();
+          });
+        }
+        return item;
+      })
+    );
+  }
+
+  function openEaselMenu(rows, x, y) {
+    let popup = document.getElementById("zia-easel-menu");
+    if (!popup) {
+      popup = document.createXULElement("menupopup");
+      popup.id = "zia-easel-menu";
+      document.getElementById("mainPopupSet").append(popup);
+    }
+    fillEaselMenu(popup, rows);
+    popup.openPopupAtScreen(x, y, true);
+  }
+
+  // The button's right-click: the easels last worked on, and the rest of what there is to do
+  async function openEaselButtonMenu(event) {
+    const { screenX, screenY } = event;
+    const easels = (await easelStore().list()).slice(0, 8);
+    openEaselMenu(
+      [
+        { label: "New Easel", icon: EASEL_ICON, key: "zia-key-new-easel", run: newEasel },
+        { label: "Take Screenshot", icon: EASEL_ICON.replace("easel.svg", "camera.svg"), key: "key_screenshot", run: startEaselCapture },
+        ...(easels.length ? [null] : []),
+        ...easels.map((easel) => ({ label: easel.title, icon: EASEL_ICON, run: () => openEasel(easel.id) })),
+        ...(easelLibraryReady() ? [null, { label: "View Easels…", run: showEaselLibrary }] : []),
+      ],
+      screenX,
+      screenY
+    );
+  }
+
+  // ---------- What an easel's page asks the window for (it runs with the browser's rights, in
+  // this process, so it calls these itself)
+  const easelWindow = {
+    menu: openEaselMenu,
+    copy: (text) => Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text),
+    // (an address off an easel is a page's: opened with no rights of ours)
+    link: (url, container) => ({ triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}), userContextId: Number(container) || 0 }),
+    openLink(url, container) {
+      if (/^https?:/i.test(url)) {
+        window.openLinkIn(url, "tab", { ...this.link(url, container), relatedToCurrent: true });
+      }
+    },
+    peek(url, container, event) {
+      if (!/^https?:/i.test(url)) {
+        return;
+      }
+      if (!window.gZenGlanceManager || !Services.prefs.getBoolPref("zen.glance.enabled", true)) {
+        this.openLink(url, container);
+        return;
+      }
+      const page = gBrowser.selectedBrowser.getBoundingClientRect();
+      window.gZenGlanceManager.openGlance({ url, clientX: page.left + event.clientX, clientY: page.top + event.clientY, width: 1, height: 1, ...this.link(url, container) });
+    },
+    saveImage: saveEaselImage,
+  };
+
+  async function saveEaselImage(blob, name) {
+    const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window.browsingContext, "Save Image", Ci.nsIFilePicker.modeSave);
+    picker.appendFilters(Ci.nsIFilePicker.filterImages);
+    picker.defaultString = `${easelFileName(name)}.png`;
+    picker.defaultExtension = "png";
+    const answer = await new Promise((resolve) => picker.open(resolve));
+    if (answer !== Ci.nsIFilePicker.returnCancel) {
+      await IOUtils.write(picker.file.path, new Uint8Array(await blob.arrayBuffer()));
+    }
+  }
+  const easelFileName = (name) => (name || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 80) || "Easel";
+
+  // ---------- The button, on every space's line. Tidy Tabs' broom goes there as well, whichever
+  // of the two comes first: the order is 33-easels.css's (line, broom, easel, Clear).
+  function addEaselButtons() {
+    for (const line of document.querySelectorAll(".pinned-tabs-container-separator")) {
+      if (line.closest("zen-library") || line.querySelector(":scope > .zia-easel-button")) {
+        continue;
+      }
+      const button = document.createXULElement("toolbarbutton");
+      button.className = "zia-easel-button";
+      button.setAttribute("image", EASEL_ICON);
+      button.setAttribute("aria-label", "New Easel");
+      button.setAttribute("tooltiptext", `New Easel (${EASEL_MAC ? "⌃⇧E" : "Alt+Shift+E"})`);
+      button.addEventListener("command", (event) => {
+        event.stopPropagation();
+        newEasel();
+      });
+      button.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openEaselButtonMenu(event);
+      });
+      const clear = line.querySelector(":scope > .zen-workspace-close-unpinned-tabs-button");
+      line.insertBefore(button, clear);
+    }
+  }
+
+  function addEaselCommands() {
+    const keys = document.createXULElement("keyset");
+    keys.id = "zia-easel-keys";
+    const key = (id, letter, modifiers, run) => {
+      const el = document.createXULElement("key");
+      el.id = id;
+      el.setAttribute("key", letter);
+      el.setAttribute("modifiers", modifiers);
+      el.addEventListener("command", run);
+      keys.append(el);
+    };
+    // Arc's own on a Mac. Elsewhere Ctrl+Shift+E is the developer tools'.
+    key("zia-key-new-easel", "E", EASEL_MAC ? "control,shift" : "alt,shift", newEasel);
+    document.documentElement.append(keys);
+
+    const popup = document.getElementById("zenCreateNewPopup");
+    if (popup) {
+      const item = document.createXULElement("menuitem");
+      item.id = "zia-new-easel-item";
+      item.setAttribute("label", "New Easel");
+      item.setAttribute("image", EASEL_ICON);
+      item.setAttribute("key", "zia-key-new-easel");
+      item.addEventListener("command", (event) => {
+        event.stopPropagation();
+        newEasel();
+      });
+      popup.querySelector("menuseparator")?.after(item);
+    }
+  }
+
+  function watchEasels() {
+    let on = false;
+    const spaces = new MutationObserver(addEaselButtons);
+    // an easel that's deleted takes its tabs with it
+    const changed = {
+      observe(subject) {
+        const { id } = subject.wrappedJSObject;
+        const store = easelStore();
+        if (store.removed.has(id)) {
+          for (const tab of gBrowser.tabs.filter((one) => one.linkedBrowser?.currentURI?.spec === store.urlOf(id))) {
+            gBrowser.removeTab(tab);
+          }
+        }
+      },
+    };
+    const sync = () => {
+      if (easelsOn() === on) {
+        return;
+      }
+      on = !on;
+      if (on) {
+        registerActor("ZiaEasel", { "Screenshots:OverlaySelection": {} }, "easel helper", { version: `?v=${Date.now()}`, groups: ["browsers", "zia-easel"] });
+        addEaselButtons();
+        addEaselCommands();
+        // (at startup the spaces aren't made yet)
+        const list = document.getElementById("tabbrowser-arrowscrollbox");
+        if (list) {
+          spaces.observe(list, { childList: true });
+        }
+        Services.obs.addObserver(changed, "zia-easel-changed");
+      } else {
+        spaces.disconnect();
+        Services.obs.removeObserver(changed, "zia-easel-changed");
+        for (const el of document.querySelectorAll(".zia-easel-button, #zia-easel-keys, #zia-new-easel-item, #zia-easel-menu")) {
+          el.remove();
+        }
+      }
+      safely("easels: library", () => syncEaselLibrary(on));
+    };
+    // (there whether they're on or not: an easel already open in a tab goes on working)
+    window.ZiaEasels = { ...easelWindow, available: () => on, create: newEasel, capture: startEaselCapture, shot: takeEaselShot, show: showEaselLibrary, open: openEasel };
+    safely("easels: screenshots", watchEaselPreviews);
+    watchPrefs(EASELS_PREF, sync);
+    sync();
+    window.addEventListener("unload", () => on && Services.obs.removeObserver(changed, "zia-easel-changed"));
+  }
+
+  // ---------- Screenshots onto easels: Zen's own screenshot tool, with an Easel button beside its
+  // Copy and Download, both on a selection (put there by actors/ZiaEaselChild.sys.mjs) and in the
+  // preview of a whole page. It asks which easel, a new one or one there is. What's sent keeps its
+  // page's address, how far that was scrolled and where the piece was, so the easel can show it
+  // live (easel/easel.js).
+  const screenshots = () => ChromeUtils.importESModule("moz-src:///browser/components/screenshots/ScreenshotsUtils.sys.mjs").ScreenshotsUtils;
+
+  function startEaselCapture() {
+    document.getElementById("Browser:Screenshot")?.doCommand();
+  }
+
+  // Which easel: `send` is called with its id, or null for a new one
+  async function askWhichEasel(x, y, send) {
+    const row = (easel) => ({ label: easel.title, icon: EASEL_ICON, run: () => send(easel.id) });
+    const easels = await easelStore().list();
+    const older = easels.slice(8);
+    openEaselMenu(
+      [
+        { label: "New Easel", icon: EASEL_ICON.replace("easel.svg", "plus.svg"), run: () => send(null) },
+        ...(easels.length ? [null, ...easels.slice(0, 8).map(row)] : []),
+        ...(older.length ? [{ label: "Older Easels", rows: older.map(row) }] : []),
+      ],
+      x,
+      y
+    );
+  }
+
+  // A selection
+  function takeEaselShot(browser, { region, page, at }) {
+    if (!easelsOn()) {
+      return;
+    }
+    const zoom = browser.fullZoom || 1;
+    const box = browser.getBoundingClientRect();
+    askWhichEasel(window.mozInnerScreenX + box.left + at.x * zoom, window.mozInnerScreenY + box.top + at.y * zoom + 4, async (id) => {
+      const tool = screenshots();
+      try {
+        const item = shotItem(browser, region, page);
+        tool.closePanel(browser);
+        tool.closeOverlay(browser);
+        const canvas = await tool.createCanvas({ ...region }, browser);
+        const blob = await canvas.convertToBlob({ type: "image/png" });
+        tool.exit(browser);
+        await sendShot(id, blob, item);
+      } catch (err) {
+        console.error("[Zia] Couldn't put the screenshot on an easel:", err);
+        tool.exit(browser);
+      }
+    });
+  }
+
+  // The preview of the whole page, or all that shows of it: a page of its own in a dialog
+  function watchEaselPreviews() {
+    const PREVIEW = "chrome://browser/content/screenshots/screenshots-preview.html";
+    const onDocument = (doc) => {
+      const win = doc?.defaultView;
+      if (doc?.documentURI?.startsWith(PREVIEW) && win?.browsingContext?.topChromeWindow === window && easelsOn()) {
+        win.addEventListener("load", () => addPreviewButton(win).catch((err) => noteError("easels: screenshot preview", err)), { once: true });
+      }
+    };
+    Services.obs.addObserver(onDocument, "document-element-inserted");
+    window.addEventListener("unload", () => Services.obs.removeObserver(onDocument, "document-element-inserted"), { once: true });
+  }
+
+  async function addPreviewButton(win) {
+    await win.customElements.whenDefined("screenshots-preview");
+    const preview = win.document.querySelector("screenshots-preview");
+    await preview.updateComplete;
+    const button = win.document.createElement("moz-button");
+    button.id = "zia-easel";
+    button.label = "Easel";
+    button.title = "Put this on an easel";
+    button.iconSrc = EASEL_ICON;
+    preview.copyButtonEl.after(button);
+    button.addEventListener("click", () => {
+      const box = button.getBoundingClientRect();
+      const [x, y] = [win.mozInnerScreenX + box.left, win.mozInnerScreenY + box.bottom + 4];
+      askWhichEasel(x, y, async (id) => {
+        const browser = preview.openerBrowser;
+        const tool = screenshots();
+        try {
+          const blob = await (await fetch(await preview.imageLoadedPromise())).blob();
+          const whole = Services.prefs.getStringPref("screenshots.browser.component.last-screenshot-method", "visible") === "fullpage";
+          const region = await (whole ? tool.fetchFullPageBounds(browser) : tool.fetchVisibleBounds(browser));
+          const page = await browser.browsingContext.currentWindowGlobal.getActor("ZiaEasel").sendQuery("Zia:EaselPage");
+          const item = shotItem(browser, region, page);
+          preview.close();
+          await sendShot(id, blob, item);
+        } catch (err) {
+          console.error("[Zia] Couldn't put the screenshot on an easel:", err);
+        }
+      });
+    });
+  }
+
+  // `region` is on the page, wherever that was scrolled to. To show it live the page is laid out
+  // as it was and scrolled as it was, or, for a piece that was only part in view, tall enough to
+  // hold it and scrolled to it.
+  const MOST_LIVE = 4000;
+  function shotItem(browser, region, page) {
+    const uri = browser.currentURI;
+    const [w, h] = [region.right - region.left, region.bottom - region.top];
+    const item = {
+      type: "capture", url: uri.spec, title: gBrowser.getTabForBrowser(browser)?.label || uri.spec,
+      container: Number(browser.getAttribute("usercontextid")) || 0, w, h,
+    };
+    if (/^https?$/.test(uri.scheme) && page && h <= MOST_LIVE) {
+      const viewport = { w: Math.max(page.w, w), h: Math.max(page.h, h) };
+      const scrolled = (now, from, size, view, all) => (from >= now && from + size <= now + view ? now : Math.max(0, Math.min(from, all - view)));
+      const scroll = { x: scrolled(page.x, region.left, w, viewport.w, page.wide), y: scrolled(page.y, region.top, h, viewport.h, page.tall) };
+      Object.assign(item, { viewport, scroll, area: { x: region.left - scroll.x, y: region.top - scroll.y, w, h } });
+    }
+    return item;
+  }
+
+  // Three to a row, or two if that's all the page has room for, in the first gap down the easel; the first on an easel gets the room to itself
+  function placeShot(item, items) {
+    const ratio = item.h / item.w;
+    if (!items.length) {
+      const w = Math.min(item.w, 760);
+      return { x: -w / 2, y: 190, w, h: w * ratio };
+    }
+    const w = Math.min(380, item.w);
+    const h = w * ratio;
+    const middles = gBrowser.selectedBrowser.clientWidth >= 1220 ? [-404, 0, 404] : [-202, 202];
+    for (let y = 190; ; y += 24) {
+      for (const middle of middles) {
+        const x = middle - w / 2;
+        if (!items.some((one) => x < one.x + one.w + 12 && x + w > one.x - 12 && y < one.y + one.h + 12 && y + h > one.y - 12)) {
+          return { x, y, w, h };
+        }
+      }
+    }
+  }
+
+  async function sendShot(id, blob, item) {
+    const store = easelStore();
+    const easel = id ? await store.load(id) : await store.create();
+    const file = await store.addPicture(easel.id, blob);
+    await store.add(easel.id, [{ ...item, ...placeShot(item, easel.items), id: store.newId(), file }]);
+    openEasel(easel.id);
+  }
+
+  // ---------- Easels in Zen's Library: a section of its own beside Media and Downloads, made as
+  // Zen makes its others (a search over a list), with Arc's tiles in it: a light card with the
+  // easel drawn small on it, the squiggle and its name.
+  const EASEL_SECTION = "zia-library-easels";
+  let easelLibraryAwaited = false;
+  const zenLibrary = () => document.querySelector("zen-library");
+  const easelLibraryReady = () => !!zenLibrary() && Services.prefs.getBoolPref("zen.library.enabled", false) && !window.gZenVerticalTabsManager?.hidesTabsToolbar;
+
+  // (Zen only loads its Library the first time it's opened)
+  function showEaselLibrary() {
+    if (easelLibraryReady()) {
+      const { ZenLibrary } = ChromeUtils.importESModule("moz-src:///zen/library/ZenLibrary.mjs", { global: "current" });
+      syncEaselLibrary(true);
+      ZenLibrary.toggle("easels");
+    }
+  }
+
+  // The section's words, in the form Zen asks for them
+  function addEaselWords() {
+    const registry = L10nRegistry.getInstance();
+    if (!registry.hasSource("zia-easels")) {
+      registry.registerSources([new L10nFileSource("zia-easels", "app", Services.locale.appLocalesAsLangTags, "chrome://sine/content/zia/easel/l10n/")]);
+    }
+    document.l10n.addResourceIds(["zia-easels.ftl"]);
+  }
+
+  function easelSection() {
+    const known = customElements.get(EASEL_SECTION);
+    if (known) {
+      return known;
+    }
+    const { html, repeat } = ChromeUtils.importESModule("chrome://global/content/vendor/lit.all.mjs", { global: "current" });
+    const { ZenLibrarySearchSection } = ChromeUtils.importESModule("moz-src:///zen/library/sections/ZenLibrarySearchSection.mjs", { global: "current" });
+
+    class ZiaLibraryEasels extends ZenLibrarySearchSection {
+      static id = "easels";
+      static label = "library-easels-section-title";
+      static render(library) {
+        return html`<zia-library-easels class="zen-library-section" data-section="easels" .library=${library}></zia-library-easels>`;
+      }
+
+      easels = [];
+      observer = { observe: () => this.read() };
+
+      connectedCallback() {
+        super.connectedCallback();
+        Services.obs.addObserver(this.observer, "zia-easel-changed");
+        this.read();
+      }
+      disconnectedCallback() {
+        super.disconnectedCallback();
+        Services.obs.removeObserver(this.observer, "zia-easel-changed");
+      }
+      async read() {
+        this.easels = await easelStore().list();
+        this.requestUpdate();
+      }
+
+      get searchPlaceholderL10nId() {
+        return "library-easels-search-placeholder";
+      }
+      onSearchChanged() {
+        this.requestUpdate();
+      }
+
+      open(easel) {
+        openEasel(easel.id);
+        customElements.get("zen-library").close();
+      }
+      openMenu(easel, event) {
+        event.preventDefault();
+        openEaselMenu(
+          [
+            { label: "Open", run: () => this.open(easel) },
+            { label: "Rename…", run: () => renameEasel(easel) },
+            null,
+            { label: "Delete…", run: () => deleteEasel(easel) },
+          ],
+          event.screenX,
+          event.screenY
+        );
+      }
+
+      tile(easel) {
+        const cover = easel.cover ? easelStore().pictureUrl(easel.id, easel.cover) : null;
+        return html`
+          <button class="zia-easel-tile" title=${easel.title} @click=${() => this.open(easel)} @contextmenu=${(event) => this.openMenu(easel, event)}>
+            <span class="zia-easel-card">
+              ${cover ? html`<img class="zia-easel-cover" src=${cover} alt="" draggable="false" />` : null}
+              <span class="zia-easel-name"><img src=${EASEL_ICON} alt="" /><span>${easel.title}</span></span>
+            </span>
+          </button>
+        `;
+      }
+
+      renderItems() {
+        const typed = this.searchQuery.toLowerCase();
+        const shown = this.easels.filter((easel) => easel.title.toLowerCase().includes(typed));
+        return html`
+          <div class="zia-easel-grid">
+            ${
+              typed
+                ? null
+                : html`<button class="zia-easel-tile zia-easel-new" @click=${() => {
+                    newEasel();
+                    customElements.get("zen-library").close();
+                  }}><span class="zia-easel-card"><img src="chrome://sine/content/zia/easel/icons/plus.svg" alt="" /><span>New Easel</span></span></button>`
+            }
+            ${repeat(shown, (easel) => easel.id, (easel) => this.tile(easel))}
+          </div>
+          ${typed && !shown.length ? html`<div class="zen-library-empty">No easels called that</div>` : null}
+        `;
+      }
+    }
+    customElements.define(EASEL_SECTION, ZiaLibraryEasels);
+    return ZiaLibraryEasels;
+  }
+
+  function syncEaselLibrary(on) {
+    const library = zenLibrary();
+    if (!library?.zenLibrarySections) {
+      // not loaded yet. Left open on Easels last time, it opens there again: it doesn't know
+      // the section as it loads, and would go to History.
+      const last = Services.prefs.getStringPref("zen.library.last-tab", "");
+      if (on && !easelLibraryAwaited) {
+        easelLibraryAwaited = true;
+        customElements.whenDefined("zen-library").then(() => {
+          if (!easelsOn()) {
+            easelLibraryAwaited = false;
+            return;
+          }
+          syncEaselLibrary(true);
+          if (last === "easels" && zenLibrary()?.activeTab === "history") {
+            zenLibrary().activeTab = "easels";
+          }
+        });
+      }
+      return;
+    }
+    const { easels, ...others } = library.zenLibrarySections;
+    if (on) {
+      if (Object.keys(library.zenLibrarySections).includes("easels")) {
+        return;
+      }
+      addEaselWords();
+      const Section = easelSection();
+      // (after Media)
+      library.zenLibrarySections = Object.fromEntries(Object.entries(others).flatMap((entry) => (entry[0] === "media" ? [entry, ["easels", Section]] : [entry])));
+      library.zenLibrarySections.easels ??= Section;
+    } else if (easels) {
+      if (library.activeTab === "easels") {
+        library.activeTab = "history";
+      }
+      // (a section shown before stays made for a while, and Zen looks it up by name to draw it:
+      // it's left there, out of the rail, till it has gone)
+      Object.defineProperty(others, "easels", { value: easels, enumerable: false });
+      library.zenLibrarySections = others;
+    }
+    library.requestUpdate();
+  }
+
   function safely(name, fn) {
     try {
       fn();
@@ -24384,6 +24974,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("clearLibraryBadgeSoon", clearLibraryBadgeSoon);
     safely("loadTidyDownloads", loadTidyDownloads);
     safely("watchAiSidebar", watchAiSidebar);
+    safely("watchEasels", watchEasels);
     safely("watchLiquidGlass", watchLiquidGlass);
     safely("fixSettingsConditions", fixSettingsConditions);
     safely("watchInstallCount", watchInstallCount);

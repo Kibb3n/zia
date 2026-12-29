@@ -1,0 +1,3 @@
+library-easels-section-title = Easels
+library-easels-search-placeholder =
+    .placeholder = Search Easels…

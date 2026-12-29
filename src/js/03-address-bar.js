@@ -79,6 +79,13 @@
       urlbar.setAttribute("zia-has-title", "true");
       return;
     }
+    // and an easel by its own name
+    if (valid && isEaselURI(uri)) {
+      showTitle(titleEl, title || "Easel", "");
+      showTitle(plainEl, title || "Easel", "");
+      urlbar.setAttribute("zia-has-title", "true");
+      return;
+    }
     if (!host || !valid || isErrorPage(browser) || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       urlbar.removeAttribute("zia-has-title");
       return;

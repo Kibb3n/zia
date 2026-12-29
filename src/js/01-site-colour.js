@@ -766,13 +766,13 @@
     registerActor("Zia", { scroll: { capture: true, mozSystemGroup: true }, DOMContentLoaded: {}, pageshow: {}, mousedown: { capture: true }, click: { capture: true } }, "scroll helper", { version: `?v=${Date.now()}` });
   }
 
-  function registerActor(name, events, label, { version = "", allFrames = false } = {}) {
+  function registerActor(name, events, label, { version = "", allFrames = false, groups = ["browsers"] } = {}) {
     try {
       ChromeUtils.registerWindowActor(name, {
         parent: { esModuleURI: `chrome://sine/content/zia/actors/${name}Parent.sys.mjs${version}` },
-        child: { esModuleURI: `chrome://sine/content/zia/actors/${name}Child.sys.mjs${version}`, events },
+        child: { esModuleURI: `chrome://sine/content/zia/actors/${name}Child.sys.mjs${version}`, ...(events && { events }) },
         allFrames,
-        messageManagerGroups: ["browsers"],
+        messageManagerGroups: groups,
         // Firefox only starts a helper inside a website's process when told it's
         // safe there; these only report back (the PDF one's browser side does nothing,
         // and a link the Zia one hands over is checked again before it opens)
