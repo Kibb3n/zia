@@ -4,6 +4,23 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.126.0] — 2026-12-29
+
+### Changed
+
+- Glass is as it was before 2.123.0: macOS Tahoe's edge, on essentials, cards and the Library's
+  buttons. The open tab, the address bar in the sidebar and the AI sidebar have none, whether it's
+  on or off.
+- AI sidebar: it looks as Zen AI Sidebar did, in its colours, corners, buttons and prompt box. It
+  still slides in and out with the page's edge, in a little over half the time.
+- The Library's buttons, and the spacing of the tab sidebar, are as they were before 2.125.0.
+
+### Removed
+
+- The address bar growing into its pop-up in the sidebar-only layout, which opens as it did before.
+- The loading orb and the springs in the AI sidebar.
+- "Hold Cmd/Ctrl for the sidebar" in compact mode.
+
 ## [2.125.0] — 2026-12-29
 
 ### Added
