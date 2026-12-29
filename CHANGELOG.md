@@ -55,9 +55,14 @@ Every release of Zia, newest first. The format follows
   screen. One that's muted or paused stays put, as does one you've closed the player of.
   "Picture-in-picture when minimised" and "Picture-in-picture when you swipe away" in Zia Settings
   turn them off.
+- The site panel's extensions fold away: press the "Extensions" heading. They stay hidden, in every
+  window and after a restart, till you press it again.
 
 ### Changed
 
+- The site panel has Firefox's reader view among the buttons along its top, in place of Bookmark
+  (Cmd/Ctrl+D still bookmarks the page). It was at the panel's foot, and only on pages that have one;
+  now it's always there, greyed out on the rest.
 - The AI sidebar's message box has a ring in the colours of the page's icon, as the open essential
   has, while the assistant thinks and writes. It draws itself out of the send button and runs back
   into it once the answer is finished.

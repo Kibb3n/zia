@@ -195,6 +195,7 @@ Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens 
 
 - **Bookmarks and History** as a second sidebar beside the page.
 - **The Library** drawn the way Zia draws the sidebar.
+- **The site panel** with reader view along its top. Press **Extensions** to fold them away.
 - **PDFs** in a cleaner viewer.
 - **Smart folders:** a model on your machine names new folders and picks their icons.
 - **Download names:** finished downloads renamed by AI, with an undo.

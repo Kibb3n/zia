@@ -530,6 +530,8 @@
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
+    safely("moveReaderViewUp", moveReaderViewUp);
+    safely("foldPanelExtensions", foldPanelExtensions);
     safely("addToastCloseButtons", addToastCloseButtons);
     safely("suckInEssentialGlances", suckInEssentialGlances);
     safely("animateNavButtons", animateNavButtons);
