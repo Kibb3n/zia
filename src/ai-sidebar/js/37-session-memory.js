@@ -766,7 +766,7 @@
       // the answer's block exists from the first moment, so "Reading this page" is already visible and the same
       // activity list simply carries on into searching / thinking / writing
       const block = h("div", { className: "zia-ai-msg zia-ai-ai zia-ai-pending" });
-      const flow = (block._flow = makeFlow(block, null));
+      const flow = (block._flow = makeFlow(block, null, false, onFlowLive));
       const video = !!ytId(url);
       const rd = flow.begin(video ? "Fetching the video captions" : "Reading 1 attachment", {
         kind: "read",

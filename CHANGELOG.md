@@ -56,6 +56,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- The AI sidebar's message box has a ring in the colours of the page's icon, as the open essential
+  has, while the assistant thinks. It draws itself out of the send button and runs back into it as
+  the answer starts.
 - The chat button in the address bar is an outline, as the paperclip and site settings beside it
   are, in their colour, size and spacing. It moves as Zia's other buttons do: three dots come in as
   you point at it, and the bubble pops as the chat opens.

@@ -367,6 +367,7 @@
       if (closed) {
         return;
       }
+      ring?.setIcon(src.image);
       if (!started) {
         renderPills();
         if ((src.label || "") !== emptyLabel) {
@@ -631,6 +632,7 @@
           h("div", { className: "zia-ai-row-right" }, camBtn, sendBtn)
         )
       );
+      ring = makeThinkingRing(composerEl, sendBtn);
       const dropzone = h(
         "div",
         { className: "zia-ai-dropzone" },

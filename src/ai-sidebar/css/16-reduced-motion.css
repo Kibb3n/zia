@@ -1,7 +1,8 @@
 @media (prefers-reduced-motion: reduce) {
   #zia-ai-dock .zia-ai-onb-aura,
   #zia-ai-dock .zia-ai-onb-mark,
-  #zia-ai-dock .zia-ai-onb-status i {
+  #zia-ai-dock .zia-ai-onb-status i,
+  #zia-ai-dock .zia-ai-ring > i {
     animation: none !important;
   }
   #zia-ai-dock,

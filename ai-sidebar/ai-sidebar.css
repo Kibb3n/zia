@@ -1987,6 +1987,62 @@
   }
 }
 #zia-ai-dock {
+  /* the ring round the message box while the assistant thinks (27b-thinking-ring.js): as thick as the open essential's, in the
+     colours of the page's icon, over the box's own edge */
+  .zia-ai-ring {
+    --ring-stops:
+      color-mix(in srgb, var(--accent) 65%, white) 0deg, var(--accent) 90deg, color-mix(in srgb, var(--accent) 65%, black) 180deg,
+      var(--accent) 270deg, color-mix(in srgb, var(--accent) 65%, white) 360deg;
+    /* the part not drawn yet, either side of the point across from the send button; past nothing at the end, so its soft
+       ends are gone too */
+    --ring-gap: calc(188deg - var(--ring-level, 0) * 200deg);
+    position: absolute;
+    inset: -1px;
+    padding: 3px;
+    border-radius: 26px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: min(1, var(--ring-level, 0) * 6);
+    mask:
+      conic-gradient(
+        from calc(var(--ring-from, 110deg) + 180deg),
+        transparent var(--ring-gap),
+        #000 calc(var(--ring-gap) + 8deg) calc(352deg - var(--ring-gap)),
+        transparent calc(360deg - var(--ring-gap))
+      ),
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: intersect, exclude;
+  }
+  .zia-ai-ring[hidden] {
+    display: none;
+  }
+  /* an icon with no colour (GitHub's, say): the text's own, light or dark */
+  .zia-ai-ring.zia-ai-ring-grey {
+    --ring-stops:
+      var(--fg) 0deg, color-mix(in srgb, var(--fg) 35%, transparent) 120deg, color-mix(in srgb, var(--fg) 80%, transparent) 200deg,
+      color-mix(in srgb, var(--fg) 30%, transparent) 290deg, var(--fg) 360deg;
+  }
+  .zia-ai-ring > i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 200%;
+    aspect-ratio: 1;
+    background: conic-gradient(var(--ring-stops));
+    transform: translate(-50%, -50%);
+    animation: zia-ai-ring-turn 7s linear infinite;
+  }
+}
+@keyframes zia-ai-ring-turn {
+  from {
+    transform: translate(-50%, -50%);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+#zia-ai-dock {
   /* web sources */
   .zia-ai-sources {
     margin-top: 12px;
@@ -3718,7 +3774,8 @@
 @media (prefers-reduced-motion: reduce) {
   #zia-ai-dock .zia-ai-onb-aura,
   #zia-ai-dock .zia-ai-onb-mark,
-  #zia-ai-dock .zia-ai-onb-status i {
+  #zia-ai-dock .zia-ai-onb-status i,
+  #zia-ai-dock .zia-ai-ring > i {
     animation: none !important;
   }
   #zia-ai-dock,

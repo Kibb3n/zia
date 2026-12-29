@@ -3,7 +3,8 @@
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
   // line ("Read 1 attachment"). Click the pill or the line to maximise the whole process (every step, every page it
   // opened, how long it took); click again to minimise it.
-  function makeFlow(block, before, atEnd) {
+  // onLive(api, live): told as it starts thinking or working, and as it ends (the answer starting counts)
+  function makeFlow(block, before, atEnd, onLive) {
     const t0 = Date.now();
     const root = h("div", { className: "zia-ai-flow zia-ai-live", hidden: true });
     const sumIco = h("span", { className: "zia-ai-sum-ico" });
@@ -251,6 +252,7 @@
         timer = setInterval(tick, 1000);
         pillTime.textContent = "";
         repaint();
+        onLive?.(api, true);
         return s;
       },
       // the three dots: shown whenever nothing else is running, so something is always alive on screen
@@ -297,6 +299,7 @@
         total = Date.now() - t0;
         root.classList.remove("zia-ai-live");
         repaint();
+        onLive?.(api, false);
       },
     };
     return api;

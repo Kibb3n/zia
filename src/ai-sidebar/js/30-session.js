@@ -8,6 +8,8 @@
       cardsEl,
       webBtnEl,
       composerEl,
+      ring = null, // round the message box while the assistant thinks, and the activity list that has it out
+      thinkingFlow = null,
       titleEl,
       modelBtnEl,
       sheetEl = null,
@@ -190,7 +192,20 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
+      if (!b) {
+        thinkingFlow = null;
+      }
+      ring?.set(!!thinkingFlow, src.image);
     };
+    // The ring round the message box: out while the assistant thinks, reads or searches, gone once it writes. (An answer that was
+    // dropped for another can still end after that one has begun: only the one that has the ring can put it away.)
+    function onFlowLive(flow, live) {
+      if (live ? !busy : thinkingFlow !== flow) {
+        return;
+      }
+      thinkingFlow = live ? flow : null;
+      ring?.set(live, src.image);
+    }
     const updateTitle = () => {
       if (titleEl) {
         titleEl.textContent = chatTitle || (isVid() ? "Video chat" : "Chat");

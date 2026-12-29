@@ -29,7 +29,7 @@
         block.append(answerEl);
       }
       answerEl.classList.remove("zia-ai-seg-done");
-      let flow = block._flow || (block._flow = makeFlow(block, answerEl));
+      let flow = block._flow || (block._flow = makeFlow(block, answerEl, false, onFlowLive));
       let segStart = 0,
         lead = ""; // the text so far is split into pieces around each research pill; `lead` is the sentence said before researching
       flow.wait(); // from the first moment something is alive on screen
@@ -192,7 +192,7 @@
         answerEl.classList.add("zia-ai-seg-done");
         acc = acc.slice(0, segStart) + seg + "\n\n";
         segStart = shown = acc.length;
-        flow = makeFlow(block, null, true);
+        flow = makeFlow(block, null, true, onFlowLive);
         block._flow = flow;
         answerEl = h("div", { className: "zia-ai-answer" });
         block.append(answerEl);
