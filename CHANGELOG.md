@@ -47,6 +47,18 @@ Every release of Zia, newest first. The format follows
   next one, or ends the list on an empty one; Tab and Shift+Tab move it in and out. Click a to-do's
   box, or press Cmd/Ctrl+Enter, to tick it. Also under List in the Style panel and on a right-click,
   and Cmd/Ctrl+Shift+7, 8 and 9. Lists pasted from Markdown or other apps become lists here.
+  Alt+Up and Alt+Down move a line, and a to-do can be ticked in a locked text too.
+- Words in an easel's shapes: double-click one, or press Enter with it picked. The shape grows to
+  fit. Arrows and lines take a label the same way, which stays halfway along them.
+- Sticky notes on easels (N), in any colour, with lists and the rest in them.
+- Bold (Cmd/Ctrl+B) and links (Cmd/Ctrl+K) for part of a text on an easel. An address pasted over some
+  words makes them a link, and one typed or pasted by itself becomes one. A click opens it.
+- Pictures on an easel can be cropped: double-click one, pull its edges in, and press Return. The rest
+  is kept, and "Show All of It" on a right-click brings it back.
+- Easels are found by what's written on them, in the address bar and the Library, with the line it's in.
+- Easels as files: "Export as Easel File" on a right-click saves one, pictures and all, and "Back Up
+  All Easels" on the easel button's right-click saves every one. "Open Easel File", or dropping one on
+  an easel, adds what's in it as new easels.
 - An easel takes the address of a picture and shows the picture, or several, one to a line.
 - An easel can be put on another: paste its link, or right-click the canvas for "Link to Easel". The
   card has its name and cover as they are now, and opens it.

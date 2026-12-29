@@ -1,7 +1,7 @@
 // The easel's two panels, Style and Theme: what's in them, as elements. easel.js shows them and
 // acts on what's pressed, by the data- names here (set and value, act, look and value).
 import { glyph } from "./glyphs.js";
-import { listOf } from "./lists.js";
+import { isBold, listOf } from "./lists.js";
 import { THEMES, SHADES, PATTERNS, dressOf } from "./themes.js";
 
 // what each kind of thing on an easel can have changed
@@ -9,14 +9,21 @@ const SOLID = ["color", "fill", "fillStyle", "width", "dash", "rough", "round", 
 export const CAN = {
   rectangle: SOLID, diamond: SOLID, ellipse: SOLID.filter((key) => key !== "round"),
   arrow: ["color", "width", "dash", "rough", "route", "start", "end", "opacity"], line: ["color", "width", "dash", "rough", "route", "opacity"],
-  freehand: ["color", "width", "opacity"], text: ["list", "color", "font", "size", "align", "opacity"], image: ["round", "opacity"], link: [], capture: [],
+  freehand: ["color", "width", "opacity"], text: ["color", "format", "list", "font", "size", "align", "opacity"], image: ["round", "opacity"], link: [], capture: [],
+  note: ["color", "format", "list", "font", "size", "align", "opacity"],
 };
+// what can have words in it, or on it, and what can be changed of them once there are some
+export const HOLDERS = new Set(["text", "note", "rectangle", "ellipse", "diamond", "arrow", "line"]);
+const WORDS = ["format", "list", "font", "size", "align"];
+const LABEL = ["format", "font", "size"];
+export const canOf = (item) => [...CAN[item.type], ...(CAN[item.type].includes("font") || !item.text ? [] : item.type === "arrow" || item.type === "line" ? LABEL : WORDS)];
 const DEFAULTS = {
   color: "black", fill: "same", fillStyle: "solid", width: "medium", dash: "solid", rough: 0, round: false, route: "hand",
-  start: "none", end: "arrow", list: "none", font: "standard", size: 18, align: "left", opacity: 100,
+  start: "none", end: "arrow", format: false, list: "none", font: "standard", size: 18, align: "left", opacity: 100,
 };
-// (a list is in the text itself)
-export const styleOf = (item, key) => (key === "list" ? listOf(item.text || "") : item[key] ?? (key === "route" && item.type === "line" ? "straight" : DEFAULTS[key]));
+const FIRST = { note: { color: "yellow" }, rectangle: { align: "center" }, ellipse: { align: "center" }, diamond: { align: "center" } };
+// (a list is in the text itself, and what's bold in its marks)
+export const styleOf = (item, key) => (key === "list" ? listOf(item.text || "") : key === "format" ? isBold(item.text || "", item.marks) : item[key] ?? FIRST[item.type]?.[key] ?? (key === "route" && item.type === "line" ? "straight" : DEFAULTS[key]));
 
 const ENDS = [["none", "None", "none"], ["arrow", "Arrow", "arrow"], ["triangle", "Triangle", "triangle"], ["dot", "Dot", "dot"], ["bar", "Bar", "bar"]];
 // [name of the row, [value, label, icon (or the text itself)]...]
@@ -92,7 +99,7 @@ function choiceRow(key, now) {
 }
 
 // `keys` is what can be changed, `value` what each is now (undefined where they differ)
-export function styleRows({ keys, value, paint, count, grouped }) {
+export function styleRows({ keys, value, paint, count, grouped, typing, crops }) {
   const rows = [];
   for (const key of Object.keys(DEFAULTS)) {
     if (!keys.has(key) || (key === "fillStyle" && value("fill") === "none")) {
@@ -100,6 +107,10 @@ export function styleRows({ keys, value, paint, count, grouped }) {
     }
     if (key === "color" || key === "fill") {
       rows.push(colorRow(key, value(key), paint));
+    } else if (key === "format") {
+      const bold = act("bold", "Bold");
+      bold.setAttribute("aria-pressed", !!value(key));
+      rows.push(row("Format", "choices", bold, ...(typing ? [act("link", "Link", "chain")] : [])));
     } else if (key === "opacity") {
       const now = value(key) ?? 100;
       const number = el("output", "row-number");
@@ -120,7 +131,7 @@ export function styleRows({ keys, value, paint, count, grouped }) {
   }
   if (count) {
     rows.push(row(
-      "Actions", "choices", act("duplicate", "Duplicate"), act("trash", "Delete"), act("lock", "Lock"),
+      "Actions", "choices", act("duplicate", "Duplicate"), act("trash", "Delete"), act("lock", "Lock"), ...(crops ? [act("crop", "Crop")] : []),
       ...(count > 1 && !grouped ? [act("group", "Group")] : []), ...(grouped ? [act("ungroup", "Ungroup")] : [])
     ));
   }

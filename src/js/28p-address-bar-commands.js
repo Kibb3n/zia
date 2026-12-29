@@ -131,6 +131,8 @@
     // Easels
     ziaAction("New Easel", "plus", (win) => win.ZiaEasels.create(), (win) => !!win.ZiaEasels?.available()),
     ziaAction("View Easels", "library", (win) => win.ZiaEasels.show(), (win) => !!win.ZiaEasels?.available()),
+    ziaAction("Open Easel File", "library", (win) => win.ZiaEasels.openFile(), (win) => !!win.ZiaEasels?.available()),
+    ziaAction("Back Up All Easels", "library", (win) => win.ZiaEasels.backUp(), (win) => !!win.ZiaEasels?.available()),
     // History and Zia
     ziaAction("Downloads", "downloads", "Tools:Downloads"),
     ziaAction("Clear Recent History", "history", "Tools:Sanitize"),

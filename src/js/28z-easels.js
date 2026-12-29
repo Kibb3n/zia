@@ -6,7 +6,7 @@
   const EASELS_PREF = "zia.features.easels";
   const EASEL_ICON = "chrome://sine/content/zia/easel/icons/easel.svg";
   // (the same ?v= as easel/easel.js has, or it'd be another store)
-  const easelStore = () => ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=2").EaselStore;
+  const easelStore = () => ChromeUtils.importESModule("chrome://sine/content/zia/easel/EaselStore.sys.mjs?v=3").EaselStore;
   const EASEL_PAGE = "chrome://sine/content/zia/easel/index.html";
   // (not in private windows: an easel, and the address of what's captured onto it, are kept)
   const easelsOn = () => featureOn("easels") && !window.PrivateBrowsingUtils?.isWindowPrivate(window);
@@ -54,19 +54,29 @@
 
   // Easels in the address bar's results, by name, or the latest for "easel": rows like Zen's
   // actions, found as the commands are (28p-address-bar-commands.js). One that's open is gone to.
+  // Under them, a couple by what's written on them.
   const EASEL_ROWS = 4;
+  const EASEL_ROWS_WITHIN = 2;
+  function easelsFor(easels, typed) {
+    const named = easels.filter((easel) => namesCommand(typed, { payload: { title: easel.title, prettyName: "Easel" } })).slice(0, EASEL_ROWS);
+    // (a word or more: a letter or two is on every easel)
+    const within = typed.trim().length < 3 ? [] : easels
+      .filter((easel) => !named.includes(easel))
+      .map((easel) => ({ ...easel, line: easelStore().lineWith(easel, typed) }))
+      .filter((easel) => easel.line !== null)
+      .slice(0, EASEL_ROWS_WITHIN);
+    return [...named, ...within].slice(0, EASEL_ROWS);
+  }
   async function easelResults({ searchString, isPrivate }, firstIndex) {
     if (isPrivate || !featureOn("easels")) {
       return [];
     }
     try {
       const { makeActionResult } = ChromeUtils.importESModule("resource:///modules/ZenUBActionsProvider.sys.mjs");
-      const named = (easel) => namesCommand(searchString, { payload: { title: easel.title, prettyName: "Easel" } });
-      return (await easelStore().list())
-        .filter(named)
-        .slice(0, EASEL_ROWS)
+      return easelsFor(await easelStore().list(), searchString || "")
         .map((easel, i) => {
-          const action = { label: easel.title, icon: EASEL_ICON, command: (win) => win.ZiaEasels.open(easel.id), extraPayload: { prettyName: "Easel" } };
+          const label = easel.line ? `${easel.title}: ${easel.line.length > 60 ? `${easel.line.slice(0, 60).trim()}…` : easel.line}` : easel.title;
+          const action = { label, icon: EASEL_ICON, command: (win) => win.ZiaEasels.open(easel.id), extraPayload: { prettyName: "Easel" } };
           return makeActionResult(window, action, { query: searchString, suggestedIndex: firstIndex + i });
         });
     } catch (err) {
@@ -184,7 +194,10 @@
         { label: "Take Screenshot", icon: EASEL_ICON.replace("easel.svg", "camera.svg"), key: "key_screenshot", run: startEaselCapture },
         ...(easels.length ? [null] : []),
         ...easels.map((easel) => ({ label: easel.title, icon: EASEL_ICON, run: () => openEasel(easel.id) })),
-        ...(easelLibraryReady() ? [null, { label: "View Easels…", run: showEaselLibrary }] : []),
+        null,
+        ...(easelLibraryReady() ? [{ label: "View Easels…", run: showEaselLibrary }] : []),
+        { label: "Open Easel File…", run: () => openEaselFile() },
+        { label: "Back Up All Easels…", run: backUpEasels, off: !easels.length },
       ],
       screenX,
       screenY
@@ -215,7 +228,60 @@
       window.gZenGlanceManager.openGlance({ url, clientX: page.left + event.clientX, clientY: page.top + event.clientY, width: 1, height: 1, ...this.link(url, container) });
     },
     saveImage: saveEaselImage,
+    saveFile: saveEaselFile,
+    openFile: openEaselFile,
   };
+
+  // ---------- Easels as files (.easel): one to send, or all of them to keep
+  function pickEaselFile(title, mode, name = "") {
+    const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window.browsingContext, title, Ci.nsIFilePicker[mode]);
+    picker.appendFilter("Easels", "*.easel");
+    picker.defaultExtension = "easel";
+    if (name) {
+      picker.defaultString = `${easelFileName(name)}.easel`;
+    }
+    return new Promise((resolve) => picker.open((answer) => resolve(answer === Ci.nsIFilePicker.returnCancel ? null : picker.file.path)));
+  }
+  async function saveEaselFile(ids, name) {
+    const path = await pickEaselFile("Export Easel", "modeSave", name);
+    if (!path) {
+      return;
+    }
+    try {
+      await IOUtils.writeUTF8(path, await easelStore().pack(ids), { tmpPath: `${path}.tmp` });
+    } catch (err) {
+      console.error("[Zia] Couldn't export the easel:", err);
+      Services.prompt.alert(window, "Export Easel", "The file couldn't be written. Nothing was exported.");
+    }
+  }
+  async function backUpEasels() {
+    // (oldest first, so they're in the same order once they're opened again)
+    const ids = (await easelStore().list()).map((easel) => easel.id).reverse();
+    if (ids.length) {
+      const today = new Date();
+      const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+      await saveEaselFile(ids, `Easels ${day}`);
+    }
+  }
+  // `file` is one dropped on an easel; without it, one's asked for
+  async function openEaselFile(file = null) {
+    const path = file ? null : await pickEaselFile("Open Easel File", "modeOpen");
+    if (!file && !path) {
+      return;
+    }
+    try {
+      const ids = await easelStore().unpack(file ? await file.text() : await IOUtils.readUTF8(path));
+      if (ids.length === 1) {
+        openEasel(ids[0]);
+      } else if (ids.length) {
+        Services.prompt.alert(window, "Open Easel File", `${ids.length} easels were added. They're in the Library, under Easels.`);
+      }
+    } catch (err) {
+      console.error("[Zia] Couldn't open the easel file:", err);
+      Services.prompt.alert(window, "Open Easel File", "This file couldn't be opened. It may be damaged, or not a file of easels.");
+    }
+  }
 
   async function saveEaselImage(blob, name) {
     const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
@@ -326,7 +392,7 @@
       safely("easels: library", () => syncEaselLibrary(on));
     };
     // (there whether they're on or not: an easel already open in a tab goes on working)
-    window.ZiaEasels = { ...easelWindow, available: () => on, create: newEasel, capture: startEaselCapture, shot: takeEaselShot, show: showEaselLibrary, open: openEasel };
+    window.ZiaEasels = { ...easelWindow, available: () => on, create: newEasel, capture: startEaselCapture, shot: takeEaselShot, show: showEaselLibrary, open: openEasel, backUp: backUpEasels };
     safely("easels: screenshots", watchEaselPreviews);
     safely("easels: address bar", watchEaselRows);
     watchPrefs(EASELS_PREF, sync);

@@ -174,9 +174,11 @@ An easel takes its space's colour, a little darker. The palette button has other
 
 In a text, type `- ` for bullets, `1. ` for numbers or `[] ` for a to-do, and click a to-do's box to tick it. **Tab** moves an item in, **Shift+Tab** back out. **List** in the Style panel does the same for a text you've already written.
 
+Double-click a shape or an arrow to write in it, or press **N** for a sticky note. **Cmd/Ctrl+B** makes words bold and **Cmd/Ctrl+K** makes them a link. Double-click a picture to crop it.
+
 Take a screenshot with Zen's own tool and press **Easel** to put it on one. A piece of a website can be shown live there instead of as a picture: press ▶ on it.
 
-Your easels are in the Library, under **Easels**, and in the address bar: type a name, or "easel" for the latest. They're kept in your Zen profile, on your computer.
+Your easels are in the Library, under **Easels**, and in the address bar: type a name, something written on one, or "easel" for the latest. They're kept in your Zen profile, on your computer. To keep a copy elsewhere or send one to someone, right-click it for **Export as Easel File**, or right-click the easel button for **Back Up All Easels** and **Open Easel File**.
 
 ### Chat with the page
 

@@ -205,6 +205,54 @@ button {
     max-width: none;
   }
 }
+/* (in a shape, on a note or by an arrow: easel.js has the same shares of an ellipse and a diamond) */
+.words {
+  inset: 8px;
+  align-content: center;
+
+  .ellipse > & {
+    inset: 14.6%;
+  }
+  .diamond > & {
+    inset: 25%;
+  }
+  .note > & {
+    inset: 14px;
+    align-content: start;
+  }
+  .item:is(.arrow, .line) > & {
+    inset: auto;
+    width: max-content;
+    min-width: 1em;
+    max-width: 240px;
+    padding: 0 6px;
+  }
+}
+/* (a hollow shape lets the pointer through, but not its words) */
+:root[data-tool="pointer"]:not([panning]) .words .para {
+  pointer-events: auto;
+}
+.para b {
+  font-weight: 800;
+
+  [data-font="serif"] & {
+    font-weight: 700;
+  }
+  :is([data-font="wide"], [data-font="mono"], [data-font="hand"]) & {
+    font-weight: 900;
+  }
+}
+.web {
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+
+  [contenteditable] & {
+    cursor: text;
+  }
+}
+
 /* (a line of it, and a list's marks: lists.js) */
 .para {
   position: relative;
@@ -295,14 +343,26 @@ button {
   stroke: transparent;
   stroke-width: 18;
 }
-.image img {
-  display: block;
-  width: 100%;
-  height: 100%;
+.image .frame {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
 
   .image[round] & {
     border-radius: 14px;
   }
+}
+.image img {
+  position: absolute;
+  max-width: none;
+
+  &.rest {
+    opacity: 0.35;
+  }
+}
+.item.note {
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 10px 18px -8px rgba(0, 0, 0, 0.38);
 }
 
 .item:is(.link, .capture) {
@@ -508,6 +568,32 @@ button {
     margin: -8px;
     padding: 8px;
     box-sizing: content-box;
+  }
+}
+/* (cropping: its edges are what's moved, so they show) */
+.outline[cropping] {
+  outline-style: dashed;
+
+  & .corner::before {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+  }
+  & .edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: 2px;
+    background: var(--pick);
+  }
+  & .edge:is([data-grab="n"], [data-grab="s"])::after {
+    width: 22px;
+    height: 5px;
+  }
+  & .edge:is([data-grab="e"], [data-grab="w"])::after {
+    width: 5px;
+    height: 22px;
   }
 }
 .edge,

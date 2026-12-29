@@ -83,6 +83,7 @@
             { label: "Open", run: () => this.open(easel) },
             { label: "Copy Link", run: () => easelWindow.copy(easelStore().urlOf(easel.id)) },
             { label: "Rename…", run: () => renameEasel(easel) },
+            { label: "Export as Easel File…", run: () => saveEaselFile([easel.id], easel.title) },
             null,
             { label: "Delete…", run: () => deleteEasel(easel) },
           ],
@@ -99,14 +100,17 @@
               ${cover ? html`<img class="zia-easel-cover" src=${cover} alt="" draggable="false" />` : html`<img class="zia-easel-mark" src=${EASEL_ICON} alt="" />`}
             </span>
             <span class="zia-easel-name">${easel.title}</span>
-            <span class="zia-easel-when">${easelWhen(easel.updated)}</span>
+            <span class="zia-easel-when">${easel.line || easelWhen(easel.updated)}</span>
           </button>
         `;
       }
 
       renderItems() {
         const typed = this.searchQuery.toLowerCase();
-        const shown = this.easels.filter((easel) => easel.title.toLowerCase().includes(typed));
+        // (by name first, then by what's on them, with the line it's in)
+        const named = this.easels.filter((easel) => easel.title.toLowerCase().includes(typed));
+        const within = typed ? this.easels.filter((easel) => !named.includes(easel)).map((easel) => ({ ...easel, line: easelStore().lineWith(easel, typed) })).filter((easel) => easel.line !== null) : [];
+        const shown = [...named, ...within];
         return html`
           <div class="zia-easel-grid">
             ${
@@ -119,7 +123,7 @@
             }
             ${repeat(shown, (easel) => easel.id, (easel) => this.tile(easel))}
           </div>
-          ${typed && !shown.length ? html`<div class="zen-library-empty">No easels called that</div>` : null}
+          ${typed && !shown.length ? html`<div class="zen-library-empty">No easels with that</div>` : null}
         `;
       }
     }
