@@ -156,6 +156,7 @@
     "zia.pip.tuck-peek": ["Full peek", "Pointing at tucked picture-in-picture shows all of it until the pointer leaves. Off: it nudges out."],
     "zia.pip.auto-on-tab-switch": ["Auto picture-in-picture", "A playing video pops out as you leave its tab. Firefox's own."],
     "zia.pip.auto-on-minimise": ["Picture-in-picture when minimised", "A playing video pops out as you minimise its window, and goes back as you restore it."],
+    "zia.pip.auto-on-desktop-switch": ["Picture-in-picture when you swipe away", "A playing video pops out as you swipe to another desktop or full-screen app, and goes back as you return."],
     "zia.multiview": ["Multiview", "\"Add to Multiview\" on videos and tabs: one tab that grids up videos and streams."],
     "zia.multiview.icon-color": ["Multiview icon colour", ""],
     "zia.features.ai-sidebar": ["AI sidebar", "Chat with the page beside it: Cmd/Ctrl+E, or the button in the address bar."],

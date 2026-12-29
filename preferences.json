@@ -891,6 +891,17 @@
   },
   {
     "type": "checkbox",
+    "label": "A playing video goes picture-in-picture as you swipe to another desktop or full-screen app, and back as you return",
+    "property": "zia.pip.auto-on-desktop-switch",
+    "defaultValue": true,
+    "since": "2.127.0",
+    "disabledOn": [
+      "windows",
+      "linux"
+    ]
+  },
+  {
+    "type": "checkbox",
     "label": "\"Add to Multiview\" on videos and tabs: a tab that grids up videos and streams",
     "property": "zia.multiview",
     "defaultValue": true

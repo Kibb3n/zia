@@ -154,7 +154,7 @@ A player card with the artwork and a soft glow in its colours, and sound bars on
 
 ### Picture-in-picture, out of the way
 
-Just the video until you hover. Move it with two fingers on the trackpad, no click needed. Throw it at a side of the screen, or right-click it, to tuck it away. Tucked, it can peek out in full as you point at it, and a playing video pops out as you minimise its window, or, if you like, as you leave its tab.
+Just the video until you hover. Move it with two fingers on the trackpad, no click needed. Throw it at a side of the screen, or right-click it, to tuck it away. Tucked, it can peek out in full as you point at it, and a playing video pops out as you minimise its window or swipe to another desktop, or, if you like, as you leave its tab.
 
 ![Picture-in-picture with its controls](https://raw.githubusercontent.com/z1n-k/zia/readme-images/pip-controls.webp)
 
@@ -290,6 +290,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Full peek | Off |
 | Auto picture-in-picture | Off |
 | Picture-in-picture when minimised | On |
+| Picture-in-picture when you swipe away (macOS) | On |
 | Multiview | On |
 | Multiview icon colour | Zia blue |
 | **AI sidebar** | — |
@@ -348,7 +349,7 @@ Mostly as defaults, so a value you set yourself in `about:config` is kept. The e
 - `browser.urlbar.suggest.calculator` and `browser.urlbar.unitConversion.enabled` → on.
 - `media.videocontrols.picture-in-picture.improved-video-controls.enabled` → on.
 - `media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled` follows **Auto picture-in-picture**.
-- `media.videocontrols.picture-in-picture.enable-when-occluded.enabled` is on by default while a window is minimised, with **Picture-in-picture when minimised**.
+- `media.videocontrols.picture-in-picture.enable-when-occluded.enabled` is on by default while a window is minimised or on another desktop, with **Picture-in-picture when minimised** and **Picture-in-picture when you swipe away**.
 - `zen.theme.acrylic-elements` → off, once, if you hadn't set it.
 
 </details>

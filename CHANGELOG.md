@@ -43,12 +43,14 @@ Every release of Zia, newest first. The format follows
 - An easel can be put on another: paste its link, or right-click the canvas for "Link to Easel". The
   card has its name and cover as they are now, and opens it.
 - Picture-in-picture moves with two fingers on the trackpad, as in Arc and Dia: point at it and
-  scroll, no click needed. A flick carries it on, and past a side of the screen it tucks. On a tucked
-  one it slides it along the side or pulls it out. "Move picture-in-picture with two fingers" in Zia
-  Settings turns it off.
-- A playing video goes picture-in-picture as you minimise its window, and back into its tab as you
-  restore it. One that's muted or paused stays put, as does one you've closed the player of.
-  "Picture-in-picture when minimised" in Zia Settings turns it off.
+  scroll, no click needed. It goes with your fingers and stops as they lift; flick it at a side of
+  the screen and it tucks. On a tucked one it slides it along the side or pulls it out. "Move
+  picture-in-picture with two fingers" in Zia Settings turns it off.
+- A playing video goes picture-in-picture as you minimise its window or, on a Mac, swipe to another
+  desktop or full-screen app, and back into its tab as you return. It slides in from the side of the
+  screen. One that's muted or paused stays put, as does one you've closed the player of.
+  "Picture-in-picture when minimised" and "Picture-in-picture when you swipe away" in Zia Settings
+  turn them off.
 
 ### Removed
 

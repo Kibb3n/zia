@@ -130,6 +130,7 @@
     }
     set("zia.pip.two-finger-drag", true);
     set("zia.pip.auto-on-minimise", true);
+    set("zia.pip.auto-on-desktop-switch", true);
     set("zia.multiview", true);
     // Dia's picture-in-picture has skip buttons and a progress line, which
     // Firefox only shows with its improved controls.

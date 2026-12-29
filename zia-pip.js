@@ -51,6 +51,7 @@
   back.textContent = "Back to Tab";
   const host = make("div", "zia-pip-host control-item", topBar);
   let sourceBrowser = null;
+  let openedItself = false; // its window was minimised or swiped away from, or its tab left
   try {
     // (newer Firefox moved it)
     let PictureInPicture = null;
@@ -65,6 +66,7 @@
     }
     sourceBrowser = PictureInPicture.weakWinToBrowser?.get(window) || null;
     host.textContent = sourceBrowser?.currentURI?.host || "";
+    openedItself = !!PictureInPicture.weakAutoPipBrowserToParent?.has(sourceBrowser);
   } catch (err) {
     console.debug("[Zia] picture-in-picture: site name", err);
   }
@@ -386,7 +388,8 @@
   };
 
   // Where the window was let go: far enough past a side, or flicked at one
-  const thrownTo = () => {
+  // (two fingers flick from further off: the harder, the further)
+  const thrownTo = (fingers = false) => {
     const b = screenBox();
     const open = openSides();
     const off = offSides();
@@ -397,15 +400,21 @@
     if (first && first !== last) {
       vx = (last[1] - first[1]) / (last[0] - first[0] || 1);
     }
-    if (open.left && (off.left >= TUCK_OFF || (vx < -FLING_SPEED && x - b.left < FLING_REACH))) {
+    const reach = fingers ? Math.max(FLING_REACH, Math.abs(vx) * 200) : FLING_REACH;
+    if (open.left && (off.left >= TUCK_OFF || (vx < -FLING_SPEED && x - b.left < reach))) {
       return "left";
     }
-    if (open.right && (off.right >= TUCK_OFF || (vx > FLING_SPEED && b.right - (x + W()) < FLING_REACH))) {
+    if (open.right && (off.right >= TUCK_OFF || (vx > FLING_SPEED && b.right - (x + W()) < reach))) {
       return "right";
     }
     return null;
   };
 
+  const nearestSide = (x, open = openSides()) => {
+    const b = screenBox();
+    const nearest = x + W() / 2 < (b.left + b.right) / 2 ? ["left", "right"] : ["right", "left"];
+    return nearest.find((name) => open[name]) || null;
+  };
   // The default side: the setting if it's open here, otherwise the nearest open one
   const defaultSpot = () => {
     const open = openSides();
@@ -418,9 +427,7 @@
     if (spotOpen(wanted, open)) {
       return wanted;
     }
-    const b = screenBox();
-    const nearest = window.screenX + W() / 2 < (b.left + b.right) / 2 ? ["left", "right"] : ["right", "left"];
-    return nearest.find((name) => open[name]) || null;
+    return nearestSide(window.screenX, open);
   };
 
   const updateButton = () => {
@@ -439,11 +446,10 @@
 
   // A newer glide takes over from one still running.
   // `spring` runs a little past the end and settles back
-  const glide = (x, y, duration = 280, done = null, spring = false) => {
+  const glide = (x, y, duration = 280, done = null, spring = false, from = [window.screenX, window.screenY]) => {
     animating = true;
     const id = ++glideId;
-    const fromX = window.screenX;
-    const fromY = window.screenY;
+    const [fromX, fromY] = from;
     const start = performance.now();
     const step = (now) => {
       if (id !== glideId) {
@@ -467,7 +473,7 @@
     };
     requestAnimationFrame(step);
   };
-  const tuck = (name) => {
+  const tuck = (name, spring = true) => {
     if (!name) {
       return;
     }
@@ -478,7 +484,7 @@
     root.removeAttribute("zia-emerging");
     closePicker();
     updateButton();
-    glide(...tuckedPos(name), 360, null, true);
+    glide(...tuckedPos(name), spring ? 360 : 220, null, spring);
   };
   const nudge = (out) => {
     if (state !== "tucked" || root.hasAttribute("zia-nudged") === out) {
@@ -697,7 +703,12 @@
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => peek(out), out ? PEEK_DELAY_MS : UNPEEK_DELAY_MS);
   };
-  sliver.addEventListener("mouseenter", () => (pref("zia.pip.tuck-peek", false) ? peekSoon(true) : nudge(true)));
+  sliver.addEventListener("mouseenter", () => {
+    // (not for the pointer two fingers have borrowed, below)
+    if (!pointerHome) {
+      pref("zia.pip.tuck-peek", false) ? peekSoon(true) : nudge(true);
+    }
+  });
   sliver.addEventListener("mouseleave", () => {
     if (!root.hasAttribute("zia-peeking")) {
       clearTimeout(peekTimer);
@@ -791,7 +802,7 @@
       dragTo(event);
     }
   });
-  const finishDrag = () => {
+  const finishDrag = (fingers = false) => {
     const mode = dragMode;
     dragFrom = null;
     settleUntil = Date.now() + 300;
@@ -800,11 +811,11 @@
     if (mode === "free") {
       // Let go: tucked if it was taken past a side or flicked at one,
       // otherwise it stays where it was dropped
-      const name = thrownTo();
+      const name = thrownTo(fingers);
       trail = [];
       if (name) {
         veil(1);
-        tuck(name);
+        tuck(name, !fingers);
       } else {
         veil(0);
       }
@@ -835,56 +846,170 @@
   sliver.addEventListener("pointercancel", endDrag);
 
   // Two fingers on a trackpad move the window, as in Arc and Dia: it goes with them, no
-  // click needed, and a flick carries it on. They drag it as the pointer does the strip, so
-  // all of that holds: taken far enough past a side it tucks, tucked it comes out or goes
-  // along the side. A mouse's wheel, which counts in lines, does nothing.
-  // A scroll reaches a window only while the pointer's over it, and this one moves out from
-  // under the pointer: from there it carries on by itself, at the speed it had, slowing down
-  // as a scroll does. (Taking the pointer along with it kept the scroll coming, but it isn't
-  // where you left it then. And macOS's own events can't be listened to: a callback from
-  // there into a script crashes Firefox.)
+  // click needed, and stops as they lift. They drag it as the pointer does the strip, so all
+  // of that holds: taken far enough past a side, or flicked at one, it tucks, and tucked it
+  // comes out or goes along the side. A mouse's wheel, which counts in lines, does nothing.
   const TWO_FINGER_PREF = "zia.pip.two-finger-drag";
   const WHEEL_END_MS = 200; // this long without a scroll, it's over
+  const WHEEL_HELD_MS = 700; // or this long, with the fingers known to be resting there
   const WHEEL_SLACK = 12; // a brush over the strip doesn't pull it out
-  const COAST_MS = 325; // how fast it slows: to a third of its speed in this long
-  const COAST_MAX = 4; // px per ms
-  const COAST_STOP = 0.04;
   let wheelAt = null; // where a pointer would be, had it dragged as far as the fingers have
-  let wheelSpent = false; // done with (it tucked, or a click stopped it), its momentum still coming
+  let wheelSpent = false; // done with (it tucked, or a click stopped it), its scroll still coming
   let wheelTucks = false;
   let wheelTimer = 0;
-  let wheelTrail = []; // [time, x, y] of the last few scrolls
-  let coastId = 0;
+  let wheelWatch = 0;
 
-  // With "natural scrolling" off, a scroll runs against the fingers. Firefox doesn't say
-  // which it is, so macOS is asked.
-  const naturalScroll = (() => {
+  // What only macOS can say or do, or null elsewhere. Only ever asked: a callback from macOS
+  // into a script crashes Firefox.
+  const mac = (() => {
     if (Services.appinfo.OS !== "Darwin") {
-      return true;
+      return null;
     }
-    let cf = null;
     try {
       const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
-      cf = ctypes.open("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation");
-      const ref = ctypes.voidptr_t;
-      const string = cf.declare("CFStringCreateWithCString", ctypes.default_abi, ref, ref, ctypes.char.ptr, ctypes.uint32_t);
-      const read = cf.declare("CFPreferencesGetAppBooleanValue", ctypes.default_abi, ctypes.uint8_t, ref, ref, ctypes.uint8_t.ptr);
-      const free = cf.declare("CFRelease", ctypes.default_abi, ctypes.void_t, ref);
-      const UTF8 = 0x08000100;
-      const key = string(null, "com.apple.swipescrolldirection", UTF8);
-      const app = string(null, "kCFPreferencesCurrentApplication", UTF8);
+      const ABI = ctypes.default_abi;
+      const { voidptr_t: ref, int32_t: int, uint32_t: uint, uint64_t: ulong, double, void_t } = ctypes;
+      const cf = ctypes.open("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation");
+      const cg = ctypes.open("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics");
+      const objc = ctypes.open("/usr/lib/libobjc.A.dylib");
+
+      const makeString = cf.declare("CFStringCreateWithCString", ABI, ref, ref, ctypes.char.ptr, uint);
+      const string = (text) => makeString(null, text, 0x08000100); // UTF-8
+      const free = cf.declare("CFRelease", ABI, void_t, ref);
+      const yes = cf.declare("kCFBooleanTrue", ref);
+      const no = cf.declare("kCFBooleanFalse", ref);
+
+      const readPref = cf.declare("CFPreferencesGetAppBooleanValue", ABI, ctypes.uint8_t, ref, ref, ctypes.uint8_t.ptr);
       const known = ctypes.uint8_t(0);
-      const on = read(key, app, known.address());
-      free(key);
-      free(app);
-      return !known.value || !!on;
+      const on = readPref(string("com.apple.swipescrolldirection"), string("kCFPreferencesCurrentApplication"), known.address());
+
+      const CGPoint = new ctypes.StructType("CGPoint", [{ x: double }, { y: double }]);
+      const makeEvent = cg.declare("CGEventCreate", ABI, ref, ref);
+      const eventPoint = cg.declare("CGEventGetLocation", ABI, CGPoint, ref);
+      const warp = cg.declare("CGWarpMouseCursorPosition", ABI, int, CGPoint);
+      const associate = cg.declare("CGAssociateMouseAndMouseCursorPosition", ABI, int, uint);
+      const hide = cg.declare("CGDisplayHideCursor", ABI, int, uint);
+      const show = cg.declare("CGDisplayShowCursor", ABI, int, uint);
+      // (an app that isn't in front can't hide the pointer without this)
+      const connection = cg.declare("CGSMainConnectionID", ABI, int)();
+      const setProperty = cg.declare("CGSSetConnectionProperty", ABI, int, int, int, ref, ref);
+      const inBackground = string("SetsCursorInBackground");
+
+      const selector = objc.declare("sel_registerName", ABI, ref, ctypes.char.ptr);
+      const sendRef = objc.declare("objc_msgSend", ABI, ref, ref, ref);
+      const sendLong = objc.declare("objc_msgSend", ABI, ulong, ref, ref);
+      const app = sendRef(objc.declare("objc_getClass", ABI, ref, ctypes.char.ptr)("NSApplication"), selector("sharedApplication"));
+      const [currentEvent, type, phase, momentumPhase] = ["currentEvent", "type", "phase", "momentumPhase"].map((name) => selector(name));
+      const SCROLL = 22;
+
+      let hidden = false;
+      return {
+        // With "natural scrolling" off, a scroll runs against the fingers. Firefox doesn't say
+        // which it is.
+        natural: !known.value || !!on,
+        // The scroll being handled: { phase, momentum }, or null if it isn't one. (Asked of any
+        // other kind of event, its phase would crash.)
+        scroll() {
+          const event = sendRef(app, currentEvent);
+          if (event.isNull() || Number(sendLong(event, type)) !== SCROLL) {
+            return null;
+          }
+          return { phase: Number(sendLong(event, phase)), momentum: Number(sendLong(event, momentumPhase)) };
+        },
+        pointer() {
+          const event = makeEvent(null);
+          const { x, y } = eventPoint(event);
+          free(event);
+          return [x, y];
+        },
+        putPointer(x, y) {
+          warp(CGPoint(x, y));
+          // (or the trackpad goes unheard for a quarter of a second after)
+          associate(1);
+        },
+        hidePointer(off) {
+          if (off === hidden) {
+            return;
+          }
+          hidden = off;
+          if (off) {
+            setProperty(connection, connection, inBackground, yes);
+            hide(0);
+          } else {
+            show(0);
+            setProperty(connection, connection, inBackground, no);
+          }
+        },
+      };
     } catch (err) {
-      console.debug("[Zia] picture-in-picture: scroll direction", err);
-      return true;
-    } finally {
-      cf?.close();
+      console.debug("[Zia] picture-in-picture: two fingers", err);
+      return null;
     }
   })();
+
+  // macOS sends a scroll to whatever's under the pointer, so none comes once the window has
+  // moved out from under it. As that's about to happen the pointer is borrowed: hidden, and
+  // put over the middle of the window. It's back where it was, and showing, once the fingers
+  // are done, or as soon as the mouse is moved.
+  const POINTER_EDGE = 40; // this close to the window's edge is about to happen
+  const POINTER_AFTER_MS = 400; // done for this long (another swipe may follow)
+  let pointerHome = null; // where it was
+  let pointerAt = null; // where it's been put
+  let pointerUntil = 0;
+  let pointerWatch = 0;
+  const returnPointer = (dx = 0, dy = 0) => {
+    if (!pointerHome) {
+      return;
+    }
+    clearInterval(pointerWatch);
+    const [x, y] = pointerHome;
+    pointerHome = null;
+    try {
+      mac.putPointer(x + dx, y + dy);
+    } finally {
+      mac.hidePointer(false);
+    }
+  };
+  const borrowPointer = (x, y) => {
+    if (!mac) {
+      return;
+    }
+    if (!pointerHome) {
+      pointerHome = mac.pointer();
+      mac.hidePointer(true);
+      pointerWatch = setInterval(() => {
+        const [px, py] = mac.pointer();
+        const [dx, dy] = [px - pointerAt[0], py - pointerAt[1]];
+        if (Math.hypot(dx, dy) > 3) {
+          returnPointer(dx, dy);
+        } else if (Date.now() > pointerUntil) {
+          returnPointer();
+        }
+      }, 30);
+    }
+    mac.putPointer(x, y);
+    pointerAt = mac.pointer();
+  };
+  const keepPointerOver = () => {
+    if (!mac) {
+      return;
+    }
+    const s = window.screen;
+    const left = Math.max(lastX, s.left);
+    const top = Math.max(lastY, s.top);
+    const right = Math.min(lastX + W(), s.left + s.width);
+    const bottom = Math.min(lastY + H(), s.top + s.height);
+    const edgeX = Math.min(POINTER_EDGE, (right - left) / 4);
+    const edgeY = Math.min(POINTER_EDGE, (bottom - top) / 4);
+    const [x, y] = pointerHome ? pointerAt : mac.pointer();
+    if (x < left + edgeX || x > right - edgeX || y < top + edgeY || y > bottom - edgeY) {
+      borrowPointer((left + right) / 2, (top + bottom) / 2);
+    }
+  };
+  window.addEventListener("unload", () => {
+    clearInterval(wheelWatch);
+    returnPointer();
+  });
 
   // Held at the top and bottom, and at the sides if it can't be tucked, or a flick would lose
   // it off the screen; not where another screen is beyond, which it crosses to
@@ -899,10 +1024,13 @@
     wheelAt.screenY += clamp(y, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity) - y;
   };
   const dropWheel = () => {
-    coastId++;
-    // (by how far past a side it is alone: the momentum has had its say)
-    trail = [];
-    finishDrag();
+    clearInterval(wheelWatch);
+    // Not tucked by where it was going unless it was still going there, or if it was pulled
+    // out of the other side
+    if (!wheelTucks || Date.now() - (trail.at(-1)?.[0] ?? 0) > 100) {
+      trail = [];
+    }
+    finishDrag(true);
     wheelAt = null;
     if (state !== "free") {
       return;
@@ -910,10 +1038,10 @@
     // Not far enough past a side to tuck: back onto the screen
     const b = screenBox();
     const open = openSides();
-    const x = clamp(window.screenX, open.left ? b.left : -Infinity, open.right ? b.right - W() : Infinity);
-    const y = clamp(window.screenY, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity);
-    if (x !== window.screenX || y !== window.screenY) {
-      glide(x, y, 220);
+    const x = clamp(lastX, open.left ? b.left : -Infinity, open.right ? b.right - W() : Infinity);
+    const y = clamp(lastY, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity);
+    if (x !== lastX || y !== lastY) {
+      glide(x, y, 160);
     }
     updateButton();
   };
@@ -924,15 +1052,25 @@
       dropWheel();
     }
   };
-  const waitForMore = () => {
+  const waitForMore = (ms) => {
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(endWheel, WHEEL_END_MS);
+    wheelTimer = setTimeout(endWheel, ms);
+    pointerUntil = Date.now() + ms + POINTER_AFTER_MS;
   };
+  // Done, with the rest of the scroll (its momentum, or the fingers still going) kept from
+  // whatever is under the pointer
   const spendWheel = () => {
     dropWheel();
     wheelSpent = true;
-    waitForMore();
+    waitForMore(WHEEL_END_MS);
+    if (state === "tucked") {
+      const b = screenBox();
+      // (over the strip, or where the window will be if it's on its way out)
+      const inside = root.hasAttribute("zia-emerging") ? MARGIN + 10 : 4;
+      borrowPointer(spot === "left" ? b.left + inside : b.right - inside, lastY + H() / 2);
+    }
   };
+  const ENDED = 8 | 16; // lifted, or called off
   const startWheel = () => {
     glideId++;
     animating = false;
@@ -941,65 +1079,23 @@
       clearTimeout(peekTimer);
       release();
     }
+    lastX = window.screenX;
+    lastY = window.screenY;
     // Pulled out of one side, a flick stops at the far one rather than tucking there
     wheelTucks = state === "free" && pref("zia.pip.tuck", true);
     wheelAt = { screenX: 0, screenY: 0 };
-    wheelTrail = [];
     restartDrag(wheelAt);
     dragMode = state === "free" ? "free" : null;
     trail = [];
-  };
-  const moveByFingers = (dx, dy) => {
-    wheelAt.screenX += dx;
-    wheelAt.screenY += dy;
-    if (dragMode === "free") {
-      holdOnScreen();
-    } else if (!dragMode && Math.hypot(wheelAt.screenX, wheelAt.screenY) < WHEEL_SLACK) {
-      return;
+    // Fingers lifted from rest send nothing here, but macOS has it as its latest event
+    clearInterval(wheelWatch);
+    if (mac) {
+      wheelWatch = setInterval(() => {
+        if (mac.scroll()?.phase & ENDED) {
+          spendWheel();
+        }
+      }, 16);
     }
-    dragTo(wheelAt);
-    if (dragMode === "free" && wheelTucks && pastSide() >= 1) {
-      spendWheel();
-    }
-  };
-  const coast = () => {
-    const last = wheelTrail.at(-1);
-    const recent = wheelTrail.filter(([time]) => last[0] - time <= 80);
-    // (the first of them says when the rest began; on its own, it's a frame's worth)
-    const counted = recent.length > 1 ? recent.slice(1) : recent;
-    const time = recent.length > 1 ? Math.max(last[0] - recent[0][0], 1) : 16;
-    let vx = counted.reduce((sum, [, x]) => sum + x, 0) / time;
-    let vy = counted.reduce((sum, [, , y]) => sum + y, 0) / time;
-    const over = Math.hypot(vx, vy) / COAST_MAX;
-    if (over > 1) {
-      vx /= over;
-      vy /= over;
-    }
-    clearTimeout(wheelTimer);
-    const id = ++coastId;
-    let then = performance.now();
-    const step = (now) => {
-      if (id !== coastId) {
-        return;
-      }
-      const passed = clamp(now - then, 0, 50);
-      then = now;
-      const slowed = Math.exp(-passed / COAST_MS);
-      const far = COAST_MS * (1 - slowed);
-      const [x, y] = [vx * far, vy * far];
-      vx *= slowed;
-      vy *= slowed;
-      moveByFingers(x, y);
-      if (id !== coastId) {
-        return;
-      }
-      if (Math.hypot(vx, vy) < COAST_STOP) {
-        endWheel();
-      } else {
-        requestAnimationFrame(step);
-      }
-    };
-    requestAnimationFrame(step);
   };
   window.addEventListener(
     "wheel",
@@ -1008,36 +1104,63 @@
       if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL || event.ctrlKey || document.fullscreenElement) {
         return;
       }
+      const scroll = mac?.scroll();
+      const BEGAN = 1;
+      if (scroll && scroll.phase & BEGAN) {
+        endWheel();
+      }
       if (!wheelAt && !wheelSpent) {
-        if (dragFrom || !pref(TWO_FINGER_PREF, true) || event.target.closest?.("#settings, .zia-pip-picker")) {
+        if (
+          dragFrom ||
+          scroll?.momentum ||
+          !pref(TWO_FINGER_PREF, true) ||
+          event.target.closest?.("#settings, .zia-pip-picker")
+        ) {
           return;
         }
         startWheel();
       }
       event.preventDefault();
-      // (the fingers have it again, if it was carrying on by itself)
-      coastId++;
-      waitForMore();
+      // Momentum: the fingers have lifted, and it stops there
+      if (scroll?.momentum || scroll?.phase & ENDED) {
+        if (wheelAt) {
+          spendWheel();
+        }
+        waitForMore(WHEEL_END_MS);
+        return;
+      }
+      waitForMore(scroll?.phase && !wheelSpent ? WHEEL_HELD_MS : WHEEL_END_MS);
       if (wheelSpent) {
         return;
       }
-      // (read before the window moves: they're worked out from where it is as they're read)
-      const { screenX: x, screenY: y } = event;
-      const way = naturalScroll ? -1 : 1;
-      const [dx, dy] = [way * event.deltaX, way * event.deltaY];
-      wheelTrail.push([event.timeStamp, dx, dy]);
-      if (wheelTrail.length > 12) {
-        wheelTrail.shift();
+      const way = !mac || mac.natural ? -1 : 1;
+      wheelAt.screenX += way * event.deltaX;
+      wheelAt.screenY += way * event.deltaY;
+      if (dragMode === "free") {
+        holdOnScreen();
+      } else if (!dragMode && Math.hypot(wheelAt.screenX, wheelAt.screenY) < WHEEL_SLACK) {
+        return;
       }
-      moveByFingers(dx, dy);
-      if (wheelAt && dragMode && !(x >= lastX && x < lastX + W() && y >= lastY && y < lastY + H())) {
-        coast();
+      dragTo(wheelAt);
+      if (dragMode === "free" && wheelTucks && pastSide() >= 1) {
+        spendWheel();
+      } else {
+        keepPointerOver();
       }
     },
     { capture: true, passive: false }
   );
   // A press stops it, as it does a page's scroll
-  window.addEventListener("pointerdown", () => wheelAt && spendWheel(), true);
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      if (wheelAt) {
+        spendWheel();
+      }
+      returnPointer();
+    },
+    true
+  );
 
   // A playlist moving on to its next video (or a video changing shape) has
   // Firefox fit the window to it again. Tucked, the window's middle is off
@@ -1072,6 +1195,30 @@
       return undefined;
     };
   }
+
+  // Opened by itself, it comes in from the nearer side of the screen, clearing as it does (or
+  // only clears, with another screen at both). zia.uc.js has kept it out of sight till now, and
+  // noted where it goes.
+  const comeIn = () => {
+    const home = window.__ziaPipHome;
+    delete window.__ziaPipHome;
+    const [x, y] = home || [window.screenX, window.screenY];
+    if (!openedItself || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (home) {
+        window.moveTo(x, y);
+        [lastX, lastY] = home;
+      }
+      return;
+    }
+    root.setAttribute("zia-arriving", "");
+    setTimeout(() => root.removeAttribute("zia-arriving"), 600);
+    const side = nearestSide(x);
+    const s = window.screen;
+    const from = side === "left" ? s.left - W() : side ? s.left + s.width : x;
+    window.moveTo(from, y);
+    glide(x, y, 460, null, false, [from, y]);
+  };
+  comeIn();
 
   setInterval(() => {
     const enabled = pref("zia.pip.tuck", true);
