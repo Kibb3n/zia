@@ -101,19 +101,18 @@ button {
   position: relative;
   overflow: clip;
   background-position: var(--from, 0) var(--fall, 0);
-  background-size: var(--cell, 20px) var(--cell, 20px);
+  background-size: var(--across, 20px) var(--down, 20px);
 
   :root[data-pattern="dots"] & {
     /* (a cell's dot is in its middle: shifted, so it's where the lines would cross) */
     background-image: radial-gradient(circle, var(--mark) 1.1px, transparent 1.6px);
-    background-position: calc(var(--from, 0px) + var(--cell, 20px) / 2) calc(var(--fall, 0px) + var(--cell, 20px) / 2);
+    background-position: calc(var(--from, 0px) + var(--across, 20px) / 2) calc(var(--fall, 0px) + var(--down, 20px) / 2);
   }
   :root[data-pattern="grid"] & {
     background-image: linear-gradient(to right, var(--mark) 1px, transparent 1px), linear-gradient(var(--mark) 1px, transparent 1px);
   }
   :root[data-pattern="lines"] & {
     background-image: linear-gradient(var(--mark) 1px, transparent 1px);
-    background-size: auto calc(var(--cell, 20px) * 1.5);
   }
 }
 #tab-ink {
@@ -293,11 +292,6 @@ button {
     width: 100%;
     height: 100%;
     object-fit: cover;
-
-    /* (another easel's: its name is at its top) */
-    &.top {
-      object-position: top;
-    }
   }
   & .video {
     position: absolute;
@@ -452,6 +446,15 @@ button {
   &.line {
     outline: none;
   }
+  &.tied {
+    outline: 3px solid color-mix(in srgb, var(--pick) 60%, transparent);
+    outline-offset: 3px;
+    border-radius: 6px;
+
+    &.ellipse {
+      border-radius: 50%;
+    }
+  }
   &.freehand,
   &.arrow {
     outline: none;
@@ -581,75 +584,6 @@ button {
   & .icon {
     width: 14px;
     height: 14px;
-  }
-}
-
-/* the colours over a shape */
-.colors {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 180px;
-  height: 69px;
-  padding: 11px 0;
-  margin: -114px 0 0 -90px;
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: var(--panel-shadow);
-  pointer-events: auto;
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 84px;
-    border: 6px solid transparent;
-    border-top-color: var(--panel);
-    border-bottom: 0;
-  }
-  &[below] {
-    margin-top: calc(var(--tall) + 15px);
-
-    &::after {
-      top: -6px;
-      border: 6px solid transparent;
-      border-bottom-color: var(--panel);
-      border-top: 0;
-    }
-  }
-  & .row {
-    display: flex;
-    gap: 6px;
-  }
-  & .dot {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-
-    &:hover {
-      scale: 1.12;
-    }
-    &[data-color="black"] {
-      box-shadow: inset 0 0 0 1px rgb(38, 38, 38);
-    }
-    &[data-color="white"] {
-      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
-    }
-    &[aria-pressed="true"]::after {
-      content: "";
-      display: block;
-      width: 5px;
-      height: 9px;
-      margin: -2px auto 0;
-      border: solid #fff;
-      border-width: 0 2px 2px 0;
-      rotate: 42deg;
-    }
-    &:is([data-color="white"], [data-color="yellow"])::after {
-      border-color: #000;
-    }
   }
 }
 
@@ -944,7 +878,7 @@ button {
     opacity: 0.6;
   }
 }
-:root[quiet] :is(#tools, #view, .panel, .pill, .colors) {
+:root[quiet] :is(#tools, #view, .panel, .pill) {
   display: none;
 }
 
@@ -1030,6 +964,9 @@ button {
       color: #fff;
       background: #3139fb;
     }
+  }
+  & .check {
+    margin-inline-end: auto;
   }
   & kbd {
     padding: 2px 6px;

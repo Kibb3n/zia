@@ -24,7 +24,10 @@ export const SHADES = {
 };
 export const PATTERNS = { none: "Plain", dots: "Dots", grid: "Grid", lines: "Lines" };
 export const FIRST_LOOK = { theme: "space", shade: "darker", pattern: "none", paper: "#3b4a6b" };
-export const GRID = 20;
+// How far apart each is drawn, across and down, which is what things snap to (lines have nothing
+// across). Thinned, a fifth of them, once zoomed out too far to tell them apart.
+const GRIDS = { dots: [20, 20], grid: [20, 20], lines: [0, 30] };
+export const gridOf = (pattern, zoom) => GRIDS[pattern]?.map((gap) => gap * (zoom < 0.4 ? 5 : 1)) || null;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 

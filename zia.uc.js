@@ -6541,6 +6541,10 @@
         if (target?.localName === "input" || target?.localName === "textarea" || target?.isContentEditable) {
           return;
         }
+        // (an easel drawn on since the tab closed: that's what's undone, by the easel)
+        if (easelChangedAt() > undoState.closedAt) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         undoClosedTabs();
@@ -24026,6 +24030,12 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     }).observe(rows, { childList: true, subtree: true, characterData: true });
   }
 
+  // when the easel in front was last drawn on, if it's one that's in front
+  function easelChangedAt() {
+    const uri = gBrowser.selectedBrowser?.currentURI;
+    return (isEaselURI(uri) && easelStore().open.get(easelStore().idOf(uri.spec))?.changedAt) || 0;
+  }
+
   function openEasel(id) {
     const url = easelStore().urlOf(id);
     const open = gBrowser.tabs.find((tab) => tab.linkedBrowser?.currentURI?.spec === url && !tab.closing);
@@ -24423,8 +24433,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
   }
 
   // ---------- Easels in Zen's Library: a section of its own beside Media and Downloads, made as
-  // Zen makes its others (a search over a list), with Arc's tiles in it: a light card with the
-  // easel drawn small on it, the squiggle and its name.
+  // Zen makes its others (a search over a list), with tiles in it: each easel drawn small, and
+  // under that its name and when it was last worked on.
   const EASEL_SECTION = "zia-library-easels";
   let easelLibraryAwaited = false;
   const zenLibrary = () => document.querySelector("zen-library");
@@ -24446,6 +24456,15 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       registry.registerSources([new L10nFileSource("zia-easels", "app", Services.locale.appLocalesAsLangTags, "chrome://sine/content/zia/easel/l10n/")]);
     }
     document.l10n.addResourceIds(["zia-easels.ftl"]);
+  }
+
+  // "2 hr. ago", in the browser's language
+  function easelWhen(updated) {
+    try {
+      return updated ? new Services.intl.RelativeTimeFormat(undefined, { style: "short", numeric: "auto" }).formatBestUnit(new Date(updated)) : "";
+    } catch (err) {
+      return "";
+    }
   }
 
   function easelSection() {
@@ -24511,9 +24530,10 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         return html`
           <button class="zia-easel-tile" title=${easel.title} @click=${() => this.open(easel)} @contextmenu=${(event) => this.openMenu(easel, event)}>
             <span class="zia-easel-card">
-              ${cover ? html`<img class="zia-easel-cover" src=${cover} alt="" draggable="false" />` : null}
-              <span class="zia-easel-name"><img src=${EASEL_ICON} alt="" /><span>${easel.title}</span></span>
+              ${cover ? html`<img class="zia-easel-cover" src=${cover} alt="" draggable="false" />` : html`<img class="zia-easel-mark" src=${EASEL_ICON} alt="" />`}
             </span>
+            <span class="zia-easel-name">${easel.title}</span>
+            <span class="zia-easel-when">${easelWhen(easel.updated)}</span>
           </button>
         `;
       }
@@ -24529,7 +24549,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
                 : html`<button class="zia-easel-tile zia-easel-new" @click=${() => {
                     newEasel();
                     customElements.get("zen-library").close();
-                  }}><span class="zia-easel-card"><img src="chrome://sine/content/zia/easel/icons/plus.svg" alt="" /><span>New Easel</span></span></button>`
+                  }}><span class="zia-easel-card"><img class="zia-easel-mark" src="chrome://sine/content/zia/easel/icons/plus.svg" alt="" /></span><span class="zia-easel-name">New Easel</span></button>`
             }
             ${repeat(shown, (easel) => easel.id, (easel) => this.tile(easel))}
           </div>

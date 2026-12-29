@@ -229,6 +229,10 @@
         if (target?.localName === "input" || target?.localName === "textarea" || target?.isContentEditable) {
           return;
         }
+        // (an easel drawn on since the tab closed: that's what's undone, by the easel)
+        if (easelChangedAt() > undoState.closedAt) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         undoClosedTabs();

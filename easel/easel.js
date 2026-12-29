@@ -2,8 +2,8 @@
 // as measured for Cra (NOTICE.md). The easel itself is a plain object, saved as JSON by
 // EaselStore.sys.mjs; x is measured from the title's middle, so an easel is centred however wide
 // the page is, and y from a little over the title. The canvas goes on every way from there.
-import { GRID, dressOf, lookOf } from "./themes.js";
-import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, lineOf, middleOf, routeOf, smooth, solidOf, spun, wayOf } from "./shapes.js";
+import { dressOf, gridOf, lookOf } from "./themes.js";
+import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, endsOf, lineOf, middleOf, routeOf, smooth, solidOf, spotOf, spun, tieTo, wayOf } from "./shapes.js";
 import { CAN, lookRows, styleOf, styleRows } from "./panels.js";
 import { glyph, hasGlyph } from "./glyphs.js";
 
@@ -47,10 +47,6 @@ const PALETTES = {
     lightBlue: "#55A2BD", darkBlue: "#3139FB", purple: "#A6729D",
   },
 };
-const PICKER = [
-  ["black", "yellow", "pink", "red", "lightGreen", "darkGreen"],
-  ["white", "gray", "purple", "lightBlue", "darkBlue"],
-];
 const COLOR_NAMES = {
   black: "Black", white: "White", gray: "Gray", pink: "Pink", red: "Red", yellow: "Yellow", lightGreen: "Light green",
   darkGreen: "Dark green", lightBlue: "Light blue", darkBlue: "Dark blue", purple: "Purple",
@@ -70,6 +66,7 @@ let zoom = 1;
 let tool = "pointer";
 let picked = null; // an item's id when it's the only one picked, or "title"
 const picks = new Set(); // the ids of all the items picked
+let optionsOpen = false; // how things look is being set: only once asked for, and until they're clicked away from
 let keepTool = false; // a tool stays in hand once it has drawn something
 let spaceHeld = false;
 let editing = null;
@@ -160,6 +157,7 @@ function wear() {
   dark = dress.dark;
   root.toggleAttribute("light", !dark);
   root.dataset.pattern = look.pattern;
+  drawGrid();
   for (const name of ["backdrop", "veil", "accent"]) {
     root.style.setProperty(`--${name}`, dress[name]);
   }
@@ -245,6 +243,7 @@ const redo = () => travel(undone, done);
 let saveTimer = 0;
 let coverTimer = 0;
 function changed() {
+  page.changedAt = Date.now();
   render();
   showView();
   showLook();
@@ -273,32 +272,45 @@ function middleOfView() {
 
 // Open on every side: room past the furthest things on it, which grows as they're put further out.
 // Drawn for a picture of itself, only as much as is on it.
+let widened = 0;
 function sizeCanvas() {
   const boxes = easel.items.map(boundsOf);
-  const [across, up] = still ? [60, 0] : [Math.max(ROOM, viewWidth()), Math.max(ROOM, viewHeight())];
+  const [across, up] = still ? [60 + widened, widened] : [Math.max(ROOM, viewWidth()), Math.max(ROOM, viewHeight())];
   const now = Math.max(TITLE.width / 2, ...boxes.map((box) => Math.max(-box.x, box.x + box.w))) + across;
   const above = Math.max(0, ...boxes.map((box) => (still && box.y < 0 ? 60 : 0) - box.y)) + up;
-  const below = Math.max(TITLE.top + titleBox.offsetHeight, ...boxes.map((box) => box.y + box.h)) + (still ? 60 : up);
+  const below = Math.max(TITLE.top + titleBox.offsetHeight, ...boxes.map((box) => box.y + box.h)) + (still ? 60 + widened : up);
   canvas.style.width = `${now * 2 * zoom}px`;
   canvas.style.height = `${(above + below) * zoom}px`;
   world.style.transform = `translate(${now * zoom}px, ${above * zoom}px) scale(${zoom})`;
   over.style.transform = `translate(${now * zoom}px, ${above * zoom}px)`;
-  // (the pattern: from the middle out, and thinned as it's zoomed away from)
-  const cell = GRID * zoom * (zoom < 0.4 ? 5 : 1);
-  canvas.style.setProperty("--cell", `${cell}px`);
-  canvas.style.setProperty("--from", `${(now * zoom) % cell}px`);
-  canvas.style.setProperty("--fall", `${(above * zoom) % cell}px`);
   // what's in view stays where it is as the room round it changes; at first, the title at the top
   const by = half ? [now - half, above - rise] : [now - viewWidth() / 2, above];
   half = now;
   rise = above;
+  drawGrid();
   if (!still && (by[0] || by[1])) {
     scroller.scrollBy({ left: by[0] * zoom, top: by[1] * zoom, behavior: "instant" });
   }
 }
 
+// the pattern behind it all, from the middle out: the same numbers things snap to
+const gridNow = () => gridOf(lookOf(easel).pattern, zoom);
+function drawGrid() {
+  const [across, down] = (gridNow() || [20, 20]).map((gap) => gap * zoom);
+  canvas.style.setProperty("--across", across ? `${across}px` : "100%");
+  canvas.style.setProperty("--down", `${down}px`);
+  canvas.style.setProperty("--from", `${across ? (half * zoom) % across : 0}px`);
+  canvas.style.setProperty("--fall", `${(rise * zoom) % down}px`);
+}
+
+// (in steps too small to see, at which each gap in the pattern is a whole number of sixtieths of a
+// pixel. Firefox rounds it to one, and over the hundreds between the canvas's edge and its middle
+// the dots would end up beside what's snapped to them)
+let asked = 1; // before that's done, for a slow pinch to add up
 function setZoom(to, at = null) {
-  const next = clamp(to, 0.1, 4);
+  asked = clamp(to, 0.1, 4);
+  const steps = asked < 0.4 ? 3000 : 600;
+  const next = Math.round(asked * steps) / steps;
   if (next === zoom) {
     return;
   }
@@ -409,7 +421,7 @@ function drawEaselLink(el, item) {
   if (!cover) {
     img?.remove();
   } else if (img?.src !== cover) {
-    img ??= make("img", "cover top", { alt: "", draggable: "false" });
+    img ??= make("img", "cover", { alt: "", draggable: "false" });
     img.src = cover;
     top.append(img);
   }
@@ -492,7 +504,7 @@ function render() {
       drawn.delete(which);
     }
   }
-  easel.items.forEach((item, index) => {
+  const paint = (item, index) => {
     let el = drawn.get(item.id);
     // (a link that turned out to be a picture is made anew)
     if (el && !el.classList.contains(item.type)) {
@@ -520,7 +532,11 @@ function render() {
       item.w = el.offsetWidth;
       item.h = el.offsetHeight;
     }
-  });
+  };
+  // (lines last: they go to where the others are, and a text's size is known once it's drawn)
+  easel.items.forEach((item, index) => !LINES.has(item.type) && paint(item, index));
+  stick();
+  easel.items.forEach((item, index) => LINES.has(item.type) && paint(item, index));
   sizeCanvas();
   place();
 }
@@ -554,6 +570,9 @@ function place() {
   if (still) {
     return;
   }
+  // (nothing left to set the look of: next time something's picked, it's only picked)
+  const hasOptions = picked === "title" || styled().length > 0;
+  optionsOpen &&= hasOptions || !!drag;
   for (const [which, el] of drawn) {
     el.toggleAttribute("picked", picks.has(which));
   }
@@ -582,11 +601,8 @@ function place() {
       outline.append(turner());
     }
     parts.push(outline);
-    // (what's over the thing itself is for when the Style panel is shut; the title has only this)
-    if (type === "text" && (picked === "title" || !styleOpen)) {
-      parts.push(textButtons({ ...box, ...boundsOf(box) }));
-    } else if (FIRST_COLOR[type] && !drag && !styleOpen) {
-      parts.push(colorButtons({ ...box, ...boundsOf(box) }));
+    if (picked === "title" && optionsOpen) {
+      parts.push(textButtons(box));
     }
   } else if (picks.size > 1) {
     const items = pickedItems();
@@ -598,6 +614,10 @@ function place() {
     outline.append(turner());
     parts.push(outline);
   }
+  // (what an end would stick to, let go there)
+  for (const { id: which } of (drag?.tied || []).filter(Boolean)) {
+    parts.push(put(make("div", `outline tied ${itemOf(which).type}`), itemOf(which)));
+  }
   if (drag?.kind === "marquee" && drag.box) {
     parts.push(put(make("div", "marquee"), drag.box));
   }
@@ -606,6 +626,9 @@ function place() {
     parts.push(put(make("div", `guide ${upright ? "upright" : "level"}`), upright ? { x: guide.at, y: guide.from, w: 0, h: guide.to - guide.from } : { x: guide.from, y: guide.at, w: guide.to - guide.from, h: 0 }));
   }
   over.replaceChildren(...parts);
+  const button = bar.querySelector("[data-act=style]");
+  button.setAttribute("aria-pressed", optionsOpen);
+  button.disabled = !hasOptions && !drag;
   showStyle();
   placeLives();
 }
@@ -632,24 +655,6 @@ function textButtons(box) {
   return pill;
 }
 
-function colorButtons(box) {
-  const picker = make("div", "colors", { role: "toolbar", "aria-label": "Color" });
-  for (const row of PICKER) {
-    const line = make("div", "row");
-    for (const name of row) {
-      const dot = make("button", "dot", { "data-color": name, "aria-label": COLOR_NAMES[name], "aria-pressed": box.color === name });
-      // (black is black here, and white white, whatever the canvas makes of them)
-      dot.style.background = colorOf(name, false);
-      line.append(dot);
-    }
-    picker.append(line);
-  }
-  put(picker, { x: box.x + box.w / 2, y: box.y });
-  picker.toggleAttribute("below", (box.y + rise) * zoom - scroller.scrollTop < 114);
-  picker.style.setProperty("--tall", `${box.h * zoom}px`);
-  return picker;
-}
-
 over.addEventListener("mousedown", (event) => {
   // (typing goes on as the text's buttons are pressed)
   if (event.target.closest("button")) {
@@ -659,10 +664,6 @@ over.addEventListener("mousedown", (event) => {
 over.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) {
-    return;
-  }
-  if (button.dataset.color) {
-    setStyle("color", button.dataset.color);
     return;
   }
   change(() => {
@@ -687,11 +688,9 @@ function pick(which) {
 }
 
 // ---------- The Style panel: how what's picked looks, or what the tool in hand will draw
-const STYLE_OPEN = "zia.easels.style-open";
 const PEN = "zia.easels.pen";
 const stylePanel = $("#style");
 const lookPanel = $("#look");
-let styleOpen = Services.prefs.getBoolPref(STYLE_OPEN, true);
 let adjusting = null; // the easel before a slider or a color began to be dragged
 
 // what each kind of thing was last given, for the next one drawn
@@ -707,13 +706,19 @@ const penOf = (type) => ({ ...(FIRST_COLOR[type] ? { color: FIRST_COLOR[type] } 
 // what the panel is for: the items picked, or one yet to be drawn
 const styled = () => (picks.size ? pickedItems() : PASSING.has(tool) || tool === "image" ? [] : [{ type: tool, ...penOf(tool) }]);
 
+// Picking something is for moving it or writing in it, so how it looks waits for the Style button
+function toggleOptions() {
+  optionsOpen = !optionsOpen;
+  place();
+}
+
 let styleShown = "";
 function showStyle() {
   // (as it was while something's dragged)
   if (adjusting || drag || !easel) {
     return;
   }
-  const items = styleOpen ? styled() : [];
+  const items = optionsOpen ? styled() : [];
   const keys = new Set(items.flatMap((item) => CAN[item.type]));
   const value = (key) => {
     const all = items.filter((item) => CAN[item.type].includes(key)).map((item) => styleOf(item, key));
@@ -812,13 +817,17 @@ function showLook() {
   }
   const look = lookOf(easel);
   const first = JSON.stringify(lookOf({ look: store.firstLook() }));
-  refill(lookPanel, lookRows({ look, space, palette: easel.palette === "chill" ? "chill" : "vibrant", gridSnap: !!easel.gridSnap, isFirst: first === JSON.stringify(look) }));
+  refill(lookPanel, lookRows({ look, space, palette: easel.palette === "chill" ? "chill" : "vibrant", gridSnap: snapsToGrid(), isFirst: first === JSON.stringify(look) }));
 }
 function setLook(key, value, live = false) {
   if (key === "gridSnap") {
     easel.gridSnap = value;
-    save();
-    return;
+    if (!value || gridNow()) {
+      save();
+      return;
+    }
+    // (nothing's drawn to snap to: dots, then)
+    [key, value] = ["pattern", "dots"];
   }
   const before = adjusting ?? snapshot();
   if (key === "palette") {
@@ -891,7 +900,7 @@ for (const [name, label, key] of TOOLS) {
   bar.append(button);
 }
 bar.append(make("span", "line"));
-for (const [act, label, name] of [["keep", "Keep the tool after drawing (Q)", "lock"], ["duplicate", "Duplicate", "duplicate"], ["style", "Style panel", "style"], ["theme", "Theme and background", "theme"]]) {
+for (const [act, label, name] of [["keep", "Keep the tool after drawing (Q)", "lock"], ["duplicate", "Duplicate", "duplicate"], ["style", "Style and text options", "style"], ["theme", "Theme and background", "theme"]]) {
   const button = make("button", "tool", { "data-act": act, "aria-label": label, title: label });
   button.append(glyph(name));
   bar.append(button);
@@ -904,12 +913,7 @@ const BAR = {
     keepTool = !keepTool;
     showTool();
   },
-  style() {
-    styleOpen = !styleOpen;
-    Services.prefs.setBoolPref(STYLE_OPEN, styleOpen);
-    showTool();
-    place();
-  },
+  style: toggleOptions,
 };
 bar.addEventListener("click", (event) => {
   const button = event.target.closest("button");
@@ -940,7 +944,6 @@ function showTool() {
     button.setAttribute("aria-pressed", button.dataset.tool === tool);
   }
   bar.querySelector("[data-act=keep]").setAttribute("aria-pressed", keepTool);
-  bar.querySelector("[data-act=style]").setAttribute("aria-pressed", styleOpen);
 }
 $("#file").addEventListener("change", (event) => {
   addPictures([...event.target.files]);
@@ -1037,7 +1040,7 @@ scroller.addEventListener("mousedown", (event) => held && event.preventDefault()
 scroller.addEventListener("pointerdown", (event) => {
   held = false;
   const pans = event.button === 1 || (event.button === 0 && (spaceHeld || tool === "hand"));
-  if ((event.button !== 0 && !pans) || event.target.closest(".pill, .colors")) {
+  if ((event.button !== 0 && !pans) || event.target.closest(".pill")) {
     return;
   }
   // (the scrollbars)
@@ -1107,7 +1110,7 @@ scroller.addEventListener("pointerdown", (event) => {
     return;
   } else {
     const from = tool === "freehand" ? at : onGrid(at, event);
-    drag = { kind: "draw", at: from, points: [[from.x, from.y]], before: snapshot() };
+    drag = { kind: "draw", at: from, points: [[from.x, from.y]], startTie: LINES.has(tool) ? tieAt(at, event) : null, before: snapshot() };
   }
   hold(event);
 });
@@ -1121,8 +1124,16 @@ const placesOf = (items) => new Map(items.map(({ id: which, x, y }) => [which, {
 
 // (Cmd or Ctrl held: moved freely)
 const isFree = (event) => (isMac ? event.metaKey : event.ctrlKey);
-const gridded = (value) => Math.round(value / GRID) * GRID;
-const onGrid = (at, event) => (easel.gridSnap && !isFree(event) ? { x: gridded(at.x), y: gridded(at.y) } : at);
+// To the dots or lines that are drawn, and only those: a plain easel has nothing to snap to, and
+// a lined one only its lines, so things stay where they are across.
+const snapsToGrid = () => !!easel.gridSnap && !!gridNow();
+const onGrid = (at, event) => {
+  if (!snapsToGrid() || isFree(event)) {
+    return at;
+  }
+  const [x, y] = gridNow().map((gap, i) => (gap ? Math.round([at.x, at.y][i] / gap) * gap : [at.x, at.y][i]));
+  return { x, y };
+};
 
 scroller.addEventListener("pointermove", (event) => {
   if (!drag) {
@@ -1180,18 +1191,20 @@ function move(at, event) {
   if (drag.copies) {
     // Alt held as it's picked up: a copy goes, and this one stays
     drag.copies = false;
-    const copies = regroup(pickedItems().map((item) => ({ ...structuredClone(item), id: store.newId() })));
+    const originals = pickedItems();
+    const copies = retie(regroup(originals.map((item) => ({ ...structuredClone(item), id: store.newId() }))), originals);
     easel.items.push(...copies);
     choose(copies.map((item) => item.id));
     drag.was = placesOf(copies);
   }
+  loosen();
   const { from, was } = drag;
   const box = { ...from, x: from.x + at.x - drag.at.x, y: from.y + at.y - drag.at.y };
   guides = [];
-  if (easel.gridSnap) {
-    Object.assign(box, onGrid(box, event));
-  } else if (easel.guides !== false && !isFree(event)) {
-    snap(box);
+  Object.assign(box, onGrid(box, event));
+  if (easel.guides !== false && !isFree(event)) {
+    // (whichever way the grid leaves free)
+    snap(box, ["x", "y"].filter((axis, i) => !snapsToGrid() || !gridNow()[i]));
   }
   for (const item of pickedItems()) {
     item.x = was.get(item.id).x + box.x - from.x;
@@ -1201,10 +1214,10 @@ function move(at, event) {
 }
 
 // onto the nearest edge or middle of the others, within a few points
-function snap(item) {
+function snap(item, axes) {
   const others = [boxOf("title"), ...easel.items.filter((one) => !picks.has(one.id)).map(boundsOf)];
   const lines = (box, axis) => (axis === "x" ? [box.x, box.x + box.w / 2, box.x + box.w] : [box.y, box.y + box.h / 2, box.y + box.h]);
-  for (const axis of ["x", "y"]) {
+  for (const axis of axes) {
     let best = null;
     // (the middle of the easel itself is a line too)
     const theirs = others.flatMap((box) => lines(box, axis)).concat(axis === "x" ? [0] : []);
@@ -1232,6 +1245,7 @@ function snap(item) {
 // ---------- Turning. An item's `turn` is in degrees, about its middle; a line's points are turned
 // themselves, and a live website stays upright (it's shown by the window, which can't turn it).
 function turnAbout(items, [cx, cy], by) {
+  loosen();
   for (const was of items) {
     const item = itemOf(was.id);
     if (LINES.has(was.type)) {
@@ -1290,6 +1304,88 @@ function settle(item, from) {
   }
 }
 
+// ---------- Lines and arrows that stick to things: an end let go on one (or by its edge) stays
+// with it as it's moved, sized or turned. `startTie` and `endTie` say what to and where on it.
+const GAP = 6;
+const TIES = ["startTie", "endTie"];
+const tiesOf = (item) => TIES.map((key) => item[key] && itemOf(item[key].id) && item[key]).map((tie) => tie || null);
+// what's topmost there that a line can stick to (Cmd or Ctrl held: nothing)
+function tieAt(at, event) {
+  if (isFree(event)) {
+    return null;
+  }
+  for (const item of easel.items.toReversed()) {
+    const tie = LINES.has(item.type) || item.type === "freehand" ? null : tieTo(item, [at.x, at.y], 10 / zoom);
+    if (tie) {
+      return tie;
+    }
+  }
+  return null;
+}
+function tie(item, startTie, endTie) {
+  // (not both ends to one thing: that's a line drawn on it)
+  const apart = startTie?.id !== endTie?.id;
+  for (const [key, to] of [["startTie", startTie], ["endTie", endTie]]) {
+    if (to && apart) {
+      item[key] = to;
+    } else {
+      delete item[key];
+    }
+  }
+}
+
+function stick() {
+  for (const item of easel.items) {
+    const ties = LINES.has(item.type) ? tiesOf(item) : [];
+    if (!ties.some(Boolean)) {
+      continue;
+    }
+    // (while something's dragged, always from the line as it was, so it comes out of it unworn)
+    let from = item;
+    if (drag) {
+      drag.lines ??= new Map();
+      from = drag.lines.get(item.id) || structuredClone(item);
+      drag.lines.set(item.id, from);
+    }
+    const endsNow = (one) => [one.paths[0][0], one.paths[0].at(-1)].map(([x, y]) => [x + one.x, y + one.y]);
+    const now = endsNow(item);
+    const boxes = ties.map((one) => one && itemOf(one.id));
+    const to = endsOf(routeOf(item), ties.map((one, i) => (one ? spotOf(boxes[i], one) : now[i])), boxes, GAP);
+    if (to.some((point, i) => Math.hypot(point[0] - now[i][0], point[1] - now[i][1]) > 0.3)) {
+      const points = routeOf(from) === "hand" ? from.paths[0].map(([x, y]) => [x + from.x, y + from.y]) : endsNow(from);
+      Object.assign(item, boxed([fitted(points, to)]));
+    }
+  }
+}
+// a line's points, turned and stretched so its ends are where they're to be
+function fitted(points, [a, b]) {
+  const [from, to] = [points[0], points.at(-1)];
+  const [ax, ay, bx, by] = [to[0] - from[0], to[1] - from[1], b[0] - a[0], b[1] - a[1]];
+  const length = ax * ax + ay * ay;
+  if (length < 1) {
+    return [a, b];
+  }
+  const [cos, sin] = [(ax * bx + ay * by) / length, (ax * by - ay * bx) / length];
+  return points.map(([x, y]) => [a[0] + (x - from[0]) * cos - (y - from[1]) * sin, a[1] + (x - from[0]) * sin + (y - from[1]) * cos]);
+}
+// a line moved by itself lets go; moved with something it's stuck to, it holds on
+function loosen() {
+  for (const item of pickedItems()) {
+    if (LINES.has(item.type) && !tiesOf(item).some((one) => one && picks.has(one.id))) {
+      tie(item, null, null);
+    }
+  }
+}
+// copies of lines stick to the copies of what the lines were stuck to
+function retie(copies, originals) {
+  const ids = new Map(originals.map((item, i) => [item.id, copies[i].id]));
+  for (const item of copies) {
+    const [start, end] = TIES.map((key) => (item[key] && ids.has(item[key].id) ? { ...item[key], id: ids.get(item[key].id) } : null));
+    tie(item, start, end);
+  }
+  return copies;
+}
+
 // a line by one of its ends: the whole of it turns and stretches after, about the other
 function reshape(item, at, event) {
   const { from, grab } = drag;
@@ -1297,12 +1393,13 @@ function reshape(item, at, event) {
   const [moving, fixed] = grab === "end" ? [points.at(-1), points[0]] : [points[0], points.at(-1)];
   const to = event.shiftKey ? turned(fixed, [at.x, at.y]) : [at.x, at.y];
   const [ax, ay, bx, by] = [moving[0] - fixed[0], moving[1] - fixed[1], to[0] - fixed[0], to[1] - fixed[1]];
-  const length = ax * ax + ay * ay;
-  if (!length || Math.hypot(bx, by) < 4) {
+  if ((!ax && !ay) || Math.hypot(bx, by) < 4) {
     return;
   }
-  const [cos, sin] = [(ax * bx + ay * by) / length, (ax * by - ay * bx) / length];
-  Object.assign(item, boxed([points.map(([x, y]) => [fixed[0] + (x - fixed[0]) * cos - (y - fixed[1]) * sin, fixed[1] + (x - fixed[0]) * sin + (y - fixed[1]) * cos])]));
+  Object.assign(item, boxed([fitted(points, grab === "end" ? [fixed, to] : [to, fixed])]));
+  const now = event.shiftKey ? null : tieAt(at, event);
+  tie(item, grab === "start" ? now : from.startTie, grab === "end" ? now : from.endTie);
+  drag.tied = [item[grab === "start" ? "startTie" : "endTie"]];
 }
 // the way from one point to another, at the nearest 15°
 function turned(from, to) {
@@ -1315,6 +1412,7 @@ const stretched = (paths, across, down) => paths.map((points) => points.map(([x,
 
 // several at once: all of it bigger or smaller, from the corner across
 function resizeMany(at) {
+  loosen();
   const { grab, from, items } = drag;
   const [west, north] = [grab.includes("w"), grab.includes("n")];
   const by = Math.max(0.05, (west ? from.x + from.w - at.x : at.x - from.x) / (from.w || 1), (north ? from.y + from.h - at.y : at.y - from.y) / (from.h || 1));
@@ -1418,6 +1516,11 @@ function draw(pointer, event) {
   }
   easel.items = easel.items.filter((one) => one.id !== drag.id);
   item.id = drag.id ??= store.newId();
+  if (LINES.has(tool)) {
+    tie(item, drag.startTie, event.shiftKey ? null : tieAt(pointer, event));
+    drag.tied = TIES.map((key) => item[key]);
+    drag.lines = null; // (its way is still being drawn)
+  }
   // (drawn afresh, as its lines change with every move)
   drawn.get(item.id)?.remove();
   drawn.delete(item.id);
@@ -1595,7 +1698,7 @@ scroller.addEventListener("wheel", (event) => {
   // (a pinch arrives as a wheel with Ctrl)
   if (event.ctrlKey) {
     event.preventDefault();
-    setZoom(zoom * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01), event);
+    setZoom(asked * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01), event);
   }
 }, { passive: false });
 scroller.addEventListener("scroll", () => (picked || picks.size ? place() : placeLives()), { passive: true });
@@ -1730,7 +1833,7 @@ function placeLives() {
   liveLayer.hidden = !!$("dialog");
   // (the page can be zoomed, and the window not)
   const much = window.devicePixelRatio / browserWindow().devicePixelRatio;
-  const bars = [...document.querySelectorAll("#tools, #view, #style, #look, .pill, .colors, .corner")];
+  const bars = [...document.querySelectorAll("#tools, #view, #style, #look, .pill, .corner")];
   for (const item of wanted) {
     if (!lives.has(item.id)) {
       goLive(item);
@@ -1762,14 +1865,16 @@ world.addEventListener("pointerout", () => lives.size && requestAnimationFrame(p
 const LIVE_ASKED = "zia.easels.live-asked";
 async function toggleLive(item) {
   if (!item.live && !Services.prefs.getBoolPref(LIVE_ASKED, false)) {
-    const yes = await ask({
+    const answer = await ask({
       ribbon: "Experimental", icon: "play", title: "Replace this screenshot with the live website?",
-      text: "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot by pressing", after: "pause", confirm: "Make it Live",
+      text: "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot by pressing", after: "pause", confirm: "Make it Live", tick: "Don't ask again",
     });
-    if (!yes) {
+    if (!answer) {
       return;
     }
-    Services.prefs.setBoolPref(LIVE_ASKED, true);
+    if (answer.ticked) {
+      Services.prefs.setBoolPref(LIVE_ASKED, true);
+    }
   }
   change(() => {
     item.live = !item.live;
@@ -1791,8 +1896,9 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// ---------- A question over the easel, as Arc asks before a capture goes live
-function ask({ title, text = "", after = "", field = null, confirm, ribbon = "", icon: picture = "" }) {
+// ---------- A question over the easel, as Arc asks before a capture goes live. Its answer is null,
+// what's in its field, or whether its box is ticked.
+function ask({ title, text = "", after = "", field = null, tick = "", confirm, ribbon = "", icon: picture = "" }) {
   return new Promise((resolve) => {
     const dialog = make("dialog", "ask", { "aria-label": title });
     const heading = make("h2", "");
@@ -1830,7 +1936,13 @@ function ask({ title, text = "", after = "", field = null, confirm, ribbon = "",
       el.addEventListener("click", () => end(answer()));
       return el;
     };
-    const yes = () => (input ? input.value : true);
+    const box = make("input", "", { type: "checkbox" });
+    if (tick) {
+      const label = make("label", "check");
+      label.append(box, tick);
+      row.append(label);
+    }
+    const yes = () => (input ? input.value : { ticked: box.checked });
     row.append(button("Cancel", "esc", "", () => null), button(confirm, "↩", "primary", yes));
     dialog.append(row);
     const end = (answer) => {
@@ -1845,7 +1957,8 @@ function ask({ title, text = "", after = "", field = null, confirm, ribbon = "",
     });
     dialog.addEventListener("keydown", (event) => {
       event.stopPropagation();
-      if (event.key === "Enter" && !event.shiftKey) {
+      // (on a button, Return presses that one)
+      if (event.key === "Enter" && !event.shiftKey && !event.target.closest("button")) {
         event.preventDefault();
         end(yes());
       }
@@ -2047,7 +2160,7 @@ async function paste(files, text, at) {
   const own = store.clipboard;
   // Still what was copied off an easel, if nothing has been copied since
   if (own && (own.turn === null ? own.text === text : own.turn === clipboardTurn())) {
-    const items = regroup(await store.bring(own.items, own.from, easel.id));
+    const items = retie(regroup(await store.bring(own.items, own.from, easel.id)), own.items);
     const box = around(items);
     // by the ones it's a copy of, or from another easel, in the middle
     const original = own.from === easel.id && itemOf(own.items[0].id);
@@ -2137,7 +2250,8 @@ function regroup(items) {
   return items;
 }
 function duplicate() {
-  const copies = regroup(pickedItems().map((item) => ({ ...structuredClone(item), id: store.newId(), x: item.x + 20, y: item.y + 20 })));
+  const originals = pickedItems();
+  const copies = retie(regroup(originals.map((item) => ({ ...structuredClone(item), id: store.newId(), x: item.x + 20, y: item.y + 20 }))), originals);
   if (copies.length) {
     change(() => easel.items.push(...copies));
     pick(copies.map((item) => item.id));
@@ -2201,6 +2315,7 @@ function lineUp(how) {
     item.y += y;
   });
   change(() => {
+    loosen();
     if (how.startsWith("spread")) {
       const [at, long] = how === "spreadAcross" ? ["x", "w"] : ["y", "h"];
       const order = parts.toSorted((a, b) => a[at] - b[at]);
@@ -2258,6 +2373,8 @@ document.addEventListener("contextmenu", (event) => {
     const grouped = !!item.group;
     const alone = picks.size === 1;
     rows = [
+      { label: "Style Options", checked: optionsOpen, run: toggleOptions },
+      null,
       { label: "Bring to Front", run: () => restack("front"), off: alone && last === item },
       { label: "Bring Forward", run: () => restack("forward"), off: alone && last === item },
       { label: "Send Backward", run: () => restack("backward"), off: alone && first === item },
@@ -2323,7 +2440,7 @@ document.addEventListener("contextmenu", (event) => {
         })),
       },
       null,
-      { label: "Snap to Grid", checked: !!easel.gridSnap, run: toggleGridSnap },
+      { label: "Snap to Grid", checked: snapsToGrid(), run: toggleGridSnap },
       {
         label: "Use Alignment Guides", checked: easel.guides !== false, run: () => {
           easel.guides = easel.guides === false;
@@ -2344,7 +2461,7 @@ document.addEventListener("contextmenu", (event) => {
 });
 
 function toggleGridSnap() {
-  setLook("gridSnap", !easel.gridSnap);
+  setLook("gridSnap", !snapsToGrid());
   showLook();
 }
 function hideTools() {
@@ -2369,7 +2486,7 @@ const KEYS = [
   ]],
   ["View", [
     ["Zoom", `${MOD}+ and ${MOD}−, or pinch`], ["Back to 100%", `${MOD}0`], ["Zoom to fit", `${SHIFT}1`], ["Move around", "Space and drag"], ["Snap to grid", `${MOD}'`],
-    ["Snap to nothing", `hold ${isMac ? "⌘" : "Ctrl"}`], ["Hide the tools", `${ALT}Z`], ["Undo", `${MOD}Z`], ["Redo", isMac ? "⇧⌘Z" : "Ctrl+Y"], ["These shortcuts", "?"],
+    ["No snapping or sticking", `hold ${isMac ? "⌘" : "Ctrl"}`], ["Hide the tools", `${ALT}Z`], ["Undo", `${MOD}Z`], ["Redo", isMac ? "⇧⌘Z" : "Ctrl+Y"], ["These shortcuts", "?"],
   ]],
 ];
 function showKeys() {
@@ -2516,6 +2633,7 @@ window.addEventListener("keydown", (event) => {
     take();
     const by = event.shiftKey ? 10 : 1;
     change(() => {
+      loosen();
       for (const one of pickedItems()) {
         one.x += { ArrowLeft: -by, ArrowRight: by }[event.key] || 0;
         one.y += { ArrowUp: -by, ArrowDown: by }[event.key] || 0;
@@ -2557,6 +2675,13 @@ async function picture(pickBox, mostWide, clear = false) {
     await ready;
     const { bounds, paper } = frame.contentWindow.ziaStill;
     const box = pickBox(bounds);
+    // (more room on the page where that goes past what's on it)
+    const extra = Math.ceil(Math.max(0, -box.x, -box.y));
+    if (extra) {
+      frame.contentWindow.ziaStill.widen(extra);
+      box.x += extra;
+      box.y += extra;
+    }
     // (as big as what's asked for, or it'd be cut off at the frame's edge)
     frame.style.width = `${Math.ceil(Math.max(bounds.w, box.x + box.w))}px`;
     frame.style.height = `${Math.ceil(Math.max(bounds.h, box.y + box.h))}px`;
@@ -2583,6 +2708,19 @@ async function copyImage() {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
+// What a cover shows: everything on the easel, in the middle with a little room round it (its name
+// is under the cover, so the title's only for an easel with nothing else). Three by two, as the
+// Library's tiles are.
+const COVER = { shape: 1.5, least: 420, look: 2 };
+function coverBox(bounds) {
+  const chosen = itemOf(easel.thumbnail);
+  const box = chosen ? boundsOf(chosen) : around(easel.items.length ? easel.items : [boxOf("title")]);
+  // (a picture chosen for it fills it)
+  const w = chosen ? Math.min(box.w, box.h * COVER.shape) : Math.max(COVER.least, box.w * 1.16, box.h * 1.16 * COVER.shape);
+  const [x, y] = middleOf(box);
+  return { x: x - w / 2 + bounds.middle, y: y - w / COVER.shape / 2 + bounds.top, w, h: w / COVER.shape };
+}
+
 let covering = false;
 async function drawCover() {
   if (covering || drag || editing || store.removed.has(easel.id)) {
@@ -2591,16 +2729,10 @@ async function drawCover() {
   covering = true;
   try {
     await save();
-    const chosen = itemOf(easel.thumbnail);
-    const blob = await picture((bounds) => {
-      if (chosen) {
-        const side = Math.min(chosen.w, chosen.h);
-        return { x: chosen.x + bounds.middle, y: chosen.y + bounds.top, w: side, h: side };
-      }
-      return { x: bounds.middle - 480, y: bounds.top, w: 960, h: 960 };
-    }, 320);
+    const blob = await picture(coverBox, 720);
     const old = easel.cover;
     easel.cover = await store.addPicture(easel.id, blob);
+    easel.coverLook = COVER.look;
     await save();
     if (old) {
       store.dropPicture(easel.id, old);
@@ -2611,15 +2743,21 @@ async function drawCover() {
   covering = false;
 }
 
+function widen(by) {
+  widened = by;
+  sizeCanvas();
+}
 async function drawStill() {
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
   await document.fonts.ready;
-  window.ziaStill = { bounds: { x: 0, y: 0, w: canvas.offsetWidth, h: canvas.offsetHeight, middle: half, top: rise }, paper: root.hasAttribute("clear") ? "rgba(0, 0, 0, 0)" : dark ? "rgb(20, 20, 24)" : "rgb(255, 255, 255)" };
+  window.ziaStill = { bounds: { x: 0, y: 0, w: canvas.offsetWidth, h: canvas.offsetHeight, middle: half, top: rise }, widen, paper: root.hasAttribute("clear") ? "rgba(0, 0, 0, 0)" : dark ? "rgb(20, 20, 24)" : "rgb(255, 255, 255)" };
   requestAnimationFrame(() => requestAnimationFrame(() => window.frameElement.dispatchEvent(new CustomEvent("ZiaEaselStill"))));
 }
 
 // ---------- What this page is to the store
 const page = {
+  // (when it was last drawn on or undone: Cmd+Z is the window's for a tab closed since)
+  changedAt: 0,
   rename(title) {
     change(() => (easel.title = title));
   },
@@ -2707,6 +2845,10 @@ async function start() {
   } else {
     scroller.focus({ preventScroll: true });
     store.sweep(easel).catch(() => {});
+    // (one from before covers showed all of it)
+    if (easel.cover && easel.coverLook !== COVER.look) {
+      coverTimer = setTimeout(drawCover, 2500);
+    }
   }
 }
 start();

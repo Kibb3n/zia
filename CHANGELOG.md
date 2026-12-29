@@ -16,21 +16,29 @@ Every release of Zia, newest first. The format follows
   palettes and export as an image. Also Ctrl+Shift+E on a Mac, Alt+Shift+E elsewhere, and New Easel
   in the + menu and the address bar. Not in private windows. "Easels" in Zia Settings turns it off.
 - Zen's screenshot tool has an Easel button beside Copy and Download, which puts the shot on an
-  easel, new or not. A shot of a website can then be shown live there.
-- The Library has an Easels section, with search, and Copy Link, Rename and Delete on a right-click.
+  easel, new or not. A shot of a website can then be shown live there. It
+  asks first, with a "Don't ask again" to tick.
+- The Library has an Easels section: each easel drawn small, all of what's on it in view, with its
+  name and when it was last worked on under it. It has search, and Copy Link, Rename and Delete on a
+  right-click.
 - Easels have themes. A new one takes its space's colour, a little darker; the palette button has how
   much darker, ten more themes, a colour of your own, and dots, a grid or lines behind it all. "Use
   for New Easels" makes any of it the look they start with.
 - Easels do more of what Excalidraw does:
   - A Style panel for what's picked or about to be drawn: colour, fill and hatching, stroke width and
     style, sloppiness, round corners, straight and elbow lines, arrow ends, a handwritten font, text
-    size and alignment, opacity and layers.
+    size and alignment, opacity and layers. It waits for the Style button, or "Style Options" on
+    a right-click, and goes once you click away: a click on something only picks it.
+  - Arrows and lines that stick to things: let an end go on one, and it follows as that's moved, sized
+    or turned. Cmd/Ctrl held, it doesn't.
   - Diamond, line, hand and eraser tools, and a lock that keeps a tool in hand.
   - Several things at once: drag a box round them or Shift+click, then move, resize, align, distribute,
     group (Cmd/Ctrl+G) or lock them. Copy Style and Paste Style are on a right-click.
   - Rotating, by the handle over what's picked: Shift for steps of 15°, a double-click straightens.
-  - The canvas goes on in every direction, with zoom to fit, snap to grid, undo and zoom buttons, Copy
-    as Image, export without a background, and every shortcut under "?".
+  - Snap to Grid (Cmd/Ctrl+') snaps to the dots, grid or lines you see, whichever the easel has and
+    however far it's zoomed. Lines hold things up and down only. On a plain easel it puts dots on.
+  - The canvas goes on in every direction, with zoom to fit, undo and zoom buttons, Copy as Image,
+    export without a background, and every shortcut under "?".
 - An easel takes the address of a picture and shows the picture, or several, one to a line.
 - An easel can be put on another: paste its link, or right-click the canvas for "Link to Easel". The
   card has its name and cover as they are now, and opens it.

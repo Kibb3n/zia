@@ -37,6 +37,60 @@ export function boundsOf(box) {
   return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top };
 }
 
+// ---------- Lines that stick: an end keeps to a spot on a thing, { id, u, v }, by how far across
+// and down it that is, and stops at the thing's edge, short of it by a hair
+const holds = ({ type, w, h }, [x, y], out = 0) => {
+  const [across, down] = [Math.abs(x - w / 2) / (w / 2 + out), Math.abs(y - h / 2) / (h / 2 + out)];
+  return type === "ellipse" ? across * across + down * down <= 1 : type === "diamond" ? across + down <= 1 : across <= 1 && down <= 1;
+};
+const inside = (box, point) => {
+  const [x, y] = box.turn ? spun(point, middleOf(box), -box.turn) : point;
+  return [x - box.x, y - box.y];
+};
+export function tieTo(box, point, near) {
+  let spot = inside(box, point);
+  if (!holds(box, spot, near)) {
+    return null;
+  }
+  const middle = [box.w / 2, box.h / 2];
+  // (by the middle, the middle itself; from just outside, in over the edge)
+  if (Math.abs(spot[0] - middle[0]) < box.w * 0.15 && Math.abs(spot[1] - middle[1]) < box.h * 0.15) {
+    spot = middle;
+  }
+  for (let i = 0; i < 40 && !holds(box, spot); i++) {
+    spot = between(spot, middle, 0.08);
+  }
+  return { id: box.id, u: +(spot[0] / box.w).toFixed(3), v: +(spot[1] / box.h).toFixed(3) };
+}
+export function spotOf(box, { u, v }) {
+  const point = [box.x + u * box.w, box.y + v * box.h];
+  return box.turn ? spun(point, middleOf(box), box.turn) : point;
+}
+// from a point towards one in the box, as far as its edge
+export function edgeOf(box, from, to, gap) {
+  if (holds(box, inside(box, from))) {
+    return to;
+  }
+  let [out, into] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const part = (out + into) / 2;
+    if (holds(box, inside(box, between(from, to, part)))) {
+      into = part;
+    } else {
+      out = part;
+    }
+  }
+  return between(from, to, Math.max(0, out - gap / (far(from, to) || 1)));
+}
+// where a line's ends come to, given where each would be (a spot in a box, or free)
+export function endsOf(route, [a, b], [boxA, boxB], gap) {
+  const across = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+  const middle = between(a, b, 0.5);
+  // (an elbow comes in level or upright, from its bend)
+  const towards = (end, other) => (route === "elbow" ? (across ? [middle[0], end[1]] : [end[0], middle[1]]) : other);
+  return [boxA ? edgeOf(boxA, towards(a, b), a, gap) : a, boxB ? edgeOf(boxB, towards(b, a), b, gap) : b];
+}
+
 // lines on the canvas as a box, and their points from that box's corner
 export function boxed(paths) {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];

@@ -52,6 +52,12 @@
     }).observe(rows, { childList: true, subtree: true, characterData: true });
   }
 
+  // when the easel in front was last drawn on, if it's one that's in front
+  function easelChangedAt() {
+    const uri = gBrowser.selectedBrowser?.currentURI;
+    return (isEaselURI(uri) && easelStore().open.get(easelStore().idOf(uri.spec))?.changedAt) || 0;
+  }
+
   function openEasel(id) {
     const url = easelStore().urlOf(id);
     const open = gBrowser.tabs.find((tab) => tab.linkedBrowser?.currentURI?.spec === url && !tab.closing);
