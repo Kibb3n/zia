@@ -27,8 +27,10 @@ Every release of Zia, newest first. The format follows
 - Easels do more of what Excalidraw does:
   - A Style panel for what's picked or about to be drawn: colour, fill and hatching, stroke width and
     style, sloppiness, round corners, straight and elbow lines, arrow ends, a handwritten font, text
-    size and alignment, opacity and layers. It waits for the Style button, or "Style Options" on
-    a right-click, and goes once you click away: a click on something only picks it.
+    size and alignment, opacity and layers. It waits for the Style button, which comes
+    beside what's picked, on the left or right as there's room, or "Style Options" on a right-click.
+    It goes once you click away: a click on something only picks it. With a tool in hand and nothing
+    picked, the button is on the toolbar.
   - Arrows and lines that stick to things: let an end go on one, and it follows as that's moved, sized
     or turned. Cmd/Ctrl held, it doesn't.
   - Diamond, line, hand and eraser tools, and a lock that keeps a tool in hand.

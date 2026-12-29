@@ -170,7 +170,7 @@ Right-click a video and choose **Add to Multiview**. Up to four videos or live s
 
 A whiteboard in a tab, after Arc's. Press the squiggle on the line under your pinned tabs, by **Clear**, or **Ctrl+Shift+E** on a Mac (**Alt+Shift+E** on Windows and Linux). Write, draw, add shapes and arrows, and paste or drop in pictures and links. The address of a picture becomes the picture, and another easel's link becomes a card that opens it.
 
-An easel takes its space's colour, a little darker. The palette button has other themes, a colour of your own, and a grid, dots or lines to draw on. The **Style** button sets colours, fills, hand-drawn edges, line ends and text. Arrows stick to the shapes you draw them between. Pick several things to align, group or rotate them, scroll any way you like, and press **?** for the shortcuts.
+An easel takes its space's colour, a little darker. The palette button has other themes, a colour of your own, and a grid, dots or lines to draw on. The **Style** button beside what you pick sets colours, fills, hand-drawn edges, line ends and text. Arrows stick to the shapes you draw them between. Pick several things to align, group or rotate them, scroll any way you like, and press **?** for the shortcuts.
 
 Take a screenshot with Zen's own tool and press **Easel** to put it on one. A piece of a website can be shown live there instead of as a picture: press ▶ on it.
 

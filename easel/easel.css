@@ -722,6 +722,35 @@ button {
     opacity: 0.72;
   }
 }
+/* (beside what's picked: placeOptions) */
+#aside {
+  position: absolute;
+  z-index: 2;
+  color: var(--tool-ink);
+  background: var(--tool-bar);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--tool-ink) 16%, transparent), 0 2px 8px rgba(0, 0, 0, 0.16);
+  animation: aside-in 0.14s ease-out;
+
+  &:hover {
+    background: color-mix(in srgb, var(--tool-ink) 12%, var(--tool-bar));
+  }
+  &[aria-pressed="true"] {
+    background: var(--tool-picked);
+
+    :root[light] & {
+      color: #fff;
+    }
+  }
+}
+@keyframes aside-in {
+  from {
+    opacity: 0;
+  }
+}
+.tool[hidden],
+.panel[away] {
+  display: none;
+}
 #look {
   z-index: 3;
   width: 316px;
@@ -878,7 +907,7 @@ button {
     opacity: 0.6;
   }
 }
-:root[quiet] :is(#tools, #view, .panel, .pill) {
+:root[quiet] :is(#tools, #view, #aside, .panel, .pill) {
   display: none;
 }
 

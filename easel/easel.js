@@ -571,8 +571,7 @@ function place() {
     return;
   }
   // (nothing left to set the look of: next time something's picked, it's only picked)
-  const hasOptions = picked === "title" || styled().length > 0;
-  optionsOpen &&= hasOptions || !!drag;
+  optionsOpen &&= picked === "title" || styled().length > 0 || !!drag;
   for (const [which, el] of drawn) {
     el.toggleAttribute("picked", picks.has(which));
   }
@@ -626,11 +625,85 @@ function place() {
     parts.push(put(make("div", `guide ${upright ? "upright" : "level"}`), upright ? { x: guide.at, y: guide.from, w: 0, h: guide.to - guide.from } : { x: guide.from, y: guide.at, w: guide.to - guide.from, h: 0 }));
   }
   over.replaceChildren(...parts);
-  const button = bar.querySelector("[data-act=style]");
-  button.setAttribute("aria-pressed", optionsOpen);
-  button.disabled = !hasOptions && !drag;
   showStyle();
+  placeOptions();
   placeLives();
+}
+
+// ---------- The Style button goes beside what's picked, and its panel beyond it. Whichever side has
+// room, and least on it: the right if there's nothing in it. (With a tool in hand and nothing
+// picked there's nothing to be beside, so it's on the toolbar.)
+const ASIDE = { gap: 16, button: 36, between: 6, panel: 218, edge: 8, top: 16, bottom: 70 };
+const aside = $("#aside");
+aside.append(glyph("style"));
+aside.addEventListener("mousedown", (event) => event.preventDefault());
+aside.addEventListener("click", toggleOptions);
+let sided = { of: "", side: "right" }; // the side it's on, and what it's beside
+
+function placeOptions() {
+  const onBar = bar.querySelector("[data-act=style]");
+  onBar.hidden = picked === "title" || !styled().length || picks.size > 0;
+  const things = picked === "title" ? [boxOf("title")] : pickedItems();
+  const [wide, tall] = [scroller.clientWidth, scroller.clientHeight];
+  const seen = ({ x, y, w, h }) => ({
+    left: (x + half) * zoom - scroller.scrollLeft, top: (y + rise) * zoom - scroller.scrollTop,
+    right: (x + w + half) * zoom - scroller.scrollLeft, bottom: (y + h + rise) * zoom - scroller.scrollTop,
+  });
+  const at = things.length ? seen(around(things)) : null;
+  // (out of the way while it's moved or sized, and gone with it when it's scrolled out of sight)
+  const away = !!at && ((!!drag && drag.kind !== "pan") || at.right < 0 || at.left > wide || at.bottom < 0 || at.top > tall);
+  aside.hidden = !at || away;
+  stylePanel.toggleAttribute("away", away);
+  for (const button of [onBar, aside]) {
+    button.setAttribute("aria-pressed", optionsOpen);
+  }
+  if (!at) {
+    sided.of = "";
+    for (const name of ["left", "top", "bottom"]) {
+      stylePanel.style.removeProperty(name);
+    }
+    return;
+  }
+  if (away) {
+    // (let go of somewhere else, its side is chosen again)
+    sided.of = drag ? "" : sided.of;
+    return;
+  }
+
+  const { gap, button, between, panel, edge, top, bottom } = ASIDE;
+  const open = !stylePanel.hidden;
+  const y = clamp(at.top, top, Math.max(top, tall - bottom - button));
+  const high = Math.max(button, open ? stylePanel.offsetHeight : 0);
+  const spot = (side, width) => (side === "right" ? { left: at.right + gap, right: at.right + gap + width } : { left: at.left - gap - width, right: at.left - gap });
+  const fits = (side, width) => spot(side, width).left >= edge && spot(side, width).right <= wide - edge;
+  const all = button + between + panel;
+  // (it keeps to its side as the canvas is scrolled, while there's room there)
+  const of = picked || [...picks].join();
+  if (sided.of !== of || !fits(sided.side, open ? all : button)) {
+    const others = easel.items.filter((item) => !picks.has(item.id)).map((item) => seen(boundsOf(item)));
+    const covers = (side, width, height) => {
+      const { left, right } = spot(side, width);
+      return others.reduce((sum, one) => sum + Math.max(0, Math.min(right, one.right) - Math.max(left, one.left)) * Math.max(0, Math.min(y + height, one.bottom) - Math.max(y, one.top)), 0);
+    };
+    // what's worst first: no room for the button, none for the panel, then what each would cover
+    const against = (side) => [!fits(side, button), !fits(side, all), covers(side, button, button), covers(side, all, high)].map(Number);
+    const [right, left] = [against("right"), against("left")];
+    const differs = right.findIndex((much, i) => Math.abs(much - left[i]) > 0.5);
+    sided = { of, side: differs >= 0 && right[differs] > left[differs] ? "left" : "right" };
+  }
+  const { side } = sided;
+  // (no room on either side: over the thing itself, by its edge)
+  const x = clamp(spot(side, button).left, edge, Math.max(edge, wide - edge - button));
+  aside.style.left = `${x}px`;
+  aside.style.top = `${y}px`;
+  if (open) {
+    const beyond = side === "right" ? x + button + between : x - between - panel;
+    const within = side === "right" ? x - between - panel : x + button + between;
+    const inView = (left) => left >= edge && left + panel <= wide - edge;
+    stylePanel.style.left = `${inView(beyond) || !inView(within) ? clamp(beyond, edge, Math.max(edge, wide - edge - panel)) : within}px`;
+    stylePanel.style.top = `${clamp(y, top, Math.max(top, tall - bottom - high))}px`;
+    stylePanel.style.bottom = "auto";
+  }
 }
 
 // what's taken hold of to turn it
@@ -767,6 +840,7 @@ function setStyle(key, value, live = false) {
   Services.prefs.setStringPref(PEN, JSON.stringify(pen));
   step(before);
   showStyle();
+  placeOptions();
 }
 
 for (const panel of [stylePanel, lookPanel]) {
@@ -900,7 +974,7 @@ for (const [name, label, key] of TOOLS) {
   bar.append(button);
 }
 bar.append(make("span", "line"));
-for (const [act, label, name] of [["keep", "Keep the tool after drawing (Q)", "lock"], ["duplicate", "Duplicate", "duplicate"], ["style", "Style and text options", "style"], ["theme", "Theme and background", "theme"]]) {
+for (const [act, label, name] of [["keep", "Keep the tool after drawing (Q)", "lock"], ["duplicate", "Duplicate", "duplicate"], ["theme", "Theme and background", "theme"], ["style", "Style options", "style"]]) {
   const button = make("button", "tool", { "data-act": act, "aria-label": label, title: label });
   button.append(glyph(name));
   bar.append(button);
@@ -1833,7 +1907,7 @@ function placeLives() {
   liveLayer.hidden = !!$("dialog");
   // (the page can be zoomed, and the window not)
   const much = window.devicePixelRatio / browserWindow().devicePixelRatio;
-  const bars = [...document.querySelectorAll("#tools, #view, #style, #look, .pill, .corner")];
+  const bars = [...document.querySelectorAll("#tools, #view, #style, #look, #aside, .pill, .corner")];
   for (const item of wanted) {
     if (!lives.has(item.id)) {
       goLive(item);
