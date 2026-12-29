@@ -8,7 +8,8 @@
     flex: none;
     height: var(--zia-toolbar-height, 40px);
     box-sizing: border-box;
-    padding: 0 8px;
+    /* (the buttons' icons are 6px in from their edges) */
+    padding: 0 calc(var(--gut) + var(--in) - 6px);
   }
   .zia-ai-head-left {
     display: flex;
@@ -20,7 +21,7 @@
   .zia-ai-head-right {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     flex: none;
   }
   .zia-ai-modelbtn {
@@ -35,8 +36,7 @@
     height: 28px;
     min-width: 0;
     padding: 0 7px 0 9px;
-    border-radius: calc(8px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: var(--r-s);
     font-size: 13px;
     font-weight: 500;
     transition: background-color 0.15s;
@@ -66,8 +66,7 @@
     cursor: pointer;
     width: 28px;
     height: 28px;
-    border-radius: calc(8px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: var(--r-s);
     display: grid;
     place-items: center;
     color: color-mix(in srgb, var(--fg) 78%, transparent);
@@ -88,35 +87,7 @@
     color: var(--accent);
   }
   .zia-ai-webbtn {
-    width: 30px;
-    height: 30px;
     flex: none;
-    border-radius: 50%;
-    --zia-ai-corner: initial;
-  }
-  .zia-ai-webbtn .zia-ai-svg {
-    width: 17px;
-    height: 17px;
-  }
-  .zia-ai-head .zia-ai-icon {
-    width: 28px;
-    height: 28px;
-  }
-  .zia-ai-head .zia-ai-icon .zia-ai-svg {
-    width: 17px;
-    height: 17px;
-  }
-  .zia-ai-head .zia-ai-layout {
-    width: auto;
-    padding: 0 6px 0 8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 1px;
-  }
-  .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
-    width: 11px;
-    height: 11px;
-    opacity: 0.6;
   }
 }
 

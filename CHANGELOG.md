@@ -4,6 +4,31 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.125.0] — 2026-12-29
+
+### Added
+
+- AI sidebar: it opens with an animation. The chat slides in and the page's edge moves with it, the
+  mirror of how it closes.
+
+### Changed
+
+- AI sidebar: a new look. Everything lines up on one edge, from the header to the prompt box;
+  suggestions are plain rows, as tabs are; what's attached is a slim chip; and the header's
+  two menu buttons are one. The prompt box looks as the open tab does.
+- Glass edges look as macOS 27's glass does rather than Tahoe's: a brighter rim top and bottom, its
+  light falling further into the fill, and a thin dark line around. Only what's raised has it. The
+  look takes after Ardia's.
+- Library: the buttons at the top right, and the filters, are flat icons with a wash under the
+  pointer. They had two outlines that didn't meet.
+- Tab sidebar: the address bar, essentials, tabs, folders, the space's name, New Tab and the buttons
+  at the foot share the same edges and gaps.
+
+### Fixed
+
+- AI sidebar: a prompt of several lines keeps its height when the sidebar is closed and opened, or
+  made wider or narrower, rather than showing its first line only.
+
 ## [2.124.0] — 2026-12-29
 
 ### Added

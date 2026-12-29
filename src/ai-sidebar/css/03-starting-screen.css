@@ -1,3 +1,10 @@
+/* the page's picture, over the page as the sidebar comes in beside it (28-dock.js) */
+#zia-ai-shot {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+}
+
 #zia-ai-dock {
   /* ---------- polish ---------- */
   /* opening and closing: the chat slides on the compositor (transform and opacity only). Blurs stay on throughout: switching
@@ -6,7 +13,7 @@
     overflow: hidden;
     animation: none !important;
   }
-  /* closing: still there to see, but the page has its room already (28-dock.js) */
+  /* closing, and before it comes in: there, but the page has its room (28-dock.js) */
   &.zia-ai-dock-out {
     margin-inline-start: calc(-1 * var(--zia-ai-w, 400px));
     pointer-events: none;
@@ -22,52 +29,46 @@
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 4px 2px 2px;
+    gap: 8px;
   }
   .zia-ai-empty-title {
-    font-size: calc(var(--zia-ai-fs, 14px) + 3px);
+    font-size: calc(var(--zia-ai-fs, 14px) + 1px);
     font-weight: 600;
-    letter-spacing: -0.01em;
     animation: zia-ai-in 0.4s var(--spring) both;
   }
   .zia-ai-suggest {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    gap: var(--zia-tab-gap, 2px);
+    margin-inline: calc(-1 * var(--in));
   }
+  /* a row each, just as a tab is: its icon where a tab's is, no fill till the pointer's on it */
   .zia-ai-sugg {
     appearance: none;
     border: 0;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    max-width: 100%;
-    min-height: var(--zia-tab-height, 34px);
-    padding: 0 13px 0 10px;
-    border-radius: calc(var(--zia-tab-radius, 9.5px) * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
-    background-color: var(--fill);
-    box-shadow: var(--edge);
+    gap: 10px;
+    height: var(--zia-tab-height, 34px);
+    padding: 0 var(--in);
+    border-radius: var(--r);
+    background-color: transparent;
     color: var(--fg);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
     animation: zia-ai-in 0.4s var(--spring) both;
-    transition:
-      background-color 0.15s,
-      transform 0.32s var(--spring-icon);
+    transition: transform 0.32s var(--spring-icon);
   }
   .zia-ai-sugg:hover {
-    background-color: var(--fill-hover);
+    background-color: var(--hover);
   }
   .zia-ai-sugg:active {
-    transform: scale(0.97);
+    transform: scale(0.985);
   }
   .zia-ai-sugg .zia-ai-svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
     color: var(--accent);
     flex: none;
   }

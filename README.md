@@ -138,7 +138,7 @@ Links can open in Glance as you click them: every link, or only links to other s
 
 The compact sidebar, hover cards and address pop-up are frosted, the page blurred behind them. Over a playing video they turn solid, which keeps the video's colours; **Blur over video** keeps the glass. The sidebar can let your desktop show through, too.
 
-Turn on **Glass edges** and what's raised gets the lit rim of macOS Tahoe's buttons, with a light under the pointer as you press: essentials, the open tab, the address bar in the sidebar, cards, menus and the AI sidebar.
+Turn on **Glass edges** and what's raised gets the edge of macOS 27's glass: a bright rim top and bottom, a thin dark line around it, and a light under the pointer as you press. It's on essentials, the open tab, the address bar in the sidebar, cards, menus and the AI sidebar's prompt box; rows and icon buttons stay flat. The look takes after [Ardia](https://github.com/ardia-browser/ardia)'s glass, redrawn here from scratch.
 
 ![The compact sidebar as frosted glass over a photo](https://raw.githubusercontent.com/z1n-k/zia/readme-images/glass-compact-sidebar.webp)
 

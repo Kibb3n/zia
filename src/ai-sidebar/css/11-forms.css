@@ -4,13 +4,13 @@
     flex: 0 0 auto;
     align-items: center;
     gap: 8px;
-    margin: 2px 12px 8px;
-    padding: 7px 12px;
-    border-radius: calc(12px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
-    background: var(--card);
+    height: var(--zia-tab-height, 34px);
+    box-sizing: border-box;
+    margin: 2px var(--gut) 8px;
+    padding: 0 var(--in);
+    border-radius: var(--r);
+    background: var(--soft);
     border: 0;
-    box-shadow: inset 0 0 0 1px var(--line);
     color: var(--mute);
   }
   .zia-ai-search input {
@@ -28,9 +28,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 8px 8px 10px;
-    border-radius: calc(12px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    padding: 7px 8px 7px var(--in);
+    border-radius: var(--r);
     cursor: pointer;
   }
   .zia-ai-row-item:hover {
@@ -69,7 +68,22 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 4px 2px 8px;
+    padding: 4px 0 8px;
+  }
+  /* (words in a sheet start where its rows' words do; its fields and buttons are as wide as the rows) */
+  .zia-ai-form label,
+  .zia-ai-sheet-body .zia-ai-note {
+    padding-inline: var(--in);
+  }
+  .zia-ai-sheet-body > .zia-ai-mini {
+    align-self: flex-start;
+    margin-inline-start: calc(var(--in) - 8px);
+  }
+  .zia-ai-sheet-body > .zia-ai-btn {
+    flex: none;
+    min-height: var(--zia-tab-height, 34px);
+    border-radius: var(--r);
+    margin-bottom: 4px;
   }
   .zia-ai-form label {
     font-size: 12px;
@@ -79,12 +93,10 @@
   .zia-ai-form textarea {
     font: inherit;
     color: inherit;
-    padding: 8px 12px;
-    border-radius: calc(12px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    padding: 7px var(--in);
+    border-radius: var(--r);
     border: 0;
-    box-shadow: inset 0 0 0 1px var(--line);
-    background: var(--card);
+    background: var(--soft);
     outline: 0;
     resize: vertical;
     width: 100%;

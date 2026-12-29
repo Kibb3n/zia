@@ -35,8 +35,7 @@
     cursor: pointer;
     background: transparent;
     padding: 7px 10px;
-    border-radius: calc(9px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: var(--r-s);
     font-size: 13px;
   }
   .zia-ai-menu-item:hover,
@@ -67,9 +66,9 @@
   .zia-ai-hmenu {
     position: absolute;
     top: calc(var(--zia-toolbar-height, 40px) + 2px);
-    right: 8px;
+    right: var(--gut);
     z-index: 11;
-    width: min(290px, calc(100% - 16px));
+    width: min(290px, calc(100% - 2 * var(--gut)));
     box-sizing: border-box;
     padding: 5px;
     background-color: var(--pop);
@@ -89,8 +88,7 @@
     padding: 9px 10px;
     text-align: start;
     border: 0;
-    border-radius: calc(10px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: var(--r);
     color: inherit;
     background: transparent;
     cursor: pointer;
@@ -130,8 +128,8 @@
   }
   .zia-ai-hmenu.zia-ai-mmenu {
     right: auto;
-    left: 8px;
-    width: min(330px, calc(100% - 16px));
+    left: var(--gut);
+    width: min(330px, calc(100% - 2 * var(--gut)));
     max-height: calc(100% - 70px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -188,7 +186,7 @@
   .zia-ai-usage-fill.zia-ai-u-full {
     background: var(--danger);
   }
-  .zia-ai-head .zia-ai-layout.zia-ai-open {
+  .zia-ai-layout.zia-ai-open {
     background: var(--hover);
     color: var(--fg);
   }
@@ -196,7 +194,7 @@
   /* see-through, as Zia's hover cards are (zia.cards.blur) */
   @media -moz-pref("zia.cards.blur") {
     :is(.zia-ai-menu, .zia-ai-hmenu, .zia-ai-citecard) {
-      background-color: color-mix(in srgb, var(--zia-tab-card-bg) 76%, transparent);
+      background-color: color-mix(in srgb, var(--pop) 80%, transparent);
       backdrop-filter: blur(24px) saturate(1.6);
     }
   }

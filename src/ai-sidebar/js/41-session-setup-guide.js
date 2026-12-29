@@ -484,8 +484,7 @@
                 openHeaderMenu();
               },
             },
-            icon("sidebar"),
-            icon("chevs")
+            icon("more")
           ),
           h(
             "button",
@@ -502,7 +501,7 @@
       logEl = h("div", { className: "zia-ai-log" });
       cardsEl = h("div", { className: "zia-ai-cards" });
       pillsEl = h("div", { className: "zia-ai-pills" });
-      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask a question about this page..." });
+      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask about this page…" });
       input.addEventListener("input", () => {
         autosize();
         updatePop();
@@ -693,6 +692,15 @@
             measureTimer = setTimeout(measure, 0);
           }
         }).observe(footEl);
+        // a new width breaks the lines elsewhere. Opening counts: hidden, the box has no lines to measure
+        let panelW = 0;
+        new ResizeObserver(() => {
+          const w = panel?.clientWidth || 0;
+          if (w && w !== panelW) {
+            autosize(true);
+          }
+          panelW = w;
+        }).observe(panel);
       } catch {}
       // drag files, tabs (from the tab strip or Zen's sidebar) or whole tab groups onto the sidebar
       const over = (e) => {

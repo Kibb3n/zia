@@ -60,11 +60,16 @@
   .zia-ai-modelbtn.zia-ai-open .zia-ai-svg {
     transform: rotate(180deg);
   }
-  .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
+  .zia-ai-layout .zia-ai-svg {
     transition: transform 0.32s var(--spring-icon);
   }
-  .zia-ai-head .zia-ai-layout.zia-ai-open .zia-ai-svg:last-child {
-    transform: rotate(180deg);
+  .zia-ai-layout.zia-ai-open .zia-ai-svg {
+    transform: rotate(90deg);
+  }
+  /* opening: the prompt bar rises into place as the sidebar arrives (28-dock.js), and the starting
+     screen's rows after it */
+  &.zia-ai-dock-in .zia-ai-foot {
+    animation: zia-ai-rise 0.44s var(--spring) 0.06s both;
   }
 }
 

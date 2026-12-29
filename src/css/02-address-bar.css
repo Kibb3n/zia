@@ -77,8 +77,9 @@
     /* (Zen's 1px all round, and the fill's own inset, left it 2px shorter than a tab) */
     padding: 0 !important;
 
+    /* (a pixel in at each end, as the essentials under it are) */
     & > .urlbar-background {
-      inset: 0 !important;
+      inset: 0 1px !important;
       margin: 0 !important;
       border-width: 0 !important;
     }

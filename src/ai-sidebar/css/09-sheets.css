@@ -23,7 +23,7 @@
     gap: 4px;
     height: var(--zia-toolbar-height, 40px);
     box-sizing: border-box;
-    padding: 0 8px 0 14px;
+    padding: 0 calc(var(--gut) + var(--in) - 6px) 0 calc(var(--gut) + var(--in));
     font-weight: 600;
     font-size: 13px;
   }
@@ -51,7 +51,7 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scrollbar-width: thin;
-    padding: 4px 12px 14px;
+    padding: 4px var(--gut) 14px;
     display: flex;
     flex-direction: column;
     gap: 2px;

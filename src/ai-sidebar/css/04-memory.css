@@ -152,8 +152,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 4px 4px 8px;
-    border-radius: calc(10px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: var(--r);
   }
   .zia-ai-memx-row:hover {
     background: var(--hover);
@@ -191,7 +190,7 @@
     padding: 2px 0 0;
   }
   .zia-ai-mem-intro {
-    padding: 0 2px 2px 26px;
+    padding: 0 var(--in) 2px calc(var(--in) + 24px);
     font-size: 12px;
     line-height: 1.45;
     color: var(--mute);

@@ -132,7 +132,8 @@
       placeTurn(block);
     }
     // grows and shrinks with what you type, easing between heights instead of jumping a line at a time
-    const autosize = () => {
+    // (at once: no easing, for when it's the sidebar that changed and not the words)
+    const autosize = (atOnce) => {
       if (!input) {
         return;
       }
@@ -145,7 +146,7 @@
         return;
       }
       const target = Math.min(sh, 140);
-      if (!h0 || Math.abs(target - h0) < 1 || !motionOK()) {
+      if (!h0 || Math.abs(target - h0) < 1 || atOnce === true || !motionOK()) {
         input.style.height = target + "px";
         return;
       }
@@ -423,9 +424,9 @@
       if (input) {
         input.placeholder =
           isVid() && hasPageContext
-            ? "Ask a question about this video..."
+            ? "Ask about this video…"
             : hasPageContext && pd
-              ? "Ask a question about this page..."
+              ? "Ask about this page…"
               : "Ask anything...";
       }
       updateSend();

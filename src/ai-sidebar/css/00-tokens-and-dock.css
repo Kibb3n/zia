@@ -19,9 +19,21 @@
   --mute: color-mix(in srgb, var(--fg) 58%, transparent);
   /* (not --zia-separator, which follows the site's colour, not the space's) */
   --line: color-mix(in srgb, var(--fg) 10%, transparent);
-  /* menus and cards over the chat: the same card as Zia's hover cards */
-  --pop: var(--zia-tab-card-bg);
+  /* menus and cards over the chat: the same card as Zia's hover cards, with a little of the
+     space's colour in it (plain grey, it looked like a piece of another window) */
+  --pop: light-dark(oklch(from var(--tint) 0.975 min(c, 0.012) h), oklch(from var(--tint) 0.265 min(c, 0.045) h));
   --panel: var(--zia-tab-card-bg);
+  /* The columns, as the tabs have in their sidebar. Whatever has an edge (the prompt bar, a row
+     lit under the pointer) is --gut in, as far from the page and the window as a tab is; and
+     every icon and line of text is --in further, so they all start on one line. */
+  --gut: max(2px, 8px - var(--zia-card-gap, 6px));
+  --in: 10px;
+  /* corners: a tab's, on rows and the prompt bar's parts, and a smaller one on small buttons.
+     (Cards and menus have Zia's squircle, each its own.) */
+  --r: var(--zia-tab-radius, 9.5px);
+  --r-s: 7px;
+  /* the open tab's own fill (over a folder's), for the prompt bar */
+  --field: light-dark(var(--zia-active-tab-bg, rgba(255, 255, 255, 0.78)), rgba(0, 0, 0, 0.3));
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Zia's own motion: cards, menus and rows come in as its hover cards do, a touch past their place and back; icons, chevrons
      and pressed buttons spring as its icons do. --ease is for what only fades or changes height. */

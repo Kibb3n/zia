@@ -19,26 +19,18 @@
     --zia-glass-edge-thick: 0 0 transparent;
   }
 
-  /* the fine shine round each essential (not the chosen one), the
-     Library's sliding tile and its Filter, Clear and Done, as it was: a hairline
+  /* the fine shine round each essential (not the chosen one), as it was: a hairline
      ring, brightest along the middle of each side, fading into the
      corners. Its outside is the squircle itself; its inside is cut by a
      mask of the same squircle a hairline in (each corner exact, two bars
      between, a pixel into the corners so no seam shows), as a plain
      content-box cut left the inside square, thick at each corner. */
-  .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
-  zen-library .zia-library-rail {
+  .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background {
     --zia-sq-r: calc(var(--zia-essential-radius) * var(--zia-squircle-grow));
   }
 
-  zen-library :is(.zen-library-filter-button, .zen-library-filter-done) {
-    --zia-sq-r: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow));
-  }
-
   :root:not(#zia-none) :is(
-    .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
-    zen-library .zia-library-rail,
-    zen-library :is(.zen-library-filter-button, .zen-library-filter-done)
+    .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background
   )::after {
     --zia-sq-hole: calc(var(--zia-sq-r) - var(--zia-shine-width));
     content: "" !important;
@@ -63,6 +55,12 @@
 
   .tabbrowser-tab[zen-essential]:not([visuallyselected]) > .tab-stack > .tab-background {
     position: relative;
+  }
+
+  /* (the Library's sliding tile has a plain hairline: a ring drawn over it could come out a
+     different shape from the tile, which showed as two outlines) */
+  :root:not(#zia-none) zen-library .zia-library-rail {
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--zia-lib-ink) 16%, transparent);
   }
 
   /* the chosen essential's tile, with its icon's colour round it */

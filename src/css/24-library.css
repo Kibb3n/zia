@@ -12,6 +12,9 @@
     --zia-lib-tile: var(--zia-essential-bg);
     --zia-lib-tile-hover: color-mix(in srgb, var(--zia-lib-ink) 8%, var(--zia-essential-bg));
     --zia-lib-field: rgba(0, 0, 0, 0.16);
+    /* (chips and small buttons with words: flat, as only what's raised is glass) */
+    --zia-lib-soft: color-mix(in srgb, var(--zia-lib-ink) 8%, transparent);
+    --zia-lib-soft-hover: color-mix(in srgb, var(--zia-lib-ink) 13%, transparent);
     --zia-dia-blue: rgb(10, 132, 255);
     --zen-library-pill-bg: var(--zia-lib-tile) !important;
     --zen-library-pill-hover-bg: var(--zia-lib-tile-hover) !important;
@@ -169,22 +172,43 @@
       }
     }
 
-    & :is(.zen-library-filter-button, .zen-library-filter-done) {
+    & .zen-library-filter-done {
       position: relative;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
-      /* (the glass edge, as on an essential) */
-      box-shadow: var(--zia-glass-edge) !important;
-      background: var(--zia-lib-tile) !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+      background: var(--zia-lib-soft) !important;
       font-weight: 500 !important;
 
       &:hover {
-        background: var(--zia-lib-tile-hover) !important;
+        background: var(--zia-lib-soft-hover) !important;
       }
     }
 
+    /* the buttons beside the search (New, Filter, Clear): only an icon each, so plain icon
+       buttons, as at the top of the sidebar. As glass tiles they stood out more than the field
+       they belong to. */
     & .zen-library-filter-button {
       height: 34px !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+      background-color: transparent !important;
+      box-shadow: none !important;
+
+      & img {
+        opacity: 0.7 !important;
+      }
+
+      &:hover {
+        background-color: var(--zia-tab-hover-bg) !important;
+      }
+
+      &:hover img {
+        opacity: 1 !important;
+      }
+
+      &:active img {
+        scale: 0.9;
+      }
     }
 
     /* "No boosts yet" and the other empty lists' notes at the tabs' text
@@ -200,13 +224,13 @@
 
     & .zen-library-filter-chip {
       padding: 7px 12px !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
-      box-shadow: var(--zia-glass-edge) !important;
-      background: var(--zia-lib-tile) !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+      box-shadow: none !important;
+      background: var(--zia-lib-soft) !important;
 
       &:hover {
-        background: var(--zia-lib-tile-hover) !important;
+        background: var(--zia-lib-soft-hover) !important;
       }
 
       &[active] {
@@ -251,13 +275,13 @@
       padding: 7px 14px !important;
       font-size: var(--zia-text-size) !important;
       font-weight: 500 !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
-      box-shadow: var(--zia-glass-edge) !important;
-      background: var(--zia-lib-tile) !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+      box-shadow: none !important;
+      background: var(--zia-lib-soft) !important;
 
       &:hover {
-        background: var(--zia-lib-tile-hover) !important;
+        background: var(--zia-lib-soft-hover) !important;
       }
 
       &.zen-library-routing-save {
@@ -731,13 +755,11 @@
      placeholder was cut off: both are square icon buttons, named on hover */
   zen-library .zen-library-search-header :is(.zen-library-filter-button, .zia-library-clear) {
     flex: none !important;
-    /* (square to the eye: a pixel wider than tall, as the glass edge's
-       light top and bottom and dark sides made a true square look taller;
-       and fixed, as the row stretched them and their borders added on) */
+    /* (fixed, as the row stretched them and their borders added on) */
     box-sizing: border-box !important;
-    width: 35px !important;
-    min-width: 35px !important;
-    max-width: 35px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
     height: 34px !important;
     min-height: 34px !important;
     max-height: 34px !important;
