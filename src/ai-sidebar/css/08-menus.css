@@ -1,0 +1,204 @@
+#zia-ai-dock {
+  /* popup menu (slash skills, @ mentions, + menu) */
+  .zia-ai-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 10;
+    max-height: min(300px, 45vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 5px;
+    background-color: var(--pop);
+    border-radius: calc(14px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    box-shadow: var(--edge-pop);
+    animation: zia-ai-in 0.2s var(--ease) both;
+  }
+  .zia-ai-menu-sep {
+    font-size: 11px;
+    color: var(--mute);
+    padding: 8px 10px 3px;
+    letter-spacing: 0.02em;
+  }
+  .zia-ai-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: start;
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    background: transparent;
+    padding: 7px 10px;
+    border-radius: calc(9px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    font-size: 13px;
+  }
+  .zia-ai-menu-item:hover,
+  .zia-ai-menu-item.zia-ai-active {
+    background: var(--hover);
+  }
+  .zia-ai-menu-item > .zia-ai-svg {
+    color: var(--mute);
+  }
+  .zia-ai-menu-item img.zia-ai-menu-ico {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    flex: none;
+  }
+  .zia-ai-menu-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zia-ai-menu-sub {
+    color: var(--mute);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .zia-ai-hmenu {
+    position: absolute;
+    top: calc(var(--zia-toolbar-height, 40px) + 2px);
+    right: 8px;
+    z-index: 11;
+    width: min(290px, calc(100% - 16px));
+    box-sizing: border-box;
+    padding: 5px;
+    background-color: var(--pop);
+    border-radius: calc(14px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    box-shadow: var(--edge-pop);
+    animation: zia-ai-in 0.18s var(--ease) both;
+  }
+  .zia-ai-menu-choice {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    text-align: start;
+    border: 0;
+    border-radius: calc(10px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+  }
+  .zia-ai-menu-choice:hover {
+    background: var(--hover);
+  }
+  .zia-ai-menu-choice > .zia-ai-svg {
+    color: var(--mute);
+  }
+  .zia-ai-menu-choice-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .zia-ai-menu-choice-title {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zia-ai-menu-choice.zia-ai-active {
+    background: var(--hover);
+  }
+  .zia-ai-ico-gap {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .zia-ai-menu-rule {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--line);
+  }
+  .zia-ai-hmenu.zia-ai-mmenu {
+    right: auto;
+    left: 8px;
+    width: min(330px, calc(100% - 16px));
+    max-height: calc(100% - 70px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .zia-ai-menu-choice-sub {
+    color: var(--mute);
+    font-size: 12px;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* today's usage under a cloud model in the model menu */
+  .zia-ai-usage {
+    --warn: light-dark(#a85d00, #f2b55a);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .zia-ai-usage-line {
+    color: var(--mute);
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zia-ai-usage-line.zia-ai-u-warn {
+    color: var(--warn);
+  }
+  .zia-ai-usage-line.zia-ai-u-full {
+    color: var(--danger);
+    white-space: normal;
+  }
+  .zia-ai-usage-bar {
+    display: block;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .zia-ai-usage-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+  .zia-ai-usage-fill.zia-ai-u-warn {
+    background: var(--warn);
+  }
+  .zia-ai-usage-fill.zia-ai-u-full {
+    background: var(--danger);
+  }
+  .zia-ai-head .zia-ai-layout.zia-ai-open {
+    background: var(--hover);
+    color: var(--fg);
+  }
+
+  /* see-through, as Zia's hover cards are (zia.cards.blur) */
+  @media -moz-pref("zia.cards.blur") {
+    :is(.zia-ai-menu, .zia-ai-hmenu, .zia-ai-citecard) {
+      background-color: color-mix(in srgb, var(--zia-tab-card-bg) 76%, transparent);
+      backdrop-filter: blur(24px) saturate(1.6);
+    }
+  }
+}
+

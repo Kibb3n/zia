@@ -7404,7 +7404,7 @@
     watchPrefs(WATCHED_OPTIONS, onChange);
   }
 
-  const FEATURES = ["media-player", "find-bar", "icon-picker", "undo-close", "folder-icon-suggest", "tab-hover-cards", "tab-numbers"];
+  const FEATURES = ["media-player", "find-bar", "icon-picker", "undo-close", "folder-icon-suggest", "tab-hover-cards", "tab-numbers", "ai-sidebar"];
 
   function featureOn(name) {
     try {
@@ -8539,6 +8539,97 @@
 
     moveTopRow();
     syncPanelOpen();
+  }
+
+  // Compact mode, the sidebar away: hold Cmd (Ctrl elsewhere) for a second and it slides
+  // out, back in as the key's let go. Out, it stays for a tab's number typed (28e), and
+  // for the pointer over it, as Zen's own does. A shortcut or a Cmd+click is over well
+  // before the second is, and calls it off besides.
+  const HOLD_TO_PEEK_PREF = "zia.compact.hold-to-peek";
+  const HOLD_TO_PEEK_MS = 1000;
+
+  function watchHoldToPeek() {
+    const mac = AppConstants.platform === "macosx";
+    const KEY = mac ? "Meta" : "Control";
+    const heldStill = (event) => (mac ? event.metaKey : event.ctrlKey);
+    let held = false;
+    let timer = 0;
+    let out = false;
+
+    const show = () => {
+      timer = 0;
+      if (root.getAttribute("zen-compact-mode") !== "true" || Services.focus.activeWindow !== window) {
+        return;
+      }
+      out = true;
+      // (as Zen's own brief showing after a space switch, whose end mustn't take this one in)
+      const manager = window.gZenCompactModeManager;
+      manager?.clearFlashTimeout?.(gNavToolbox.id);
+      gNavToolbox.setAttribute("flash-popup", "true");
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      timer = 0;
+      if (out) {
+        out = false;
+        gNavToolbox.removeAttribute("flash-popup");
+      }
+    };
+
+    // Seen both ways, as the tab numbers are: keys pressed in a page reach the window only
+    // afterwards, in the system group
+    for (const options of [{ capture: true }, { capture: true, mozSystemGroup: true }]) {
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === KEY) {
+            if (!held && !event.repeat && !event.shiftKey && !event.altKey && Services.prefs.getBoolPref(HOLD_TO_PEEK_PREF, true)) {
+              timer = setTimeout(show, HOLD_TO_PEEK_MS);
+            }
+            held = true;
+          } else if (!(out && /^(?:Digit|Numpad)[0-9]$/.test(event.code))) {
+            stop();
+          }
+        },
+        options
+      );
+      window.addEventListener(
+        "keyup",
+        (event) => {
+          if (event.key === KEY) {
+            held = false;
+            stop();
+          }
+        },
+        options
+      );
+    }
+    // A click or a scroll with it held is for the page; and should the letting go be missed
+    // (macOS keeps it from the window for some shortcuts), the next sign without it counts
+    for (const type of ["mousemove", "mousedown", "wheel"]) {
+      window.addEventListener(
+        type,
+        (event) => {
+          if (!heldStill(event)) {
+            held = false;
+            stop();
+          } else if (type !== "mousemove" && !out) {
+            stop();
+          }
+        },
+        { capture: true, passive: true }
+      );
+    }
+    window.addEventListener("blur", (event) => {
+      if (event.target === window) {
+        setTimeout(() => {
+          if (Services.focus.activeWindow !== window) {
+            held = false;
+            stop();
+          }
+        }, 0);
+      }
+    });
   }
 
   const ICON_SYNONYMS = {
@@ -17217,7 +17308,7 @@
   // The welcome tour (welcome/index.html): once on a first install, and once after
   // a release that bumps WELCOME_VERSION ("release + welcome card"), over a dimmed
   // window. Closed, it stays closed; settings can switch it off or show it again.
-  const WELCOME_VERSION = "2.102.0";
+  const WELCOME_VERSION = "2.123.0";
   const WELCOME_SEEN_PREF = "zia.welcome.seen";
   const WELCOME_UPDATES_PREF = "zia.welcome.show";
   const WELCOME_AGAIN_PREF = "zia.welcome.again";
@@ -17269,7 +17360,7 @@
         return;
       }
       // Star on GitHub: a tab in this window, and the tour is done
-      if (message.action === "open" && /^https:\/\/github\.com\/z1n-k\/zia\/?$/.test(message.url || "")) {
+      if (message.action === "open" && /^https:\/\/github\.com\/Kibb3n\/zia\/?$/.test(message.url || "")) {
         gBrowser.selectedTab = gBrowser.addTrustedTab(message.url);
       }
       if (message.action === "open" || message.action === "done") {
@@ -18995,6 +19086,8 @@
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)
       ["zen-library .zen-library-tab", (hit) => (hit.hasAttribute("active") ? hit.parentNode.querySelector(":scope > .zia-library-rail") : hit), (owner, hit) => hit],
+      // (the AI sidebar's raised buttons)
+      ["#zia-ai-dock :is(.zia-ai-sugg, .zia-ai-btn, .zia-ai-onb-card, .zia-ai-flow-pill, .zia-ai-send)", (hit) => hit, (owner) => owner],
     ];
     let pressed = null;
     let pressedBox = null;
@@ -19114,7 +19207,8 @@
       window.addEventListener(type, handler, true);
     }
   }
-  // ---------- Zia's settings: rows shown only with the setting they belong to
+  // ---------- Zia's settings in Sine's own page: their look (sine-settings.css, a card for
+  // each section, as in Zia Settings), and rows shown only with the setting they belong to.
   // Sine's first check of a row's conditions (preferences.json) runs before the row
   // is on the page, so every row showed; Zia applies them as its rows arrive.
   function fixSettingsConditions() {
@@ -19158,9 +19252,41 @@
           row.style.display = holds(pref.conditions, pref.operator || "OR") ? "flex" : "none";
         }
       }
+      markCards(doc);
+    };
+
+    // The first and last row showing in each section round their card off (a stylesheet can't
+    // tell, with rows hidden among them), and a section with none showing loses its heading
+    const markCards = (doc) => {
+      const content = doc.querySelector('.sineItem[mod-id="zia"] .sineItemPreferenceDialogContent');
+      let heading = null;
+      let shown = [];
+      const finish = () => {
+        shown.forEach((row, at) => {
+          row.toggleAttribute("zia-first", at === 0);
+          row.toggleAttribute("zia-last", at === shown.length - 1);
+        });
+        heading?.toggleAttribute("zia-empty", !shown.length);
+      };
+      for (const row of content?.children || []) {
+        if (row.localName === "vbox") {
+          finish();
+          heading = row;
+          shown = [];
+        } else if (row.style.display !== "none") {
+          shown.push(row);
+        }
+      }
+      finish();
     };
 
     const watch = (doc) => {
+      try {
+        const { windowUtils } = doc.defaultView;
+        windowUtils.loadSheetUsingURIString("chrome://sine/content/zia/sine-settings.css", windowUtils.USER_SHEET);
+      } catch (err) {
+        noteError("settings: look", err);
+      }
       let frame = 0;
       const soon = () => {
         if (!frame) {
@@ -22748,7 +22874,10 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
             ? Services.prefs.getBoolPref(property, entry?.defaultValue ?? false)
             : kind === "number"
               ? Services.prefs.getIntPref(property, 0)
-              : Services.prefs.getStringPref(property, entry?.defaultValue ?? "");
+              : // (one saved by an older version as an on/off, read as the choice of that name)
+                Services.prefs.getPrefType(property) === Services.prefs.PREF_BOOL
+                ? String(Services.prefs.getBoolPref(property))
+                : Services.prefs.getStringPref(property, entry?.defaultValue ?? "");
       } catch (err) {
         values[property] = entry?.defaultValue ?? null;
       }
@@ -22760,6 +22889,11 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     const entry = list.find((one) => one.property === property && one.type !== "separator");
     if (!entry) {
       return;
+    }
+    // (saved before as another kind, which can't be written over)
+    const kind = entry.type === "checkbox" ? Services.prefs.PREF_BOOL : Services.prefs.PREF_STRING;
+    if (![kind, Services.prefs.PREF_INVALID].includes(Services.prefs.getPrefType(property))) {
+      Services.prefs.clearUserPref(property);
     }
     if (entry.type === "checkbox" && typeof value === "boolean") {
       Services.prefs.setBoolPref(property, value);
@@ -22824,6 +22958,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.compact.sidebar-blur": ["See-through compact sidebar", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.compact.hide-toolbar": ["Hide toolbar with sidebar out", "In compact mode, while the sidebar is showing."],
     "zia.compact.toolbar-over-page": ["Toolbar over the page", "The hidden toolbar fades in over the page. Off: it opens in the gap above, as Zen's does."],
+    "zia.compact.hold-to-peek": ["Hold Cmd/Ctrl for the sidebar", "In compact mode: held for a second, the hidden sidebar comes out till you let go."],
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
@@ -22857,6 +22992,27 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.pip.auto-on-tab-switch": ["Auto picture-in-picture", "A playing video pops out as you leave its tab. Firefox's own."],
     "zia.multiview": ["Multiview", "\"Add to Multiview\" on videos and tabs: one tab that grids up videos and streams."],
     "zia.multiview.icon-color": ["Multiview icon colour", ""],
+    "zia.features.ai-sidebar": ["AI sidebar", "Chat with the page beside it: Cmd/Ctrl+E, or the button in the address bar."],
+    "mod.dia-sidebar.autosummarize": ["Summarize by itself", "As the sidebar opens, and as you move on with it open."],
+    "mod.dia-sidebar.attachpage": ["Attach the page", "A question comes with the page you're on."],
+    "mod.dia-sidebar.attachselection": ["Attach selected text", ""],
+    "mod.dia-sidebar.entersends": ["Send with Enter", "Off: Cmd/Ctrl+Enter sends."],
+    "mod.dia-sidebar.websearch": ["Web search", "Automatic: Gemini and Claude decide."],
+    "mod.dia-sidebar.searchmode": ["Search method", "The model's own: Gemini and Claude only."],
+    "mod.dia-sidebar.searchengine": ["Search provider", "The others you've set up are backups."],
+    "mod.dia-sidebar.searchkey": ["Brave Search API key", ""],
+    "mod.dia-sidebar.searxurl": ["SearXNG address", ""],
+    "mod.dia-sidebar.accent": ["Sidebar colours", ""],
+    "mod.dia-sidebar.textsize": ["Chat text size", ""],
+    "mod.dia-sidebar.urlbarbutton": ["Button in the address bar", ""],
+    "mod.dia-sidebar.memory": ["Memory", "What you tell it about yourself, and pages you spend time on. Kept on this computer."],
+    "mod.dia-sidebar.memorypages": ["Remember pages", "Ones you spend time on. Never banking, health, email, sign-in pages or private windows."],
+    "mod.dia-sidebar.history": ["Chat history", "Kept on this computer."],
+    "mod.dia-sidebar.rerunsetup": ["Setup guide", "Runs it again and removes the models you added. It asks first."],
+    "mod.dia-sidebar.appleengine": ["Runs through", "Automatic: macOS 27's own, or else AFM Server."],
+    "mod.dia-sidebar.openafm": ["Open AFM Server for me", "When it's needed and isn't running. Better: add it to your login items, so it's always there."],
+    "mod.dia-sidebar.server": ["AFM Server address", ""],
+    "mod.dia-sidebar.apikey": ["AFM Server API key", ""],
     "zia.features.tidy-downloads": ["Rename downloads with AI", "Finished downloads get clear names, with an undo. Restart after turning on."],
     "extensions.downloads.ai_provider": ["AI service", ""],
     "extensions.downloads.mistral_api_key": ["Mistral API key", ""],
@@ -22877,8 +23033,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "extensions.downloads.enable_debug": ["Renaming log", ""],
     "zia.install-count": ["Count this install", "Once a day, with nothing about you or your browsing. Helps show how many use Zia."],
     "zia.welcome.show": ["Tour after updates", "Shows the welcome tour when an update brings something new."],
-    "zia.welcome.again": ["Show the welcome tour", "Turns itself back off."],
-    "zia.welcome.whats-new-again": ["Show what's new", "For this version. Turns itself back off."],
+    "zia.welcome.again": ["Welcome tour", ""],
+    "zia.welcome.whats-new-again": ["What's new", "In this version."],
   };
   function settingName(entry) {
     const [name, detail] = SETTING_NAMES[entry.property] || [];
@@ -23026,7 +23182,13 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         make("div", "zia-set-desc", text, detail);
       }
       let control;
-      if (entry.type === "checkbox") {
+      if (entry.button) {
+        // (something to do rather than a setting: its pref is only the way to ask for it, and
+        // turns itself back off)
+        control = make("button", "zia-set-button", row, entry.button);
+        control.type = "button";
+        control.addEventListener("click", () => writeSetting(list, entry.property, true));
+      } else if (entry.type === "checkbox") {
         control = make("button", "zia-set-switch", row);
         control.type = "button";
         control.setAttribute("role", "switch");
@@ -23042,7 +23204,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       } else if (entry.type === "string") {
         control = make("input", "zia-set-field", row);
         // (an API key is a secret: not shown as it's typed or read off the screen)
-        control.type = /api_key/i.test(entry.property) ? "password" : "text";
+        control.type = /api_?key|searchkey/i.test(entry.property) ? "password" : "text";
         control.placeholder = entry.placeholder || "";
         control.spellcheck = false;
         control.setAttribute("autocomplete", "off");
@@ -23083,6 +23245,9 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       values = settingValues(list);
       for (const one of rows) {
         const value = values[one.entry.property];
+        if (one.entry.button) {
+          continue;
+        }
         if (one.entry.type === "checkbox") {
           one.control.setAttribute("aria-checked", String(!!value));
           continue;
@@ -23298,6 +23463,80 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     setTimeout(countInstallToday, 60 * 1000);
     setInterval(countInstallToday, 4 * 60 * 60 * 1000);
   }
+  // ---------- AI sidebar: a chat beside the page, opened with Cmd/Ctrl+E. It began as Zen AI
+  // Sidebar (by Kibben) and is Zia's own part now: its script and stylesheet are built from
+  // src/ai-sidebar/ into ai-sidebar/, and loaded from here, only while it's on, so its switch
+  // in Zia's settings starts and stops it straight away. Its settings and files keep the names
+  // they have in the mod on its own (mod.dia-sidebar.*), so models, chats and memory carry over.
+  const AI_SIDEBAR_PREF = "zia.features.ai-sidebar";
+  const AI_SIDEBAR_URL = "chrome://sine/content/zia/ai-sidebar/ai-sidebar";
+
+  // The mod installed on its own as well: both would answer Cmd+E, side by side, so with Zia's
+  // on that one is stopped, now or as soon as it starts (either may load first). It's back
+  // after a restart with Zia's off.
+  function replaceAiSidebarMod() {
+    const stop = (api) => {
+      try {
+        api?.destroy?.();
+      } catch (err) {
+        noteError("ai sidebar: the mod", err);
+      }
+    };
+    const hold = () => {
+      let there = null;
+      Object.defineProperty(window, "__diaSidebar", {
+        configurable: true,
+        get: () => there,
+        set: (api) => {
+          there = api;
+          // (once it has finished starting; stopping, it deletes this property too)
+          setTimeout(() => {
+            stop(api);
+            if (replacing && !Object.getOwnPropertyDescriptor(window, "__diaSidebar")) {
+              hold();
+            }
+          });
+        },
+      });
+    };
+    let replacing = true;
+    stop(window.__diaSidebar);
+    hold();
+    return () => {
+      replacing = false;
+      delete window.__diaSidebar;
+    };
+  }
+
+  function watchAiSidebar() {
+    let letModBack = null;
+    const { AUTHOR_SHEET } = Ci.nsIDOMWindowUtils;
+    const sync = () => {
+      const on = featureOn("ai-sidebar");
+      if (on === !!letModBack) {
+        return;
+      }
+      if (!on) {
+        window.ziaAiSidebar?.destroy();
+        window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
+        letModBack();
+        letModBack = null;
+        return;
+      }
+      letModBack = replaceAiSidebarMod();
+      try {
+        // (an author sheet, not the user sheet chrome.css is: its plain rules have to win over
+        // the browser's own, as any part of the window's do)
+        window.windowUtils.loadSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
+        Services.scriptloader.loadSubScript(`${AI_SIDEBAR_URL}.js`, window);
+      } catch (err) {
+        console.error("[Zia] Couldn't load the AI sidebar:", err);
+      }
+    };
+    watchPrefs(AI_SIDEBAR_PREF, sync);
+    sync();
+  }
+
   // ---------- Links in Glance (zia.glance.links, #592): with it on, a plain click on a link
   // opens it in Glance, every link or only those to another site, and Shift+click opens it in
   // a new tab. ZiaChild takes the click in the page; here it's checked again (the setting, a web
@@ -23943,6 +24182,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("watchDownloadDialog", watchDownloadDialog);
     ifOn("icon-picker", "addIconPicker", addIconPicker);
     safely("watchCompactTopRow", watchCompactTopRow);
+    safely("watchHoldToPeek", watchHoldToPeek);
     safely("watchOldIcons", watchOldIcons);
     safely("watchNewFolders", watchNewFolders);
     safely("watchReopenedFolders", watchReopenedFolders);
@@ -24094,6 +24334,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("dressLibrary", dressLibrary);
     safely("clearLibraryBadgeSoon", clearLibraryBadgeSoon);
     safely("loadTidyDownloads", loadTidyDownloads);
+    safely("watchAiSidebar", watchAiSidebar);
     safely("watchLiquidGlass", watchLiquidGlass);
     safely("fixSettingsConditions", fixSettingsConditions);
     safely("watchInstallCount", watchInstallCount);

@@ -1,7 +1,12 @@
 #!/bin/sh
-# Builds zia.uc.js and chrome.css from the per-feature parts in src/.
-#   scripts/build.sh          rebuild both files
-#   scripts/build.sh --check  fail if either file doesn't match src/
+# Builds the files Sine loads from the per-feature parts in src/:
+#   zia.uc.js                  src/js
+#   chrome.css                 src/css
+#   ai-sidebar/ai-sidebar.js   src/ai-sidebar/js
+#   ai-sidebar/ai-sidebar.css  src/ai-sidebar/css
+#
+#   scripts/build.sh          rebuild them all
+#   scripts/build.sh --check  fail if any of them doesn't match src/
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -9,13 +14,21 @@ build() {
   LC_ALL=C ls "src/$1"/*."$2" | while IFS= read -r part; do cat "$part"; done
 }
 
+check() {
+  build "$1" "$2" | cmp -s - "$3" || { echo "$3 doesn't match src/$1; run scripts/build.sh" >&2; status=1; }
+}
+
 if [ "${1:-}" = "--check" ]; then
   status=0
-  build js js | cmp -s - zia.uc.js || { echo "zia.uc.js doesn't match src/js; run scripts/build.sh" >&2; status=1; }
-  build css css | cmp -s - chrome.css || { echo "chrome.css doesn't match src/css; run scripts/build.sh" >&2; status=1; }
+  check js js zia.uc.js
+  check css css chrome.css
+  check ai-sidebar/js js ai-sidebar/ai-sidebar.js
+  check ai-sidebar/css css ai-sidebar/ai-sidebar.css
   exit "$status"
 fi
 
 build js js > zia.uc.js
 build css css > chrome.css
-echo "Built zia.uc.js and chrome.css from src/"
+build ai-sidebar/js js > ai-sidebar/ai-sidebar.js
+build ai-sidebar/css css > ai-sidebar/ai-sidebar.css
+echo "Built zia.uc.js, chrome.css and the AI sidebar from src/"

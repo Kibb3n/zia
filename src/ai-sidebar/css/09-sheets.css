@@ -1,0 +1,60 @@
+#zia-ai-dock {
+  /* history / skills sheet */
+  .zia-ai-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: transparent;
+    border-radius: inherit;
+    animation: zia-ai-in 0.25s var(--ease) both;
+  }
+  &[data-accent="neutral"] .zia-ai-sheet,
+  &.zia-ai-float .zia-ai-sheet {
+    background: var(--panel);
+  }
+  .zia-ai-sheet-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    height: var(--zia-toolbar-height, 40px);
+    box-sizing: border-box;
+    padding: 0 8px 0 14px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .zia-ai-sheet-head span {
+    flex: 1;
+  }
+  /* never let the chat show through a sheet, but crossfade rather than blink: the chat fades out as the sheet fades in, and is
+     only made invisible once the fade is over (and visible again at once when the sheet closes) */
+  .zia-ai-panel > :is(.zia-ai-head, .zia-ai-log, .zia-ai-foot) {
+    transition:
+      opacity 0.16s ease-out,
+      visibility 0s;
+  }
+  .zia-ai-panel.zia-ai-sheeted > :not(.zia-ai-sheet):not(.zia-ai-dropzone):not(.zia-ai-hmenu) {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.14s ease-out,
+      visibility 0s 0.14s;
+  }
+  .zia-ai-sheet-body {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    padding: 4px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+

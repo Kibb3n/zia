@@ -1,0 +1,184 @@
+#zia-ai-dock {
+  /* ---------- polish ---------- */
+  /* opening and closing: the chat slides on the compositor (transform and opacity only). Blurs stay on throughout: switching
+     them off while it moved made them visibly snap back in at the end. */
+  &.zia-ai-dock-anim {
+    overflow: hidden;
+    animation: none !important;
+  }
+  &.zia-ai-dock-anim > .zia-ai-panels {
+    will-change: transform, opacity;
+  }
+  /* a starting screen: a few things to ask about this page */
+  .zia-ai-empty {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 2px 2px;
+  }
+  .zia-ai-empty-title {
+    font-size: calc(var(--zia-ai-fs, 14px) + 3px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    animation: zia-ai-in 0.4s var(--ease) both;
+  }
+  .zia-ai-suggest {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .zia-ai-sugg {
+    appearance: none;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-height: var(--zia-tab-height, 34px);
+    padding: 0 13px 0 10px;
+    border-radius: calc(var(--zia-tab-radius, 9.5px) * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background-color: var(--fill);
+    box-shadow: var(--edge);
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    animation: zia-ai-in 0.4s var(--ease) both;
+    transition:
+      background-color 0.15s,
+      transform 0.2s var(--ease);
+  }
+  .zia-ai-sugg:hover {
+    background-color: var(--fill-hover);
+  }
+  .zia-ai-sugg:active {
+    transform: scale(0.97);
+  }
+  .zia-ai-sugg .zia-ai-svg {
+    width: 15px;
+    height: 15px;
+    color: var(--accent);
+    flex: none;
+  }
+  .zia-ai-sugg span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* source previews */
+  .zia-ai-citecard {
+    position: absolute;
+    z-index: 12;
+    width: min(280px, calc(100% - 20px));
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border-radius: calc(14px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background-color: var(--pop);
+    box-shadow: var(--edge-pop);
+    cursor: pointer;
+    font-size: 12.5px;
+    line-height: 1.45;
+    animation: zia-ai-pop-card 0.18s var(--ease) both;
+  }
+  .zia-ai-citecard-site {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--mute);
+    font-size: 12px;
+  }
+  .zia-ai-citecard-site img {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex: none;
+  }
+  .zia-ai-citecard-site span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zia-ai-citecard-title {
+    margin-top: 4px;
+    font-weight: 600;
+    color: var(--fg);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .zia-ai-citecard-snip {
+    margin-top: 4px;
+    color: var(--mute);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .zia-ai-citecard:hover .zia-ai-citecard-title {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* sources arrive one after another */
+  .zia-ai-sources .zia-ai-src {
+    animation: zia-ai-in 0.32s var(--ease) both;
+  }
+  /* a loaded chat fades in as one piece, its messages don't each animate again */
+  .zia-ai-noanim,
+  .zia-ai-noanim * {
+    animation: none !important;
+  }
+  /* offering a web search: one quiet line under the answer */
+  .zia-ai-weboffer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 7px 8px 7px 11px;
+    border-radius: calc(14px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background: var(--soft);
+    font-size: 12.5px;
+    color: var(--mute);
+    animation: zia-ai-in 0.32s var(--ease) both;
+  }
+  .zia-ai-weboffer > .zia-ai-svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--accent);
+  }
+  .zia-ai-weboffer-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zia-ai-weboffer > .zia-ai-mini,
+  .zia-ai-weboffer-go {
+    flex: none;
+    white-space: nowrap;
+  }
+  .zia-ai-weboffer-go {
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--fg);
+    transition: background-color 0.15s;
+  }
+  .zia-ai-weboffer-go:hover {
+    background: color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+}
+

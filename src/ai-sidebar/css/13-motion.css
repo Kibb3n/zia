@@ -1,0 +1,70 @@
+#zia-ai-dock {
+  /* ---- polish: small, quick motions (transform and opacity only; all switched off for reduced motion) ---- */
+  .zia-ai-sheet {
+    animation: zia-ai-sheet-in 0.26s var(--ease) both;
+  }
+  .zia-ai-menu {
+    transform-origin: 50% 100%;
+    animation: zia-ai-menu-up 0.16s var(--ease) both;
+  }
+  .zia-ai-hmenu {
+    transform-origin: 100% 0;
+    animation: zia-ai-menu-down 0.16s var(--ease) both;
+  }
+  .zia-ai-hmenu.zia-ai-mmenu {
+    transform-origin: 0 0;
+  }
+  .zia-ai-menu-item,
+  .zia-ai-menu-choice,
+  .zia-ai-row-item {
+    transition:
+      background-color 0.12s,
+      transform 0.12s var(--ease);
+  }
+  .zia-ai-menu-item:active,
+  .zia-ai-menu-choice:active,
+  .zia-ai-row-item:active {
+    transform: scale(0.985);
+  }
+  .zia-ai-btn {
+    transition:
+      background-color 0.15s,
+      transform 0.12s var(--ease),
+      opacity 0.15s;
+  }
+  .zia-ai-btn:active {
+    transform: scale(0.97);
+  }
+  .zia-ai-chip:active {
+    transform: scale(0.96);
+  }
+  .zia-ai-ubub {
+    transform-origin: 100% 100%;
+    animation: zia-ai-bubble-in 0.3s var(--ease) both;
+  }
+  .zia-ai-addnote {
+    animation: zia-ai-in 0.25s var(--ease) both;
+  }
+  .zia-ai-webbtn {
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      transform 0.12s var(--ease);
+  }
+  .zia-ai-webbtn.on .zia-ai-svg {
+    animation: zia-ai-globe 0.55s var(--ease);
+  }
+  .zia-ai-modelbtn .zia-ai-svg {
+    transition: transform 0.2s var(--ease);
+  }
+  .zia-ai-modelbtn.zia-ai-open .zia-ai-svg {
+    transform: rotate(180deg);
+  }
+  .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
+    transition: transform 0.2s var(--ease);
+  }
+  .zia-ai-head .zia-ai-layout.zia-ai-open .zia-ai-svg:last-child {
+    transform: rotate(180deg);
+  }
+}
+

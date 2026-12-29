@@ -13,6 +13,8 @@
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)
       ["zen-library .zen-library-tab", (hit) => (hit.hasAttribute("active") ? hit.parentNode.querySelector(":scope > .zia-library-rail") : hit), (owner, hit) => hit],
+      // (the AI sidebar's raised buttons)
+      ["#zia-ai-dock :is(.zia-ai-sugg, .zia-ai-btn, .zia-ai-onb-card, .zia-ai-flow-pill, .zia-ai-send)", (hit) => hit, (owner) => owner],
     ];
     let pressed = null;
     let pressedBox = null;

@@ -1,4 +1,5 @@
-  // ---------- Zia's settings: rows shown only with the setting they belong to
+  // ---------- Zia's settings in Sine's own page: their look (sine-settings.css, a card for
+  // each section, as in Zia Settings), and rows shown only with the setting they belong to.
   // Sine's first check of a row's conditions (preferences.json) runs before the row
   // is on the page, so every row showed; Zia applies them as its rows arrive.
   function fixSettingsConditions() {
@@ -42,9 +43,41 @@
           row.style.display = holds(pref.conditions, pref.operator || "OR") ? "flex" : "none";
         }
       }
+      markCards(doc);
+    };
+
+    // The first and last row showing in each section round their card off (a stylesheet can't
+    // tell, with rows hidden among them), and a section with none showing loses its heading
+    const markCards = (doc) => {
+      const content = doc.querySelector('.sineItem[mod-id="zia"] .sineItemPreferenceDialogContent');
+      let heading = null;
+      let shown = [];
+      const finish = () => {
+        shown.forEach((row, at) => {
+          row.toggleAttribute("zia-first", at === 0);
+          row.toggleAttribute("zia-last", at === shown.length - 1);
+        });
+        heading?.toggleAttribute("zia-empty", !shown.length);
+      };
+      for (const row of content?.children || []) {
+        if (row.localName === "vbox") {
+          finish();
+          heading = row;
+          shown = [];
+        } else if (row.style.display !== "none") {
+          shown.push(row);
+        }
+      }
+      finish();
     };
 
     const watch = (doc) => {
+      try {
+        const { windowUtils } = doc.defaultView;
+        windowUtils.loadSheetUsingURIString("chrome://sine/content/zia/sine-settings.css", windowUtils.USER_SHEET);
+      } catch (err) {
+        noteError("settings: look", err);
+      }
       let frame = 0;
       const soon = () => {
         if (!frame) {

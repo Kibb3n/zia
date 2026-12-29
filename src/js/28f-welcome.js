@@ -1,7 +1,7 @@
   // The welcome tour (welcome/index.html): once on a first install, and once after
   // a release that bumps WELCOME_VERSION ("release + welcome card"), over a dimmed
   // window. Closed, it stays closed; settings can switch it off or show it again.
-  const WELCOME_VERSION = "2.102.0";
+  const WELCOME_VERSION = "2.123.0";
   const WELCOME_SEEN_PREF = "zia.welcome.seen";
   const WELCOME_UPDATES_PREF = "zia.welcome.show";
   const WELCOME_AGAIN_PREF = "zia.welcome.again";
@@ -53,7 +53,7 @@
         return;
       }
       // Star on GitHub: a tab in this window, and the tour is done
-      if (message.action === "open" && /^https:\/\/github\.com\/z1n-k\/zia\/?$/.test(message.url || "")) {
+      if (message.action === "open" && /^https:\/\/github\.com\/Kibb3n\/zia\/?$/.test(message.url || "")) {
         gBrowser.selectedTab = gBrowser.addTrustedTab(message.url);
       }
       if (message.action === "open" || message.action === "done") {

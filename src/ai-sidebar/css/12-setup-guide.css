@@ -1,0 +1,430 @@
+#zia-ai-dock {
+  /* ---- setup guide: on the window's own colour, as the rest, its steps sliding in ---- */
+  .zia-ai-onb-sheet {
+    isolation: isolate;
+  }
+  .zia-ai-onb-sheet .zia-ai-sheet-head {
+    position: relative;
+    z-index: 1;
+  }
+  .zia-ai-onb-steps {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 2px 0 0;
+    position: relative;
+    z-index: 1;
+  }
+  .zia-ai-onb-steps i {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--soft2);
+    transition:
+      width 0.35s var(--ease),
+      background-color 0.3s;
+  }
+  .zia-ai-onb-steps i.done {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .zia-ai-onb-steps i.on {
+    width: 22px;
+    background: var(--accent);
+  }
+  .zia-ai-onb {
+    gap: 14px;
+    padding: 6px 22px 24px;
+  }
+  .zia-ai-onb > :first-child {
+    margin-top: auto;
+  }
+  .zia-ai-onb > :last-child {
+    margin-bottom: auto;
+  }
+  .zia-ai-onb > * {
+    animation: zia-ai-onb-in 0.4s var(--ease) both;
+  }
+  .zia-ai-onb > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .zia-ai-onb > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .zia-ai-onb > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .zia-ai-onb > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .zia-ai-onb > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  .zia-ai-onb > :nth-child(n + 7) {
+    animation-delay: 240ms;
+  }
+  .zia-ai-onb[data-dir="back"] {
+    --dx: -16px;
+  }
+  .zia-ai-onb-hero {
+    margin: 4px 0 0;
+    text-align: center;
+    text-wrap: balance;
+    font:
+      650 22px/1.18 system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    letter-spacing: -0.015em;
+  }
+  .zia-ai-onb-sub {
+    margin: 0 2px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--mute);
+  }
+  .zia-ai-onb .zia-ai-onb-sub {
+    margin: 0 auto;
+    max-width: 36ch;
+    text-align: center;
+    font-size: 14px;
+    text-wrap: pretty;
+  }
+  .zia-ai-onb-mark {
+    margin: 0 auto 4px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(
+      145deg,
+      color-mix(in oklab, var(--tint) 85%, #ff8fb8),
+      color-mix(in oklab, var(--tint) 80%, #6bc9ff)
+    );
+    box-shadow: var(--zia-glass-edge);
+    width: 68px;
+    height: 68px;
+    border-radius: calc(17px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    animation:
+      zia-ai-onb-in 0.4s var(--ease) both,
+      zia-ai-float 4.4s 0.4s ease-in-out infinite;
+  }
+  .zia-ai-onb-mark .zia-ai-svg {
+    width: 38px;
+    height: 38px;
+    stroke-width: 1.4;
+  }
+  .zia-ai-onb-cards,
+  .zia-ai-onb-rows {
+    display: grid;
+    gap: 10px;
+  }
+  .zia-ai-onb-tile {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: calc(8.5px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: #fff;
+    background: linear-gradient(145deg, hsl(var(--h, 250) 78% 62%), hsl(calc(var(--h, 250) + 36) 80% 54%));
+    box-shadow: var(--zia-glass-edge);
+  }
+  .zia-ai-onb-tile.zia-ai-logo {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+    color: var(--fg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
+  }
+  .zia-ai-onb-tile .zia-ai-logo-svg {
+    width: 22px;
+    height: 22px;
+  }
+  .zia-ai-onb-tile.zia-ai-logo .zia-ai-svg {
+    width: 18px;
+    height: 18px;
+    color: var(--mute);
+  }
+  .zia-ai-onb > .zia-ai-onb-tile .zia-ai-logo-svg {
+    width: 30px;
+    height: 30px;
+  }
+  .zia-ai-onb-tile .zia-ai-svg {
+    width: 18px;
+    height: 18px;
+  }
+  .zia-ai-onb > .zia-ai-onb-tile {
+    width: 56px;
+    height: 56px;
+    border-radius: calc(13px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    font-size: 24px;
+    margin: auto auto 2px;
+  }
+  .zia-ai-onb-card {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px 12px 12px;
+    text-align: start;
+    border: 0;
+    border-radius: calc(var(--zia-tab-card-radius, 13px) * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background-color: var(--fill);
+    box-shadow: var(--edge);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      transform 0.18s var(--ease),
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.2s;
+  }
+  .zia-ai-onb-card:hover {
+    background-color: var(--fill-hover);
+  }
+  .zia-ai-onb-card:active {
+    transform: scale(0.985);
+  }
+  .zia-ai-onb-card-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .zia-ai-onb-card b {
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .zia-ai-onb-card em {
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+  }
+  .zia-ai-onb-card-text > span {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--mute);
+  }
+  .zia-ai-onb-card > .zia-ai-svg {
+    width: 14px;
+    height: 14px;
+    color: var(--mute);
+    transform: rotate(-90deg);
+    transition:
+      transform 0.18s var(--ease),
+      color 0.15s;
+  }
+  .zia-ai-onb-card:hover > .zia-ai-svg {
+    color: var(--fg);
+    transform: rotate(-90deg) translateY(3px);
+  }
+  .zia-ai-onb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .zia-ai-onb-row .zia-ai-onb-tile {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+    box-shadow: none;
+  }
+  .zia-ai-onb-row > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .zia-ai-onb-row b {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+  .zia-ai-onb-row > div > span {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--mute);
+  }
+  .zia-ai-onb kbd {
+    font:
+      600 12px ui-monospace,
+      Menlo,
+      Consolas,
+      monospace;
+    padding: 1px 7px;
+    border-radius: calc(7px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background: var(--soft2);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+  }
+  .zia-ai-onb-callout {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: calc(16px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background: var(--soft);
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--mute);
+  }
+  .zia-ai-onb-callout .zia-ai-onb-tile {
+    width: 32px;
+    height: 32px;
+    border-radius: calc(10px * var(--zia-squircle-grow, 1));
+    --zia-ai-corner: var(--zia-squircle);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+    box-shadow: none;
+  }
+  .zia-ai-onb-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .zia-ai-onb-added {
+    text-align: center;
+  }
+  .zia-ai-onb-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .zia-ai-onb-nav:has(> :only-child) {
+    justify-content: center;
+  }
+  .zia-ai-onb .zia-ai-btn {
+    min-height: 32px;
+    padding: 6px 17px;
+    font-size: 13px;
+    transition:
+      background-color 0.15s,
+      transform 0.12s var(--ease),
+      opacity 0.15s;
+  }
+  .zia-ai-onb .zia-ai-btn:active {
+    transform: scale(0.96);
+  }
+  .zia-ai-onb .zia-ai-btn[disabled] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .zia-ai-onb-ghost {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--mute);
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      transform 0.12s var(--ease);
+  }
+  .zia-ai-onb-ghost:hover {
+    color: var(--fg);
+    background: var(--hover);
+  }
+  .zia-ai-onb-ghost:active {
+    transform: scale(0.96);
+  }
+  .zia-ai-onb-check {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 2px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(145deg, #4fd99b, #2fbf86);
+    box-shadow: var(--zia-glass-edge);
+    animation:
+      zia-ai-onb-in 0.4s var(--ease) both,
+      zia-ai-pop-soft 0.5s 0.1s var(--ease) both;
+  }
+  .zia-ai-onb-check .zia-ai-svg {
+    width: 30px;
+    height: 30px;
+    stroke-width: 2;
+  }
+  .zia-ai-onb-check .zia-ai-svg path {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 20;
+    animation: zia-ai-draw 0.45s 0.3s var(--ease) forwards;
+  }
+  .zia-ai-onb-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    background: var(--soft);
+    color: var(--mute);
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .zia-ai-onb-status i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mute);
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .zia-ai-onb-status[data-kind="busy"] i {
+    animation: zia-ai-breathe 1s ease-in-out infinite;
+  }
+  .zia-ai-onb-status[data-kind="ok"] {
+    color: var(--fg);
+  }
+  .zia-ai-onb-status[data-kind="ok"] i {
+    background: #3fcf8e;
+    box-shadow: 0 0 0 4px rgba(63, 207, 142, 0.25);
+  }
+  .zia-ai-onb-status[data-kind="bad"] {
+    color: var(--fg);
+  }
+  .zia-ai-onb-status[data-kind="bad"] i {
+    background: var(--danger);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 22%, transparent);
+  }
+  .zia-ai-seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .zia-ai-seg .zia-ai-chip.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .zia-ai-found .zia-ai-chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+  }
+}
+

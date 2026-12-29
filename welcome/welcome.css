@@ -413,6 +413,39 @@ kbd > span, .w-key > span { position: static; display: block; text-box: trim-bot
 @keyframes bmw { 0%, 14% { width: 0; } 30%, 72% { width: 24cqw; } 88%, 100% { width: 0; } }
 @keyframes pgw { 0%, 14% { left: 39cqw; } 30%, 72% { left: 65cqw; } 88%, 100% { left: 39cqw; } }
 
+/* the AI sidebar sliding in beside the page (8s): the keys are pressed, the
+   page gives way, the question leaves its box as a bubble, and the answer
+   comes in line by line */
+.chat .w-side { width: 22cqw; }
+.chat .pp { left: 31cqw; right: 6cqw; top: 8cqw; bottom: 8cqw; border-radius: 2cqw; background: rgba(255,255,255,.05); box-shadow: inset 0 .18cqw 0 rgba(255,255,255,.045); animation: ch-page 8s var(--spring) infinite; }
+.chat .pp::before { content: ""; position: absolute; left: 3.6cqw; right: 6cqw; top: 4cqw; height: 3cqw; border-radius: 1cqw; background: rgba(255,255,255,.2); }
+.chat .pp::after { content: ""; position: absolute; left: 3.6cqw; right: 3.6cqw; top: 10cqw; height: 14cqw; border-radius: 1.6cqw; background: rgba(255,255,255,.1); }
+.chat .keys { left: 62.5cqw; top: 50%; translate: -50% -50%; z-index: 2; display: flex; gap: .8cqw; font-size: 3cqw; animation: ch-keys 8s var(--ease) infinite; }
+.chat .keys > * { position: static; }
+.chat .ai { right: 6cqw; top: 8cqw; bottom: 8cqw; width: 0; overflow: hidden; animation: ch-side 8s var(--spring) infinite; }
+.chat .ai .in { right: 0; top: 0; bottom: 0; width: 29cqw; }
+.chat .ask { right: 0; top: 2cqw; padding: 1.7cqw 2cqw; border-radius: 2.6cqw; corner-shape: superellipse(1.93); background: rgba(255,255,255,.15); animation: ch-ask 8s var(--ease) infinite; }
+.chat .ask u { position: static; display: block; width: 13cqw; height: 1.3cqw; border-radius: 1cqw; background: rgba(255,255,255,.65); }
+.chat .ans { left: 1cqw; right: 0; top: 10cqw; }
+.chat .ans svg { left: 0; top: 0; width: 3cqw; height: 3cqw; fill: #8fc0ff; animation: ch-spark 8s var(--ease) infinite; }
+.chat .ans u { left: 0; height: 1.3cqw; border-radius: 1cqw; background: rgba(255,255,255,.34); transform-origin: 0 50%; animation: ch-line 8s var(--ease) infinite both; }
+.chat .ans u:nth-of-type(1) { top: 5cqw; width: 24cqw; }
+.chat .ans u:nth-of-type(2) { top: 8cqw; width: 27cqw; animation-delay: .18s; }
+.chat .ans u:nth-of-type(3) { top: 11cqw; width: 22cqw; animation-delay: .36s; }
+.chat .ans u:nth-of-type(4) { top: 14cqw; width: 15cqw; animation-delay: .54s; }
+.chat .box { left: 0; right: 0; bottom: 0; height: 8.6cqw; border-radius: 3.6cqw; corner-shape: superellipse(1.93); background: rgba(255,255,255,.13);
+  box-shadow: inset 0 1px .75px -.5px rgba(255,255,255,.29), inset 0 -1px .75px -.5px rgba(255,255,255,.27), inset 0 .5cqw .4cqw -.35cqw rgba(255,255,255,.11), inset 0 -.5cqw .4cqw -.35cqw rgba(255,255,255,.085); }
+.chat .box .q { left: 2.2cqw; top: 3.6cqw; width: 13cqw; height: 1.3cqw; border-radius: 1cqw; background: rgba(255,255,255,.65); transform-origin: 0 50%; animation: ch-type 8s var(--ease) infinite; }
+.chat .box .go { right: 1.7cqw; top: 1.9cqw; width: 4.8cqw; height: 4.8cqw; border-radius: 50%; background: #8fc0ff; animation: ch-go 8s var(--ease) infinite; }
+@keyframes ch-keys { 0%, 4% { opacity: 0; scale: .9; } 8%, 12% { opacity: 1; scale: 1; } 14% { opacity: 1; scale: .94; } 22%, 100% { opacity: 0; scale: 1; } }
+@keyframes ch-page { 0%, 14% { right: 6cqw; } 26%, 90% { right: 37cqw; } 98%, 100% { right: 6cqw; } }
+@keyframes ch-side { 0%, 14% { width: 0; } 26%, 90% { width: 29cqw; } 98%, 100% { width: 0; } }
+@keyframes ch-type { 0%, 28% { transform: scaleX(0); opacity: 1; } 38%, 41% { transform: none; opacity: 1; } 43%, 100% { transform: none; opacity: 0; } }
+@keyframes ch-go { 0%, 39% { scale: 1; opacity: .55; } 41% { scale: .85; opacity: 1; } 45%, 100% { scale: 1; opacity: .55; } }
+@keyframes ch-ask { 0%, 41% { opacity: 0; transform: translateY(3cqw) scale(.94); } 47%, 100% { opacity: 1; transform: none; } }
+@keyframes ch-spark { 0%, 46% { opacity: 0; scale: .5; } 51% { opacity: 1; scale: 1.15; } 55%, 100% { opacity: 1; scale: 1; } }
+@keyframes ch-line { 0%, 53% { opacity: 0; transform: scaleX(0); } 62%, 100% { opacity: 1; transform: none; } }
+
 /* the toolbar's ink: a touch of each page's own colour */
 .ink .bar { left: 6cqw; right: 6cqw; top: 8cqw; height: 8.4cqw; border-radius: 2.4cqw 2.4cqw 0 0; display: flex; align-items: center; gap: 2.2cqw; padding-left: 3cqw; border-bottom: .15cqw solid rgba(0,0,0,.06); animation: ink-bg 9s var(--ease) infinite, ink-c 9s var(--ease) infinite; }
 .ink .bar > * { position: static; }

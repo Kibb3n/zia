@@ -19,7 +19,7 @@ A [Sine](https://github.com/CosmoCreeper/Sine) mod that reshapes Zen Browser fro
 </div>
 
 > [!IMPORTANT]
-> **Zia is no longer maintained.** v2.122.28 is the last release. It still installs and works with the Zen versions it was tested on, but future Zen updates may break it, and there won't be fixes. The code is [MIT licensed](LICENSE), so you're welcome to fork it.
+> This is a fork of [Zia by z1n-k](https://github.com/z1n-k/zia), which ended with v2.122.28. It adds an [AI sidebar](#chat-with-the-page) and carries on with fixes from there.
 
 ![Zia](https://raw.githubusercontent.com/z1n-k/zia/readme-images/hero.webp)
 
@@ -27,7 +27,7 @@ A [Sine](https://github.com/CosmoCreeper/Sine) mod that reshapes Zen Browser fro
 
 1. Install [Sine](https://github.com/CosmoCreeper/Sine).
 2. In Zen, open **Settings → Sine Mods**, and in Sine's settings turn on **installing JS from unofficial sources**.
-3. Paste `z1n-k/zia` into the box under the marketplace, then restart Zen.
+3. Paste `Kibb3n/zia` into the box under the marketplace, then restart Zen.
 
 Zia works with all three of Zen's layouts: **Sidebar and Top Toolbar**, **Only Sidebar** and **Collapsed Sidebar**. If Zia doesn't load, open `about:support` and click **Clear startup cache**.
 
@@ -166,6 +166,20 @@ Right-click a video and choose **Add to Multiview**. Up to four videos or live s
 
 ![Multiview with four videos](https://raw.githubusercontent.com/z1n-k/zia/readme-images/multiview-wall.webp)
 
+### Chat with the page
+
+Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens beside the page. Ask about it, summarize it, or drag in tabs, files and selected text. It works with Gemini, Claude, ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac.
+
+<details>
+<summary>Setting it up</summary>
+
+- A short guide helps you choose a model the first time you open it. Add more, or switch, from the name at its top.
+- Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. It only searches the web when you press the globe, unless you change **Web search**.
+- **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
+- It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.
+
+</details>
+
 ### And more
 
 - **Bookmarks and History** as a second sidebar beside the page.
@@ -226,6 +240,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | See-through compact sidebar | On |
 | Hide toolbar with sidebar out | Off |
 | Toolbar over the page | Off |
+| Hold Cmd/Ctrl for the sidebar | On |
 | **Address bar and new tabs** | — |
 | Zia address bar | On |
 | Zia address pop-up | On |
@@ -261,6 +276,28 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Auto picture-in-picture | Off |
 | Multiview | On |
 | Multiview icon colour | Zia blue |
+| **AI sidebar** | — |
+| AI sidebar | On |
+| Summarize by itself | YouTube videos only |
+| Attach the page | On |
+| Attach selected text | On |
+| Send with Enter | On |
+| Web search | Only with the globe on |
+| Search method | Sidebar's own (best) |
+| Search provider | Google |
+| Brave Search API key | Empty |
+| SearXNG address | Empty |
+| Sidebar colours | Match my Zen space |
+| Chat text size | Medium |
+| Button in the address bar | On |
+| Memory | Off |
+| Remember pages | On |
+| Chat history | On |
+| **Apple Intelligence** (macOS) | — |
+| Runs through | Automatic (best) |
+| Open AFM Server for me | Off |
+| AFM Server address | `http://127.0.0.1:11435/v1` |
+| AFM Server API key | Empty |
 | **Download names** | — |
 | Rename downloads with AI | Off |
 | AI service | Mistral AI |
@@ -270,8 +307,6 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Count this install | On |
 | **Welcome tour** | — |
 | Tour after updates | On |
-| Show the welcome tour | Off |
-| Show what's new | Off |
 
 </details>
 
@@ -304,7 +339,7 @@ Mostly as defaults, so a value you set yourself in `about:config` is kept. The e
 ## Good to know
 
 - Zia is tested on macOS, Windows and Linux, and looks its best in dark mode.
-- **Install count:** once a day, Zia downloads a tiny file from this repository so GitHub can count how many use it. Nothing about you or your browsing is sent, and there's no ID. Turn it off with **Count this install** in Zia Settings.
+- **Install count:** once a day, Zia downloads a tiny file from the original Zia repository so GitHub can count how many use it. Nothing about you or your browsing is sent, and there's no ID. Turn it off with **Count this install** in Zia Settings.
 - Other mods may conflict. If something looks off, turn them off and add them back one at a time.
 
 <details>
@@ -317,6 +352,6 @@ Zia follows your system's reduced motion setting. To let Zen animate anyway, add
 <details>
 <summary>For developers</summary>
 
-`zia.uc.js` and `chrome.css` are built from the parts in `src/js` and `src/css`, one file per feature. Edit the parts, then run `scripts/build.sh`. `scripts/build.sh --check` runs on every push.
+`zia.uc.js` and `chrome.css` are built from the parts in `src/js` and `src/css`, one file per feature, and the AI sidebar's two files in `ai-sidebar/` from `src/ai-sidebar`. Edit the parts, then run `scripts/build.sh`. `scripts/build.sh --check` runs on every push.
 
 </details>

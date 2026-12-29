@@ -394,6 +394,7 @@
     safely("watchDownloadDialog", watchDownloadDialog);
     ifOn("icon-picker", "addIconPicker", addIconPicker);
     safely("watchCompactTopRow", watchCompactTopRow);
+    safely("watchHoldToPeek", watchHoldToPeek);
     safely("watchOldIcons", watchOldIcons);
     safely("watchNewFolders", watchNewFolders);
     safely("watchReopenedFolders", watchReopenedFolders);
@@ -545,6 +546,7 @@
     safely("dressLibrary", dressLibrary);
     safely("clearLibraryBadgeSoon", clearLibraryBadgeSoon);
     safely("loadTidyDownloads", loadTidyDownloads);
+    safely("watchAiSidebar", watchAiSidebar);
     safely("watchLiquidGlass", watchLiquidGlass);
     safely("fixSettingsConditions", fixSettingsConditions);
     safely("watchInstallCount", watchInstallCount);

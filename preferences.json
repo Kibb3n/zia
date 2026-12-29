@@ -465,6 +465,13 @@
     ]
   },
   {
+    "type": "checkbox",
+    "label": "Compact mode: hold Cmd/Ctrl for a second to bring the hidden sidebar out, till you let go",
+    "property": "zia.compact.hold-to-peek",
+    "defaultValue": true,
+    "since": "2.123.0"
+  },
+  {
     "type": "separator",
     "label": "Address bar and new tabs",
     "id": "zia-section-address"
@@ -868,6 +875,450 @@
       {
         "if": {
           "property": "zia.multiview",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "separator",
+    "label": "AI sidebar",
+    "id": "zia-section-ai-sidebar"
+  },
+  {
+    "type": "checkbox",
+    "label": "AI sidebar: chat with the page beside it, with Cmd/Ctrl+E",
+    "property": "zia.features.ai-sidebar",
+    "since": "2.123.0",
+    "defaultValue": true
+  },
+  {
+    "type": "dropdown",
+    "label": "Summarize pages by itself",
+    "property": "mod.dia-sidebar.autosummarize",
+    "defaultValue": "youtube",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "YouTube videos only",
+        "value": "youtube"
+      },
+      {
+        "label": "Every page",
+        "value": "true"
+      },
+      {
+        "label": "Never",
+        "value": "false"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Attach the current page",
+    "property": "mod.dia-sidebar.attachpage",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Attach text selected on the page",
+    "property": "mod.dia-sidebar.attachselection",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Send with Enter (off: Cmd/Ctrl+Enter sends)",
+    "property": "mod.dia-sidebar.entersends",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "label": "Web search (automatic: Gemini and Claude decide)",
+    "property": "mod.dia-sidebar.websearch",
+    "defaultValue": "manual",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Only with the globe on",
+        "value": "manual"
+      },
+      {
+        "label": "Automatic",
+        "value": "auto"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "label": "Search method (the model's own: Gemini and Claude only)",
+    "property": "mod.dia-sidebar.searchmode",
+    "defaultValue": "own",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Sidebar's own (best)",
+        "value": "own"
+      },
+      {
+        "label": "Model's own",
+        "value": "builtin"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "label": "Search provider (the others you've set up are backups)",
+    "property": "mod.dia-sidebar.searchengine",
+    "defaultValue": "google",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Google",
+        "value": "google"
+      },
+      {
+        "label": "DuckDuckGo",
+        "value": "duckduckgo"
+      },
+      {
+        "label": "Brave Search",
+        "value": "brave"
+      },
+      {
+        "label": "SearXNG",
+        "value": "searxng"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "string",
+    "label": "Brave Search API key",
+    "property": "mod.dia-sidebar.searchkey",
+    "defaultValue": "",
+    "placeholder": "Optional",
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "mod.dia-sidebar.searchengine",
+          "value": "brave"
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  {
+    "type": "string",
+    "label": "SearXNG address",
+    "property": "mod.dia-sidebar.searxurl",
+    "defaultValue": "",
+    "placeholder": "Optional",
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "mod.dia-sidebar.searchengine",
+          "value": "searxng"
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  {
+    "type": "dropdown",
+    "label": "Colours",
+    "property": "mod.dia-sidebar.accent",
+    "defaultValue": "space",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Match my Zen space",
+        "value": "space"
+      },
+      {
+        "label": "Neutral",
+        "value": "neutral"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "label": "Text size",
+    "property": "mod.dia-sidebar.textsize",
+    "defaultValue": "medium",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Small",
+        "value": "small"
+      },
+      {
+        "label": "Medium",
+        "value": "medium"
+      },
+      {
+        "label": "Large",
+        "value": "large"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Chat button in the address bar",
+    "property": "mod.dia-sidebar.urlbarbutton",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Remember things about me (what you tell it, and pages you spend time on; kept on this computer)",
+    "property": "mod.dia-sidebar.memory",
+    "defaultValue": false,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Remember pages I spend time on (never banking, health, email, sign-in pages or private windows)",
+    "property": "mod.dia-sidebar.memorypages",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "mod.dia-sidebar.memory",
+          "value": true
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  {
+    "type": "checkbox",
+    "label": "Save chat history on this computer",
+    "property": "mod.dia-sidebar.history",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Run the setup guide again (removes the models you added; it asks first)",
+    "property": "mod.dia-sidebar.rerunsetup",
+    "defaultValue": false,
+    "button": "Run…",
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "separator",
+    "label": "Apple Intelligence",
+    "id": "zia-section-apple-intelligence",
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "label": "Runs through (automatic: macOS 27's own, or else AFM Server)",
+    "property": "mod.dia-sidebar.appleengine",
+    "defaultValue": "auto",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "Automatic (best)",
+        "value": "auto"
+      },
+      {
+        "label": "AFM Server",
+        "value": "afm"
+      }
+    ],
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Let the sidebar open AFM Server when it's needed (off: it tells you when it isn't running; best is to add it to your login items)",
+    "property": "mod.dia-sidebar.openafm",
+    "defaultValue": false,
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "string",
+    "label": "AFM Server address",
+    "property": "mod.dia-sidebar.server",
+    "defaultValue": "http://127.0.0.1:11435/v1",
+    "placeholder": "http://127.0.0.1:11435/v1",
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "string",
+    "label": "AFM Server API key",
+    "property": "mod.dia-sidebar.apikey",
+    "defaultValue": "",
+    "placeholder": "Only if it asks for one",
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
           "value": true
         }
       }
@@ -1399,12 +1850,14 @@
     "type": "checkbox",
     "label": "Show the welcome tour again (turns itself back off)",
     "property": "zia.welcome.again",
-    "defaultValue": false
+    "defaultValue": false,
+    "button": "Show…"
   },
   {
     "type": "checkbox",
     "label": "Show what's new in this version again (turns itself back off)",
     "property": "zia.welcome.whats-new-again",
-    "defaultValue": false
+    "defaultValue": false,
+    "button": "Show…"
   }
 ]

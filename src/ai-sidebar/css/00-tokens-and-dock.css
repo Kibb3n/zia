@@ -1,0 +1,182 @@
+/* ---------- AI sidebar: its colours, taken from Zia's, and the dock itself. These parts build ai-sidebar/ai-sidebar.css, a
+   sheet of its own that is only loaded while the sidebar is on (28w-ai-sidebar.js). ---------- */
+#zia-ai-dock {
+  /* Zia's own inks and fills (00-variables.css), so the sidebar sits in the window as the tabs do and turns light with a
+     light space. The space's colour is only for what's on or live. */
+  color-scheme: dark;
+  --fg: var(--zia-sidebar-ink, var(--toolbar-color, #f2f2f4));
+  --tint: var(--zen-primary-color, #6b7cff);
+  /* (its hue at one lightness, so a space nearly black or white still gives a colour that reads) */
+  --accent: light-dark(oklch(from var(--tint) 0.52 min(c, 0.17) h), oklch(from var(--tint) 0.78 min(c, 0.12) h));
+  --on-accent: light-dark(#ffffff, #101010);
+  --danger: light-dark(#d93036, #ff7a7f);
+  --fill: var(--zia-essential-bg);
+  --fill-hover: color-mix(in srgb, var(--fg) 7%, var(--fill));
+  --hover: var(--zia-tab-hover-bg);
+  --card: color-mix(in srgb, var(--fg) 7%, transparent);
+  --soft: color-mix(in srgb, var(--fg) 6%, transparent);
+  --soft2: color-mix(in srgb, var(--fg) 11%, transparent);
+  --mute: color-mix(in srgb, var(--fg) 58%, transparent);
+  /* (not --zia-separator, which follows the site's colour, not the space's) */
+  --line: color-mix(in srgb, var(--fg) 10%, transparent);
+  /* menus and cards over the chat: the same card as Zia's hover cards */
+  --pop: var(--zia-tab-card-bg);
+  --panel: var(--zia-tab-card-bg);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Zia's glass: its edge on whatever is raised, and the lift under what floats. With the glass off the edges are empty
+     (27b-glass-off.css), and a hairline draws them instead. */
+  --edge: var(--zia-glass-edge), var(--hair);
+  --edge-pop: var(--zia-glass-edge-lit), var(--hair), var(--zia-glass-pop-lift);
+  --hair: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 16%, transparent);
+  @media -moz-pref("zia.glass") {
+    --hair: 0 0 transparent;
+  }
+  :root[zia-light] & {
+    color-scheme: light;
+  }
+  &[data-accent="neutral"] {
+    --tint: light-dark(#5b6b86, #b8c4d9);
+  }
+  /* Every corner is round unless its rule names Zia's squircle (applied by 32-ai-sidebar.css, as Zia's own sheet has the
+     last word on corners) */
+  & * {
+    --zia-ai-corner: initial;
+  }
+  /* a real sidebar: an in-flow flex item next to the tab box, styled like Zen's own page card */
+  /* The dock's height comes only from its row (align-self: stretch), never from its content. Without "contain: size" the
+     chat's content height leaks into Zen's #zen-tabbox-wrapper (min-height: auto), the dock grows taller than the window,
+     the composer is pushed off-screen and neither the chat nor the History/Skills lists can scroll. */
+  position: relative;
+  flex: 0 0 var(--zia-ai-w, 400px);
+  width: var(--zia-ai-w, 400px);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  align-self: stretch;
+  contain: size;
+  margin-inline-start: var(--zia-card-gap, 6px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* No paint of its own: like Zen's tab sidebar, the sidebar is transparent over the space's own background, so it is exactly
+     the colour of the space (gradient and all) and follows each space and light/dark. Only the neutral colour option, and the
+     floating fallback (which overlays the page), get a solid panel. */
+  color: var(--fg);
+  background: transparent;
+  font:
+    var(--zia-ai-fs, 14px)/1.6 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  border-radius: calc(var(--zen-native-inner-radius, 12px) / var(--zen-squircle-value, 1));
+  box-shadow: none;
+  &[data-accent="neutral"],
+  &.zia-ai-float {
+    background: var(--panel);
+    box-shadow: var(--edge);
+  }
+  &[hidden] {
+    display: none;
+  }
+  &[data-side="left"] {
+    margin-inline-start: 0;
+    margin-inline-end: var(--zia-card-gap, 6px);
+  }
+  &.zia-ai-float {
+    position: fixed;
+    top: 80px;
+    right: 8px;
+    bottom: 8px;
+    margin: 0;
+    z-index: 2147483000;
+    flex: none;
+  }
+  /* Stays visible in normal fullscreen (F11 / macOS). Hidden only when a page itself goes fullscreen (a video, say). */
+  :root[inDOMFullscreen="true"] & {
+    display: none;
+  }
+  &.zia-ai-resizing {
+    user-select: none;
+  }
+  &.zia-ai-resizing * {
+    pointer-events: none;
+  }
+  &.zia-ai-resizing .zia-ai-grip {
+    pointer-events: auto;
+  }
+
+  .zia-ai-grip {
+    position: absolute;
+    left: calc(-1 * var(--zia-card-gap, 6px) - 2px);
+    top: 10px;
+    bottom: 10px;
+    width: calc(var(--zia-card-gap, 6px) + 6px);
+    cursor: col-resize;
+    z-index: 6;
+  }
+  &[data-side="left"] .zia-ai-grip {
+    left: auto;
+    right: calc(-1 * var(--zia-card-gap, 6px) - 2px);
+  }
+  .zia-ai-grip::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    border-radius: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .zia-ai-grip:hover::after,
+  &.zia-ai-resizing .zia-ai-grip::after {
+    opacity: 0.5;
+  }
+
+  .zia-ai-panels {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: inherit;
+    overflow: hidden;
+  }
+  .zia-ai-panel {
+    flex: 1 1 0%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .zia-ai-panel[hidden] {
+    display: none;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  /* (keyboard only: a click shows its press, not a ring) */
+  :is(button, a, [tabindex]):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 1px;
+  }
+  .zia-ai-svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  .zia-ai-svg-fill {
+    fill: currentColor;
+    stroke: none;
+  }
+}
+

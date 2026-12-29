@@ -35,7 +35,10 @@
             ? Services.prefs.getBoolPref(property, entry?.defaultValue ?? false)
             : kind === "number"
               ? Services.prefs.getIntPref(property, 0)
-              : Services.prefs.getStringPref(property, entry?.defaultValue ?? "");
+              : // (one saved by an older version as an on/off, read as the choice of that name)
+                Services.prefs.getPrefType(property) === Services.prefs.PREF_BOOL
+                ? String(Services.prefs.getBoolPref(property))
+                : Services.prefs.getStringPref(property, entry?.defaultValue ?? "");
       } catch (err) {
         values[property] = entry?.defaultValue ?? null;
       }
@@ -47,6 +50,11 @@
     const entry = list.find((one) => one.property === property && one.type !== "separator");
     if (!entry) {
       return;
+    }
+    // (saved before as another kind, which can't be written over)
+    const kind = entry.type === "checkbox" ? Services.prefs.PREF_BOOL : Services.prefs.PREF_STRING;
+    if (![kind, Services.prefs.PREF_INVALID].includes(Services.prefs.getPrefType(property))) {
+      Services.prefs.clearUserPref(property);
     }
     if (entry.type === "checkbox" && typeof value === "boolean") {
       Services.prefs.setBoolPref(property, value);
@@ -111,6 +119,7 @@
     "zia.compact.sidebar-blur": ["See-through compact sidebar", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.compact.hide-toolbar": ["Hide toolbar with sidebar out", "In compact mode, while the sidebar is showing."],
     "zia.compact.toolbar-over-page": ["Toolbar over the page", "The hidden toolbar fades in over the page. Off: it opens in the gap above, as Zen's does."],
+    "zia.compact.hold-to-peek": ["Hold Cmd/Ctrl for the sidebar", "In compact mode: held for a second, the hidden sidebar comes out till you let go."],
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
@@ -144,6 +153,27 @@
     "zia.pip.auto-on-tab-switch": ["Auto picture-in-picture", "A playing video pops out as you leave its tab. Firefox's own."],
     "zia.multiview": ["Multiview", "\"Add to Multiview\" on videos and tabs: one tab that grids up videos and streams."],
     "zia.multiview.icon-color": ["Multiview icon colour", ""],
+    "zia.features.ai-sidebar": ["AI sidebar", "Chat with the page beside it: Cmd/Ctrl+E, or the button in the address bar."],
+    "mod.dia-sidebar.autosummarize": ["Summarize by itself", "As the sidebar opens, and as you move on with it open."],
+    "mod.dia-sidebar.attachpage": ["Attach the page", "A question comes with the page you're on."],
+    "mod.dia-sidebar.attachselection": ["Attach selected text", ""],
+    "mod.dia-sidebar.entersends": ["Send with Enter", "Off: Cmd/Ctrl+Enter sends."],
+    "mod.dia-sidebar.websearch": ["Web search", "Automatic: Gemini and Claude decide."],
+    "mod.dia-sidebar.searchmode": ["Search method", "The model's own: Gemini and Claude only."],
+    "mod.dia-sidebar.searchengine": ["Search provider", "The others you've set up are backups."],
+    "mod.dia-sidebar.searchkey": ["Brave Search API key", ""],
+    "mod.dia-sidebar.searxurl": ["SearXNG address", ""],
+    "mod.dia-sidebar.accent": ["Sidebar colours", ""],
+    "mod.dia-sidebar.textsize": ["Chat text size", ""],
+    "mod.dia-sidebar.urlbarbutton": ["Button in the address bar", ""],
+    "mod.dia-sidebar.memory": ["Memory", "What you tell it about yourself, and pages you spend time on. Kept on this computer."],
+    "mod.dia-sidebar.memorypages": ["Remember pages", "Ones you spend time on. Never banking, health, email, sign-in pages or private windows."],
+    "mod.dia-sidebar.history": ["Chat history", "Kept on this computer."],
+    "mod.dia-sidebar.rerunsetup": ["Setup guide", "Runs it again and removes the models you added. It asks first."],
+    "mod.dia-sidebar.appleengine": ["Runs through", "Automatic: macOS 27's own, or else AFM Server."],
+    "mod.dia-sidebar.openafm": ["Open AFM Server for me", "When it's needed and isn't running. Better: add it to your login items, so it's always there."],
+    "mod.dia-sidebar.server": ["AFM Server address", ""],
+    "mod.dia-sidebar.apikey": ["AFM Server API key", ""],
     "zia.features.tidy-downloads": ["Rename downloads with AI", "Finished downloads get clear names, with an undo. Restart after turning on."],
     "extensions.downloads.ai_provider": ["AI service", ""],
     "extensions.downloads.mistral_api_key": ["Mistral API key", ""],
@@ -164,8 +194,8 @@
     "extensions.downloads.enable_debug": ["Renaming log", ""],
     "zia.install-count": ["Count this install", "Once a day, with nothing about you or your browsing. Helps show how many use Zia."],
     "zia.welcome.show": ["Tour after updates", "Shows the welcome tour when an update brings something new."],
-    "zia.welcome.again": ["Show the welcome tour", "Turns itself back off."],
-    "zia.welcome.whats-new-again": ["Show what's new", "For this version. Turns itself back off."],
+    "zia.welcome.again": ["Welcome tour", ""],
+    "zia.welcome.whats-new-again": ["What's new", "In this version."],
   };
   function settingName(entry) {
     const [name, detail] = SETTING_NAMES[entry.property] || [];
@@ -313,7 +343,13 @@
         make("div", "zia-set-desc", text, detail);
       }
       let control;
-      if (entry.type === "checkbox") {
+      if (entry.button) {
+        // (something to do rather than a setting: its pref is only the way to ask for it, and
+        // turns itself back off)
+        control = make("button", "zia-set-button", row, entry.button);
+        control.type = "button";
+        control.addEventListener("click", () => writeSetting(list, entry.property, true));
+      } else if (entry.type === "checkbox") {
         control = make("button", "zia-set-switch", row);
         control.type = "button";
         control.setAttribute("role", "switch");
@@ -329,7 +365,7 @@
       } else if (entry.type === "string") {
         control = make("input", "zia-set-field", row);
         // (an API key is a secret: not shown as it's typed or read off the screen)
-        control.type = /api_key/i.test(entry.property) ? "password" : "text";
+        control.type = /api_?key|searchkey/i.test(entry.property) ? "password" : "text";
         control.placeholder = entry.placeholder || "";
         control.spellcheck = false;
         control.setAttribute("autocomplete", "off");
@@ -370,6 +406,9 @@
       values = settingValues(list);
       for (const one of rows) {
         const value = values[one.entry.property];
+        if (one.entry.button) {
+          continue;
+        }
         if (one.entry.type === "checkbox") {
           one.control.setAttribute("aria-checked", String(!!value));
           continue;

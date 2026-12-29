@@ -4,7 +4,26 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.123.0] — 2026-12-29
+
+### Added
+
+- AI sidebar: chat with the page beside it, with Cmd/Ctrl+E or the button in the address bar. Zen AI
+  Sidebar is part of Zia now, drawn in its colours, corners and glass. It works with Gemini, Claude,
+  ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac, and has
+  a switch and settings of its own in Zia's. Models, chats and memory from Zen AI Sidebar carry
+  over; with both installed, Zia's is the one that runs.
+- Compact mode: hold Cmd/Ctrl for a second and the hidden sidebar comes out, till you let go
+  ("Hold Cmd/Ctrl for the sidebar" in Zia's settings).
+- The welcome tour shows the AI sidebar.
+
+### Changed
+
+- AFM Server is no longer opened by itself for Apple Intelligence. When it's needed and isn't
+  running, the sidebar says so, opens it if you ask, and shows how to add it to your login items.
+  "Open AFM Server for me" brings the old way back. macOS 27's own server needs none of this.
+- Zia Settings: each section is a card, with its controls lined up down the right, and things to do
+  (the welcome tour, say) are buttons. Zia's list in Sine's settings has the same look.
 
 ### Fixed
 

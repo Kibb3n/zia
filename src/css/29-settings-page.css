@@ -1,20 +1,25 @@
 /* Zia Settings (zia.uc.js, 28u-settings-page.js), drawn as Zia draws the sidebar and its
    cards: the card as a hover card (its colour, squircle and glass edge), the sections down
-   the side as tabs (the one in view lit as the selected tab), the settings as tab rows,
-   the search and fields as the Library's, and the switches as the Library's. Light spaces
+   the side as tabs (the one in view lit as the selected tab), and each section's settings
+   in a card of their own beside them, a hairline between the rows, the name on the left and
+   its control on the right (as in the AI sidebar's settings; sine-settings.css draws Sine's
+   own list the same). The search is the Library's, and so are the switches. Light spaces
    follow, from the same tokens (23-light-spaces.css). The window dims behind it as for
    the welcome tour (19-welcome.css). */
 #zia-settings {
   --zia-set-ink: var(--zia-sidebar-ink, rgb(255, 255, 255));
   --zia-set-dim: color-mix(in srgb, var(--zia-set-ink) 55%, transparent);
+  --zia-set-line: color-mix(in srgb, var(--zia-set-ink) 10%, transparent);
   --zia-set-field: rgba(0, 0, 0, 0.16);
   --zia-set-blue: rgb(10, 132, 255);
+  --zia-set-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='rgba(255,255,255,0.6)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color: var(--zia-set-ink);
   font-size: var(--zia-text-size);
   font-weight: var(--zia-tab-weight);
 
   :root[zia-light] & {
     --zia-set-field: rgba(0, 0, 0, 0.05);
+    --zia-set-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='rgba(0,0,0,0.5)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 
   & * {
@@ -70,7 +75,7 @@
     align-items: center;
     gap: 10px;
     padding: 12px 12px 12px 18px;
-    border-bottom: 1px solid var(--zia-separator);
+    border-bottom: 1px solid var(--zia-set-line);
   }
 
   & .zia-set-title {
@@ -166,7 +171,7 @@
     gap: 2px;
     overflow-y: auto;
     scrollbar-width: none;
-    border-inline-end: 1px solid var(--zia-separator);
+    border-inline-end: 1px solid var(--zia-set-line);
   }
 
   & .zia-set-nav-item {
@@ -211,46 +216,62 @@
     flex: 1;
     min-width: 0;
     overflow-y: auto;
-    padding: 2px 10px 20px;
+    padding: 0 18px 22px;
     scroll-behavior: smooth;
     scrollbar-width: thin;
   }
 
   & .zia-set-section {
-    padding-top: 14px;
+    padding-top: 18px;
   }
 
   & .zia-set-section-title {
-    padding: 0 12px 6px;
-    font-weight: 600;
+    padding: 0 2px 7px;
+    font-size: 0.9em;
     color: var(--zia-set-dim);
   }
 
-  /* each setting a tab row: its hover, its corners */
+  & .zia-set-group {
+    border-radius: calc(10px * var(--zia-squircle-grow));
+    corner-shape: var(--zia-squircle);
+    background: color-mix(in srgb, var(--zia-set-ink) 5%, transparent);
+    box-shadow: var(--zia-glass-edge);
+    overflow: clip;
+  }
+
+  @media not -moz-pref("zia.glass") {
+    & .zia-set-group {
+      box-shadow: inset 0 0 0 1px var(--zia-set-line);
+    }
+  }
+
   & .zia-set-row {
     display: flex;
     align-items: center;
     gap: 16px;
-    min-height: var(--zia-tab-height);
-    padding: 8px 12px;
-    border-radius: calc(var(--zia-tab-radius) * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle);
+    min-height: 48px;
+    padding: 7px 14px;
+
+    /* (between the rows that show, not over the first of them) */
+    &:not([hidden]) ~ &:not([hidden]) {
+      border-top: 1px solid var(--zia-set-line);
+    }
 
     &:has(.zia-set-switch) {
       cursor: pointer;
-    }
 
-    &:hover {
-      background: var(--zia-tab-hover-bg);
+      &:hover {
+        background: color-mix(in srgb, var(--zia-set-ink) 4%, transparent);
+      }
     }
 
     /* a setting that belongs to the one above it, set in a step */
     &.sub {
-      margin-inline-start: 14px;
+      padding-inline-start: 28px;
     }
 
     /* found by search, though what it belongs to is off */
-    &.off {
+    &.off > * {
       opacity: 0.5;
     }
   }
@@ -322,32 +343,56 @@
     }
   }
 
-  /* the Library's field (Zen's own field look taken off, as for the search) */
+  /* fields and choices, one width, so their edges line up down the card (Zen's own field
+     look taken off, as for the search) */
   & :is(.zia-set-select, .zia-set-field) {
     flex: none;
-    height: 28px;
+    width: 220px;
+    height: 32px;
     min-height: 0 !important;
     margin: 0 !important;
     border: 0 !important;
-    border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow)) !important;
+    border-radius: calc(8px * var(--zia-squircle-grow)) !important;
     corner-shape: var(--zia-squircle);
-    padding: 0 10px !important;
+    padding: 0 12px !important;
+    color: inherit !important;
+    font-weight: inherit !important;
     background: var(--zia-set-field) !important;
-    box-shadow: none !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zia-set-ink) 14%, transparent) !important;
     outline: none !important;
     appearance: none !important;
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--zia-set-blue) 80%, transparent) !important;
+    }
   }
 
   & .zia-set-select {
-    max-width: 220px;
     cursor: pointer;
+    text-overflow: ellipsis;
+    padding-inline-end: 28px !important;
+    background: var(--zia-set-field) var(--zia-set-chevron) no-repeat right 11px center / 9px !important;
   }
 
-  & .zia-set-field {
-    width: 220px;
+  & .zia-set-field::placeholder {
+    color: var(--zia-set-dim);
+  }
 
-    &::placeholder {
-      color: var(--zia-set-dim);
+  /* something to do, not a setting */
+  & .zia-set-button {
+    appearance: none;
+    border: 0;
+    flex: none;
+    height: 30px;
+    padding: 0 16px;
+    border-radius: calc(8px * var(--zia-squircle-grow));
+    corner-shape: var(--zia-squircle);
+    background: var(--zia-essential-bg);
+    box-shadow: var(--zia-glass-edge);
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--zia-set-ink) 7%, var(--zia-essential-bg));
     }
   }
 

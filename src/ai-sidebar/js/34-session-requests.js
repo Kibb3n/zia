@@ -1,0 +1,525 @@
+    // ----- offering a web search, sparingly -----
+    // At most once every 4 messages; "Not now" backs off for 8 more, and twice ends it for this chat; never once you've turned
+    // the globe off yourself in this chat, and never for skills.
+    let webOfferAt = -99,
+      webNoThanks = 0,
+      webTurnedOff = false;
+    function offerWeb(u, answer, flagged) {
+      if (u.fromSkill || webTurnedOff || webNoThanks >= 2) {
+        return false;
+      }
+      const turn = convo.filter((m) => m.role === "user").length;
+      if (turn - webOfferAt < (webNoThanks ? 8 : 4)) {
+        return false;
+      }
+      if (!webWouldHelp(u.label || u.content, answer, flagged)) {
+        return false;
+      }
+      webOfferAt = turn;
+      return true;
+    }
+    function webOffer(block, u) {
+      const row = h(
+        "div",
+        { className: "zia-ai-weboffer" },
+        icon("globe"),
+        h("span", { className: "zia-ai-weboffer-text", textContent: "Might need the web" }),
+        h("button", {
+          className: "zia-ai-weboffer-go",
+          type: "button",
+          textContent: "Search the web",
+          title: "Answer this again with a web search (just for this message)",
+          onclick: () => {
+            if (busy) {
+              return;
+            }
+            u.web = true; // this message only: the globe stays as it was
+            regenerate();
+          },
+        }),
+        h("button", {
+          className: "zia-ai-mini",
+          type: "button",
+          textContent: "Not now",
+          onclick: () => {
+            webNoThanks++;
+            row.remove();
+          },
+        })
+      );
+      return row;
+    }
+
+    // ----- request building -----
+    // what to look for in a long page or attachment: the request, and for a short follow-up ("and for kids?") the question before it too
+    const focusOf = (m) => {
+      const q = m?.content || "";
+      if (m?.fromSkill || ftokens(q).length >= 4) {
+        return q;
+      }
+      const i = convo.indexOf(m),
+        prev = i > 0 ? [...convo.slice(0, i)].reverse().find((x) => x.role === "user" && !x.fromSkill) : null;
+      return prev ? q + " " + prev.content.slice(0, 300) : q;
+    };
+    // the page text fitted to the model in use, around what was asked (cached per size and question)
+    function pageCtx(query = "") {
+      const size = chunkSize(),
+        key = size + "|" + query;
+      if (page.text.length <= size) {
+        return page.text;
+      }
+      page.ctx = page.ctx || {};
+      try {
+        return (page.ctx[key] ??= fitPage(page.text, size, query));
+      } catch {
+        return page.text.slice(0, size);
+      }
+    }
+    const hasText = (r) => r.kind !== "image" && !sendsRaw(r) && !r.loading && !r.pageSource && !!(r.text || "").trim();
+    // What's attached to this message. Apple's model only gets the newest message (the rest as a short transcript), so a follow-up about
+    // tabs or files sent a message or two ago ("which one is lighter?") has to bring them along again.
+    function attachedTo(m) {
+      const own = (m?.refs || []).filter((r) => hasText(r) || (r.kind === "image" && canSeeFiles()));
+      if (own.length || provider() !== "apple" || !m || m.manage) {
+        return own;
+      }
+      const i = convo.indexOf(m),
+        before = convo
+          .slice(Math.max(0, (i < 0 ? convo.length : i) - 4), i < 0 ? undefined : i)
+          .reverse()
+          .filter((x) => x.role === "user");
+      for (const [k, u] of before.entries()) {
+        const had = (u.refs || []).filter((r) => hasText(r) || (k === 0 && r.kind === "image" && canSeeFiles()));
+        if (!had.length) {
+          continue;
+        }
+        const texts = had.filter(hasText);
+        if (
+          !texts.length ||
+          aboutPage(
+            m.label || m.content,
+            { url: "", title: texts.map((r) => r.label || "").join(" "), text: texts.map((r) => r.text).join("\n") },
+            false
+          ).about
+        ) {
+          return had;
+        }
+        return [];
+      }
+      return [];
+    }
+    const refHead = (r) =>
+      r.kind === "tab"
+        ? `ANOTHER TAB THE USER ATTACHED (${r.label || "tab"})`
+        : r.kind === "clip"
+          ? "TEXT THE USER PASTED IN"
+          : r.kind === "file" || r.kind === "pdf"
+            ? `FILE THE USER ATTACHED (${r.label})`
+            : "TEXT THE USER SELECTED ON THE PAGE";
+    const sendsRaw = (r) => (r.kind === "image" && canSeeFiles()) || (r.kind === "pdf" && rawPdf()); // sent as image/document blocks
+    // the text a user turn carries: the request, @format hints, attached tabs/files/selections, tab list
+    // newest: this is the message being answered (earlier ones are history)
+    function userText(m, newest, fitCap = 3600) {
+      const apple = provider() === "apple";
+      let t =
+        apple && (m.fromSkill || m.content === DEFAULT_PROMPT || m.content === pref("prompt", DEFAULT_PROMPT))
+          ? chatty(m.content)
+          : m.content;
+      const fm = (m.formats || []).map((id) => FORMATS.find((f) => f.id === id)?.prompt).filter(Boolean);
+      if (fm.length) {
+        t += "\n\n" + fm.join(" ");
+      }
+      // The page you're on (re-read just before this message) goes with the newest message only, and on Apple in a block of its own.
+      // Tabs and files share the room, and one that's longer than its share is cut to the passages about the question: each used to be
+      // cut to its first 2,000 characters on Apple (8,000 elsewhere), and with three attached the last one could vanish.
+      const whole = wholePageTask(m),
+        rewrite = isWriting(m),
+        look =
+          focusOf(m) +
+          (newest ? "" : " " + ([...convo].reverse().find((x) => x.role === "user")?.content || "").slice(0, 300));
+      const fitDoc = (r, cap) => {
+        const text = r.text || "";
+        if (text.length <= cap) {
+          return text;
+        }
+        if (rewrite && !r.pageSource) {
+          return text.slice(0, cap) + "\n[…the rest was too long to include]";
+        } // text to translate or rewrite stays in one piece
+        const notes =
+          newest && r.notes?.q === m.content
+            ? `Notes from reading all of it: ${r.notes.text}\n\nPassages from it:\n`
+            : "";
+        return notes + fitPage(text, Math.max(200, cap - notes.length), whole ? "" : look);
+      };
+      if (!apple && newest && !m.pageSkipped) {
+        for (const r of (m.refs || []).filter((x) => x.pageSource && !x.loading)) {
+          t += `\n\n=== THE PAGE THE USER IS VIEWING, AS IT IS RIGHT NOW (${r.label || "page"}) ===\n${fitDoc(r, chunkSize())}`;
+        }
+      }
+      const docs = newest ? attachedTo(m).filter(hasText) : (m.refs || []).filter(hasText);
+      const room = apple ? fitCap - t.length - docs.length * 90 : isNative() ? 160000 : 28000,
+        share = shareOut(
+          docs.map((r) => r.text.length),
+          room
+        );
+      docs.forEach((r, i) => {
+        t += `\n\n=== ${refHead(r)} ===\n${fitDoc(r, share[i])}`;
+      });
+      if (m.manage && newest) {
+        t += `\n\n=== OPEN TABS ===\n${tabListText(tabSnap)}\n\n${TABS_PROTOCOL}`;
+      }
+      // Keep a pile of attachments from overwhelming the small on-device context window.
+      return apple && t.length > fitCap
+        ? t.slice(0, fitCap - 40) + "\n[…additional request or attachment text omitted]"
+        : t;
+    }
+    // What Memory knows about you goes with the instructions: used when it matters to the request, never brought up for its own sake.
+    // (The on-device model gets the short version: its window is small.)
+    const memNote = (apple) =>
+      !memFacts
+        ? ""
+        : apple
+          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nUse this only when it matters to the request, and don't mention it.`
+          : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
+            "Use them only when they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
+    const memWork = () =>
+      memPages ? " The pages from the user's memory listed above are material you can use too." : "";
+    // Every request is rebuilt from scratch. Cloud/large models get real multi-turn history, with the page (as it is right now) in the
+    // newest message. Apple's tiny on-device model ignores history, so it gets one flattened turn.
+    // soft: a second try after Apple's safety filter refused a harmless request. The same request goes out with less around it
+    // (no earlier chat, only the passages of the page that matter, a neutral framing), since what trips the filter is usually
+    // something on the page (a news story, a crime novel) rather than the question.
+    function buildRequest(resuming, webCtx, deep, lead, queryHint = "", soft = false, tight = false) {
+      const lastU = [...convo].reverse().find((m) => m.role === "user");
+      const firstU = convo.find((m) => m.role === "user");
+      const firstTurn = lastU === firstU;
+      const apple = provider() === "apple";
+      // (on Apple the page has its own block with every message: follow-ups used to get a quarter of the room the first one had)
+      const includePage = !!(
+        page &&
+        !page.none &&
+        !lastU?.pageSkipped &&
+        (firstTurn
+          ? lastU?.pageContext !== false
+          : !pageRefPromoted || (apple && (lastU?.refs || []).some((r) => r.pageSource)))
+      );
+      const whole = wholePageTask(lastU || { content: "" }),
+        look = focusOf(lastU);
+      const req = lastU?.content || pref("prompt", DEFAULT_PROMPT);
+      const noWebNote =
+        "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. " +
+        "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
+      const webDownNote =
+        "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
+      // when a sentence was already said before researching, the answer carries on from it
+      const leadNote = lead
+        ? `\n\nYou have already started this reply by telling the user: “${lead}” Carry straight on from there with what you found. Don't repeat that sentence or greet them again.`
+        : "";
+      // On YouTube every transcript line is prefixed with its [mm:ss] stamp (so "Key moments" can cite
+      // times). For anything not about timing, strip them so the model doesn't echo them.
+      const unstamp = (t) =>
+        includePage && page?.youtube && !/\btimestamp|\bmoment|\bchapter|time ?code|mm:ss|\bjump to\b/i.test(req)
+          ? t
+              .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/gm, "")
+              .replace(/ \(each line is prefixed with its \[mm:ss\] timestamp\)/, "")
+          : t;
+      const ctx = includePage && !apple ? unstamp(pageCtx(whole ? "" : look)) : "";
+      const pageOn = !!(
+        page &&
+        !page.none &&
+        !lastU?.pageSkipped &&
+        (includePage || (lastU?.refs || []).some((r) => r.pageSource))
+      );
+      const kind = pageOn ? pageKind(page) : "",
+        puzzle = kind === "puzzle";
+      const writing = isWriting(lastU);
+      // a game board on the page, worked out in code (letters placed, ruled out, still possible)
+      const game = !resuming && pageOn ? gameHints(page.text) : "";
+      // and which game it is (the Midi, not the Mini), said next to the page: the on-device model has it in its instructions instead
+      const which = !resuming && puzzle && !apple ? gameLine(page) : "";
+      const gameNote = game || which || puzzleFacts ? `(${[which, game, puzzleFacts].filter(Boolean).join(" ")})` : "";
+      // the page's links, most relevant to this request first. On the small model the links get their own share of the
+      // window: they used to sit after the page text and were cut off by its limit, so the model never saw them.
+      // (follow-up turns carry the page as its removable card instead, so the links stay for as long as the page does)
+      // (on the small model, the links of a puzzle, an inbox, a shop, a recipe or a job board are menus and other listings: noise in a
+      // small window; and a writing task doesn't need them)
+      const linksOn = !!(
+        pageOn &&
+        page.links?.length &&
+        !(
+          apple &&
+          (writing ||
+            ["puzzle", "mail", "product", "recipe", "job", "pdf", "album", "terms", "pr", "gdoc", "gsheet"].includes(
+              kind
+            ))
+        )
+      );
+      const linkTxt = linksOn
+        ? linksPrompt(page.links, req, apple ? (webCtx ? 420 : 760) : 7000, apple ? 8 : 40, apple)
+        : "";
+      // sums from a table, a table of the pages being compared, the clauses of a long document: worked out or found in code (see generate)
+      const workedOut = resuming
+        ? ""
+        : [
+            tableNote && `(${tableNote}. Use this result exactly as it is.)`,
+            compareNote &&
+              `(This comparison was made from each site's own data, and the user can already see it:\n${compareNote}\nDon't repeat it or make another table. Answer the question from it in a few sentences: how they differ in ways that matter, and who each one suits.)`,
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+      const pageBlock =
+        (includePage
+          ? `=== PAGE THE USER IS VIEWING ===\nTitle: ${page.title}\nURL: ${page.url}\n\n${ctx}${linkTxt}`
+          : linkTxt.trim()) +
+        (gameNote ? "\n\n" + gameNote : "") +
+        (!apple && kind === "terms" && page.text.length > chunkSize() ? "\n\n" + finePrint(page.text, 9000) : "") +
+        (!apple && workedOut ? "\n\n" + workedOut : "");
+      if (apple) {
+        const piece = resuming || webCtx || deep ? null : textToWorkOn(lastU, convo);
+        if (piece && piece.text.length <= 6000) {
+          const how = (lastU.formats || [])
+            .map((id) => FORMATS.find((f) => f.id === id)?.prompt)
+            .filter(Boolean)
+            .join(" ");
+          return {
+            system: EDIT_SYSTEM + EDIT_PLAIN,
+            pageBlock: "",
+            web: false,
+            evidence: null,
+            messages: [
+              { role: "user", content: `What to do: ${req}${how ? " " + how : ""}\n\nThe text:\n${piece.text}` },
+            ],
+          };
+        }
+        const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
+        const system =
+          systemPrompt() +
+          memNote(true) +
+          leadNote +
+          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebNote + memWork()) +
+          appleKindNote(kind, page, lastU) +
+          (soft
+            ? "\n\nThis is an ordinary, harmless request about a web page the user is reading. If the page touches on sensitive subjects, stay factual and neutral and simply help with what was asked."
+            : "");
+        const calc = resuming ? "" : calcHints(req);
+        const attached = attachedTo(lastU),
+          docs = attached.filter(hasText),
+          images = attached.filter((r) => r.kind === "image");
+        const units = resuming
+          ? ""
+          : unitHints(req, [pageOn ? page.text : "", ...docs.map((r) => r.text)].filter(Boolean)[0] || ""); // "in grams", "in km"
+        const scaled = resuming || !pageOn ? "" : recipeHints(req, page.text); // a recipe doubled, halved or made for N people
+        const fit = (text, limit) =>
+          text.length <= limit
+            ? text
+            : text.slice(0, Math.max(0, limit - 44)) + "\n[…context shortened for the on-device model]";
+        // A long earlier answer in the prompt gets said all over again before the new one. Only a request about that answer ("make it shorter",
+        // "what was the second point?") needs all of it; for anything else its opening is enough to know what was talked about.
+        const reworks = resuming || writing || ABOUT_ANSWER.test(req),
+          keep = (m, i, all) => (m.role === "user" ? 300 : reworks && i === all.length - 1 ? 900 : reworks ? 500 : 220);
+        const tfull = soft
+          ? ""
+          : upto
+              .slice(-4)
+              .map((m, i, all) => {
+                const t = m.label || m.content,
+                  n = keep(m, i, all);
+                return `${m.role === "user" ? "User" : "Assistant"}: ${t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + " […]" : t}`;
+              })
+              .join("\n");
+        // ONE budget for the whole prompt. Each part used to have its own character cap, and together they could fill most of
+        // the 4,096-token window and leave the answer no room. Now the parts start at their usual size and, if the total is
+        // still too big, the earlier chat shrinks first, then the search results, then the page, then the attachments.
+        // Tokens are counted with estTokens, which is fitted to Apple's own tokenizer. After a request turned out too long after all
+        // (tight), the retry is given a lot more room. A picture takes about 140 tokens, whatever its size.
+        const LIMIT = (tight ? 2100 : 2950) - images.length * 140;
+        // many linked pages: they are the material now, so they get most of the room and the page (mostly a list of links) less
+        let cap = webCtx?.many
+          ? { chat: 800, web: 5600, page: 1000, ask: 3600 }
+          : { chat: webCtx ? 1000 : 1600, web: 3400, page: (webCtx ? 2600 : 5600) * (soft ? 0.6 : 1), ask: 3600 };
+        const FLOOR = { chat: 300, web: webCtx?.many ? 3000 : 1200, page: webCtx?.many ? 600 : 900, ask: 1500 };
+        const docLen = docs.reduce((a, r) => a + r.text.length, 0);
+        if (docLen > 2000 && !webCtx?.many) {
+          // attached tabs and files: they and the page are equals, and share the room
+          const room = (webCtx ? 4200 : 8000) * (soft ? 0.6 : 1),
+            n = docs.length + (includePage ? 1 : 0),
+            each = room / n;
+          cap.page = includePage ? Math.max(1000, Math.round(each)) : 0;
+          cap.ask = Math.round(room - cap.page) + Math.min(1200, req.length);
+          FLOOR.ask = Math.min(cap.ask, 2400);
+        }
+        // what was found on the web for the last answer is still there for a question about it ("how did they record it?")
+        const lastSaid = upto.filter((m) => m.role === "assistant").at(-1),
+          earlierWeb =
+            webCtx || resuming || soft || writing || !lastSaid?.webText
+              ? ""
+              : lastSaid.content + "\n" + lastSaid.webText;
+        const pageText = !includePage
+          ? ""
+          : unstamp(puzzle ? leanBoard(page.text) : kind === "album" ? voiceOf(page.text, req) : page.text);
+        const head = (what) => `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}\n\n`;
+        const make = () => {
+          const transcript = tfull.length <= cap.chat ? tfull : "…" + tfull.slice(-cap.chat);
+          const limit = Math.max(FLOOR.page, cap.page - linkTxt.length);
+          let body = "";
+          if (includePage && deep) {
+            body = head(kind === "terms" ? "" : " (notes from reading all of it)") + deep;
+            const left = limit - body.length - 40; // room to spare: the passages about the question as well, word for word
+            if (!whole && kind !== "terms" && left > 700) {
+              body += "\n\nFrom the page itself:\n" + fitPage(pageText, left, look);
+            }
+          } else if (includePage) {
+            // a follow-up on a page that was read in full for an earlier question: those notes still help
+            const notes =
+              !soft && page.notes && page.notes.q !== req && pageText.length > limit
+                ? "\n\nNotes from reading the whole page for an earlier question:\n" +
+                  page.notes.text.slice(0, Math.round(limit * 0.22))
+                : "";
+            const room = Math.max(600, limit - 140 - notes.length);
+            body =
+              head("") +
+              fitPage(pageText, room, whole ? "" : look) +
+              (pageText.length > room && !whole && !puzzle
+                ? "\n(It's a long page: these are the parts that match the question.)"
+                : "") +
+              notes;
+          }
+          const pageContext = includePage ? fit(body, limit + 120) + linkTxt : linkTxt.trim();
+          const webContext = webCtx
+            ? fit(webCtx.text, cap.web)
+            : earlierWeb
+              ? "=== FOUND ON THE WEB FOR THE QUESTION BEFORE ===\n" +
+                fitPage(earlierWeb, Math.min(2200, cap.web), look)
+              : "";
+          const ask = resuming
+            ? "Continue your previous answer exactly where it stopped, without repeating it."
+            : userText(lastU || { content: req }, true, cap.ask);
+          const content =
+            (pageContext
+              ? (includePage
+                  ? "Use the web page below to respond to the user's request." +
+                    (effort() <= 1 ? " Be concise." : "") +
+                    "\n\n"
+                  : "") +
+                pageContext +
+                "\n\n"
+              : "") +
+            (memPages ? memPages + "\n\n" : "") +
+            (webContext ? webContext + "\n\n" : "") +
+            (transcript ? `=== CONVERSATION SO FAR ===\n${transcript}\n\n` : "") +
+            `=== REQUEST ===\n${ask}` +
+            (calc ? `\n\n(Worked out exactly in code, so use these results as they are: ${calc})` : "") +
+            (units ? `\n\n(${units}. Use these results as they are.)` : "") +
+            (workedOut ? "\n\n" + workedOut : "") +
+            (scaled ? `\n\n(${scaled})` : "") +
+            (gameNote ? "\n\n" + gameNote : "") +
+            (transcript && !reworks
+              ? "\n\n(Answer only this newest request, and start with the answer itself. The user has already read the conversation above: don't repeat or sum up any of it.)"
+              : "") +
+            (!resuming && effort() >= 2 && (pageContext || webContext)
+              ? JUDGING.test(req)
+                ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
+                : "\n\n(Any facts you state about the page or sources must come only from the material above: copy names and numbers exactly. If the answer isn't in it, say just that; if it is, don't add what else it leaves out.)"
+              : "");
+          return { content, transcript, ask };
+        };
+        let built = make();
+        const sysTokens = estTokens(system);
+        for (let i = 0; i < 8; i++) {
+          const n = estTokens(built.content),
+            over = Math.ceil((sysTokens + n - LIMIT) * (built.content.length / Math.max(1, n))); // characters to lose
+          if (over <= 0) {
+            break;
+          }
+          const part = ["chat", "web", "page", "ask"].find(
+            (k) =>
+              cap[k] > FLOOR[k] &&
+              (k !== "web" || webCtx) &&
+              (k !== "chat" || built.transcript) &&
+              (k !== "page" || includePage)
+          );
+          if (!part) {
+            break;
+          } // everything is at its floor: send it as it is
+          if (docs.length && includePage && (part === "page" || part === "ask")) {
+            // the page and the attachments give up room in step
+            const sum = cap.page + cap.ask;
+            for (const k of ["page", "ask"]) {
+              cap[k] = Math.max(FLOOR[k], Math.floor(cap[k] - ((over + 40) * cap[k]) / sum));
+            }
+          } else {
+            cap[part] = Math.max(FLOOR[part], cap[part] - over - 40);
+          }
+          built = make();
+        }
+        return {
+          system,
+          pageBlock: "",
+          web: false,
+          // everything the answer may legitimately draw on, kept whole (not cut to the window) so the answer can be checked against it
+          // (nothing to check a puzzle hint or a draft against: neither is meant to be in the page)
+          // (nor with a picture attached: what it shows isn't in any text)
+          evidence:
+            (puzzle && !webCtx) || writing || images.length
+              ? null
+              : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
+                ? {
+                    base: [
+                      pageOn ? (page.title || "") + "\n" + page.text : "",
+                      deep || "",
+                      linkTxt,
+                      built.ask,
+                      ...docs.map((r) => r.text),
+                      built.transcript,
+                      calc,
+                      units,
+                      workedOut,
+                      scaled,
+                      game,
+                      earlierWeb,
+                      memPages,
+                      memFacts,
+                    ].join("\n"),
+                    sources: webCtx?.sources || [],
+                  }
+                : null,
+          messages: [{ role: "user", content: apiContent(built.content, images) }],
+        };
+      }
+      // Only the newest message carries the page and what was found on the web. Each message used to carry its own copy of the page,
+      // so a long page went out again with every message of a chat. Keeping it out of the history also keeps the history the same from
+      // one message to the next, so Claude's prompt cache can reuse it.
+      const context = [pageBlock, memPages, webCtx?.text].filter(Boolean).join("\n\n");
+      const msgs = convo.slice(-24).map((m) => {
+        if (m.role === "assistant") {
+          return { role: "assistant", content: m.content };
+        }
+        const own = userText(m, m === lastU);
+        const text = m === lastU && context ? `${context}\n\n=== THE USER'S MESSAGE ===\n${own}` : own;
+        return { role: "user", content: apiContent(text, (m.refs || []).filter(sendsRaw)) };
+      });
+      while (msgs[0]?.role === "assistant") {
+        msgs.shift();
+      }
+      if (resuming) {
+        msgs.push({
+          role: "user",
+          content: "Continue exactly where you stopped. Do not repeat what you already wrote.",
+        });
+      }
+      const linkSearch = WANTS_PAGE_LINKS.test(lastU?.label || lastU?.content || "");
+      const forced = !!lastU?.web; // the globe: search for this message whatever happens
+      // Without the globe the internet is off, unless automatic search is turned on in the settings: then Gemini and Claude get their
+      // own search tool with every message and decide for themselves when the web is needed. (Page-link requests use the page's own links.)
+      const nativeWeb =
+        isNative() && !searchBroken.has(provider()) && !linkSearch && !webCtx && (forced ? !ownSearch() : autoSearch());
+      return {
+        system: systemPrompt() + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
+        pageBlock: "",
+        messages: msgs,
+        web: nativeWeb,
+        forceWeb: forced,
+        queryHint: nativeWeb ? queryHint : "",
+      };
+    }
+

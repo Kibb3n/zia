@@ -45,6 +45,12 @@
     panels: () => `<div class="stage panels"><div class="w-side">${rows(5).replace(/<span class="w-key">\d<\/span>/g, "")}</div>
       <div class="bm"><div class="in"><div class="bt"></div>${Array.from({ length: 6 }, (_, i) => `<div class="br${i === 2 ? " sub" : ""}"><i></i><u style="width:${[11, 8, 9, 12, 7, 10][i]}cqw"></u></div>`).join("")}</div></div>
       <div class="pp"></div></div>`,
+    // 2.123: the AI sidebar: it slides in beside the page, a question goes
+    // off and its answer comes in line by line
+    chat: () => `<div class="stage chat"><div class="w-side">${rows(5).replace(/<span class="w-key">\d<\/span>/g, "")}</div>
+      <div class="pp"></div><div class="keys"><kbd>⌘</kbd><kbd>E</kbd></div>
+      <div class="ai"><div class="in"><div class="ask"><u></u></div><div class="ans"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5c-4.6.6 -6.9 2.9 -7.5 7.5c-.6 -4.6 -2.9 -6.9 -7.5 -7.5c4.6 -.6 6.9 -2.9 7.5 -7.5"/></svg><u></u><u></u><u></u><u></u></div>
+      <div class="box"><u class="q"></u><i class="go"></i></div></div></div></div>`,
     // 2.94: essentials as glass, one pressed, its light following the pointer
     liquid: () => `<div class="stage liquid"><div class="sky"></div><div class="tiles">${["#ea4335", "#53fc18", "#9146ff", "#25d366", "#ececef", "#5865f2"].map((c, i) => `<i style="--c:${c}">${i === 1 ? "<b></b>" : ""}</i>`).join("")}</div><svg class="cursor" viewBox="0 0 24 24"><path d="M5.2 3.6c-.7-.3-1.4.4-1.1 1.1l6.9 15.6c.3.8 1.5.7 1.7-.1l1.8-5.6c.1-.3.3-.5.6-.6l5.6-1.8c.8-.2.9-1.4.1-1.7z"/></svg></div>`,
     // 2.94: a photo saved, the Library button glowing while the AI thinks,
@@ -94,6 +100,7 @@
     panels: { v: WIRES.panels, t: "Bookmarks and History, beside your tabs", d: "<kbd>⌘</kbd><kbd>B</kbd> and <kbd>⌘</kbd><kbd>⇧</kbd><kbd>H</kbd> slide in as a second sidebar, matched to your tabs row for row." },
     ink: { v: WIRES.ink, t: "The site's own ink", d: "The toolbar's text and buttons take a touch of each site's colour: a soft brown on a cream page, a soft grey on a white one." },
     liquid: { v: WIRES.liquid, t: "Liquid glass", d: "Essentials, cards and buttons are glass now: lit along their top and bottom edges, with a fine dark line down their sides. Press one and it lights up under your finger." },
+    chat: { v: WIRES.chat, t: "Chat with the page", d: "Press <kbd>⌘</kbd><kbd>E</kbd> and an AI sidebar opens beside it: ask, summarize, or drag in tabs and files. Use Gemini, Claude, ChatGPT or a model on your own computer. It walks you through choosing one the first time." },
     rename: { v: WIRES.rename, t: "Downloads that name themselves", d: "Turn it on in settings, and each download gets a clear name from an AI service you choose, or one running on your own computer. It reads the page and even looks at photos. Undo puts the old name back." },
     ultra: { v: WIRES.ultra, t: "Ultra", d: "Zia's extra effects, on from the start: a thinking orb while a tab loads, the music player glowing in its artwork's colours, the open essential's colours drifting, and the Library's sections springing. Switch it off in Zia's settings for a calmer look." },
     flight: { v: WIRES.flight, t: "Downloads fly to the Library", d: "Save a file and it lifts off as a little row with its name, swoops away and drops into the Library button, the window dimming as it goes, as in Dia." },
@@ -101,8 +108,8 @@
   };
 
   const TOURS = {
-    install: { eyebrow: "Welcome to Zia", list: ["intro", "ultra", "liquid", "numbers", "undo", "split", "color", "glassfolder", "cards", "tabpeek", "panels", "music", "address", "multiview", "pip", "pdf", "icons", "rename", "flight", "star"] },
-    update: { eyebrow: "New in Zia", list: ["whatsnew", "ultra", "star"] },
+    install: { eyebrow: "Welcome to Zia", list: ["intro", "ultra", "liquid", "chat", "numbers", "undo", "split", "color", "glassfolder", "cards", "tabpeek", "panels", "music", "address", "multiview", "pip", "pdf", "icons", "rename", "flight", "star"] },
+    update: { eyebrow: "New in Zia", list: ["whatsnew", "chat", "star"] },
   };
 
   // Numbered tabs and undo step through a little story, over and over
@@ -293,7 +300,7 @@
   let mode = hash.startsWith("update") ? "update" : "install";
   // the version the update tour is for, shown as 2.76
   let version = (hash.split("-")[1] || "").split(".").slice(0, 2).join(".") || "";
-  const GITHUB = "https://github.com/z1n-k/zia";
+  const GITHUB = "https://github.com/Kibb3n/zia";
   // Inside Zia the page tells Zia what to do with an event (Zia's own
   // functions can't be handed to it); on its own it opens the link itself
   const inZia = location.protocol === "chrome:";
