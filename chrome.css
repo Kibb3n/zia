@@ -1682,22 +1682,41 @@
     outline: none !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
 
-    /* cut to Zia's squircle with a mask: Zen cuts the icon's blurred
-       colour round it to the essential's edge with overflow, and Firefox
-       cuts that to a round corner whatever its corner-shape, so the chosen
-       essential came out rounder than the rest. Each corner is the exact
-       squircle (superellipse(1.93)) at the essential's radius, and two bars
-       fill between them, so it fits any width, a pixel into the corners:
-       meeting them edge to edge, the seams showed as dark lines across
-       the tile while it was held down, shrunk to a part of a pixel off. */
+    /* cut to Zia's squircle: Zen cuts the icon's blurred colour round it to
+       the essential's edge with overflow, and Firefox cuts that to a round
+       corner whatever its corner-shape, so the chosen essential came out
+       rounder than the rest. These points are --zia-sq-tl's corner
+       (superellipse(1.93)) at the essential's radius, on each corner in turn,
+       clockwise from the left. Points rather than a mask of the corners'
+       pictures: Firefox only loads those once they're used, so the first
+       press on an essential showed a cross, the mask without its corners,
+       for a few frames (#656). */
     --zia-sq-r: calc(var(--zia-essential-radius) * var(--zia-squircle-grow));
-    mask:
-      var(--zia-sq-tl) 0 0 / var(--zia-sq-r) var(--zia-sq-r) no-repeat,
-      var(--zia-sq-tr) 100% 0 / var(--zia-sq-r) var(--zia-sq-r) no-repeat,
-      var(--zia-sq-bl) 0 100% / var(--zia-sq-r) var(--zia-sq-r) no-repeat,
-      var(--zia-sq-br) 100% 100% / var(--zia-sq-r) var(--zia-sq-r) no-repeat,
-      linear-gradient(#000 0 0) calc(var(--zia-sq-r) - 1px) 0 / calc(100% - 2 * var(--zia-sq-r) + 2px) 100% no-repeat,
-      linear-gradient(#000 0 0) 0 calc(var(--zia-sq-r) - 1px) / 100% calc(100% - 2 * var(--zia-sq-r) + 2px) no-repeat !important;
+    clip-path: polygon(
+      0 calc(1 * var(--zia-sq-r)), calc(0.0036 * var(--zia-sq-r)) calc(0.6749 * var(--zia-sq-r)), calc(0.026 * var(--zia-sq-r)) calc(0.4601 * var(--zia-sq-r)),
+      calc(0.0493 * var(--zia-sq-r)) calc(0.3668 * var(--zia-sq-r)), calc(0.0803 * var(--zia-sq-r)) calc(0.2887 * var(--zia-sq-r)), calc(0.1191 * var(--zia-sq-r)) calc(0.2225 * var(--zia-sq-r)),
+      calc(0.1663 * var(--zia-sq-r)) calc(0.1663 * var(--zia-sq-r)), calc(0.2225 * var(--zia-sq-r)) calc(0.1191 * var(--zia-sq-r)), calc(0.2887 * var(--zia-sq-r)) calc(0.0803 * var(--zia-sq-r)),
+      calc(0.3668 * var(--zia-sq-r)) calc(0.0493 * var(--zia-sq-r)), calc(0.4601 * var(--zia-sq-r)) calc(0.026 * var(--zia-sq-r)), calc(0.6749 * var(--zia-sq-r)) calc(0.0036 * var(--zia-sq-r)),
+      calc(1 * var(--zia-sq-r)) 0, calc(100% - 1 * var(--zia-sq-r)) 0, calc(100% - 0.6749 * var(--zia-sq-r)) calc(0.0036 * var(--zia-sq-r)),
+      calc(100% - 0.4601 * var(--zia-sq-r)) calc(0.026 * var(--zia-sq-r)), calc(100% - 0.3668 * var(--zia-sq-r)) calc(0.0493 * var(--zia-sq-r)), calc(100% - 0.2887 * var(--zia-sq-r)) calc(0.0803 * var(--zia-sq-r)),
+      calc(100% - 0.2225 * var(--zia-sq-r)) calc(0.1191 * var(--zia-sq-r)), calc(100% - 0.1663 * var(--zia-sq-r)) calc(0.1663 * var(--zia-sq-r)), calc(100% - 0.1191 * var(--zia-sq-r)) calc(0.2225 * var(--zia-sq-r)),
+      calc(100% - 0.0803 * var(--zia-sq-r)) calc(0.2887 * var(--zia-sq-r)), calc(100% - 0.0493 * var(--zia-sq-r)) calc(0.3668 * var(--zia-sq-r)), calc(100% - 0.026 * var(--zia-sq-r)) calc(0.4601 * var(--zia-sq-r)),
+      calc(100% - 0.0036 * var(--zia-sq-r)) calc(0.6749 * var(--zia-sq-r)), 100% calc(1 * var(--zia-sq-r)), 100% calc(100% - 1 * var(--zia-sq-r)),
+      calc(100% - 0.0036 * var(--zia-sq-r)) calc(100% - 0.6749 * var(--zia-sq-r)), calc(100% - 0.026 * var(--zia-sq-r)) calc(100% - 0.4601 * var(--zia-sq-r)), calc(100% - 0.0493 * var(--zia-sq-r)) calc(100% - 0.3668 * var(--zia-sq-r)),
+      calc(100% - 0.0803 * var(--zia-sq-r)) calc(100% - 0.2887 * var(--zia-sq-r)), calc(100% - 0.1191 * var(--zia-sq-r)) calc(100% - 0.2225 * var(--zia-sq-r)), calc(100% - 0.1663 * var(--zia-sq-r)) calc(100% - 0.1663 * var(--zia-sq-r)),
+      calc(100% - 0.2225 * var(--zia-sq-r)) calc(100% - 0.1191 * var(--zia-sq-r)), calc(100% - 0.2887 * var(--zia-sq-r)) calc(100% - 0.0803 * var(--zia-sq-r)), calc(100% - 0.3668 * var(--zia-sq-r)) calc(100% - 0.0493 * var(--zia-sq-r)),
+      calc(100% - 0.4601 * var(--zia-sq-r)) calc(100% - 0.026 * var(--zia-sq-r)), calc(100% - 0.6749 * var(--zia-sq-r)) calc(100% - 0.0036 * var(--zia-sq-r)), calc(100% - 1 * var(--zia-sq-r)) 100%,
+      calc(1 * var(--zia-sq-r)) 100%, calc(0.6749 * var(--zia-sq-r)) calc(100% - 0.0036 * var(--zia-sq-r)), calc(0.4601 * var(--zia-sq-r)) calc(100% - 0.026 * var(--zia-sq-r)),
+      calc(0.3668 * var(--zia-sq-r)) calc(100% - 0.0493 * var(--zia-sq-r)), calc(0.2887 * var(--zia-sq-r)) calc(100% - 0.0803 * var(--zia-sq-r)), calc(0.2225 * var(--zia-sq-r)) calc(100% - 0.1191 * var(--zia-sq-r)),
+      calc(0.1663 * var(--zia-sq-r)) calc(100% - 0.1663 * var(--zia-sq-r)), calc(0.1191 * var(--zia-sq-r)) calc(100% - 0.2225 * var(--zia-sq-r)), calc(0.0803 * var(--zia-sq-r)) calc(100% - 0.2887 * var(--zia-sq-r)),
+      calc(0.0493 * var(--zia-sq-r)) calc(100% - 0.3668 * var(--zia-sq-r)), calc(0.026 * var(--zia-sq-r)) calc(100% - 0.4601 * var(--zia-sq-r)), calc(0.0036 * var(--zia-sq-r)) calc(100% - 0.6749 * var(--zia-sq-r)),
+      0 calc(100% - 1 * var(--zia-sq-r))
+    ) !important;
+
+    /* (every corner round there, 00-variables) */
+    @supports not (corner-shape: round) {
+      clip-path: inset(0 round var(--zia-sq-r)) !important;
+    }
 
     &::after {
       inset: -30% !important;
@@ -2839,6 +2858,17 @@ zen-split-fake-tab {
   margin-inline-start: 5px !important;
   margin-top: 3px !important;
   margin-bottom: 0 !important;
+}
+
+/* The row's own buttons (sidebar, back, forward, reload) come down level with
+   macOS's traffic lights, as the space's name does (03-space-label): the lights'
+   3px above sets them 1.5px lower in the row, and the buttons sat high beside
+   them (#655). Moved with top, not translate, so the icons stay sharp on a 1x screen. */
+@media (-moz-platform: macos) {
+  #zen-sidebar-top-buttons:has(> .titlebar-buttonbox-container) > #zen-sidebar-top-buttons-customization-target {
+    position: relative;
+    top: var(--zia-space-name-offset);
+  }
 }
 
 /* Optionally, no minimise, maximise and close at all (on Windows and Linux),

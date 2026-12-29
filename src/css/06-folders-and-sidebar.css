@@ -184,6 +184,17 @@
   margin-bottom: 0 !important;
 }
 
+/* The row's own buttons (sidebar, back, forward, reload) come down level with
+   macOS's traffic lights, as the space's name does (03-space-label): the lights'
+   3px above sets them 1.5px lower in the row, and the buttons sat high beside
+   them (#655). Moved with top, not translate, so the icons stay sharp on a 1x screen. */
+@media (-moz-platform: macos) {
+  #zen-sidebar-top-buttons:has(> .titlebar-buttonbox-container) > #zen-sidebar-top-buttons-customization-target {
+    position: relative;
+    top: var(--zia-space-name-offset);
+  }
+}
+
 /* Optionally, no minimise, maximise and close at all (on Windows and Linux),
    wherever they sit, for anyone who uses the keyboard for those */
 @media not (-moz-platform: macos) {

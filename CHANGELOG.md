@@ -4,6 +4,15 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- macOS: the sidebar, back, forward and reload buttons at the top of the sidebar sit level with
+  the traffic lights, instead of 1.5px above them (#655).
+- Glass: pressing an essential for the first time no longer shows a cross in place of its tile
+  for a few frames (#656).
+
 ## [2.122.28] — 2026-12-12
 
 ### Added
