@@ -200,8 +200,10 @@
     icon.style.setProperty("--fb-full", full ? ((shown - FOLDER_ICON_MAX_SHEETS - 1) / (FOLDER_BOX_MAX_SHEETS - FOLDER_ICON_MAX_SHEETS - 1)).toFixed(3) : "0");
     const sheets = [...icon.querySelectorAll(".zia-fb-sheet")];
     const quiet = before === null || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const showFull = () => folder.toggleAttribute("zia-fi-full", folder.ziaFolderItems > FOLDER_ICON_MAX_SHEETS);
     if (quiet) {
-      folder.toggleAttribute("zia-fi-full", full);
+      clearTimeout(folder.ziaFullTimer);
+      showFull();
       sheets.forEach((sheet, i) => sheet.toggleAttribute("zia-on", i < shown));
       return;
     }
@@ -214,7 +216,10 @@
     if (up || down) {
       const wait = down ? FOLDER_BOX_LID_LEAD_MS + FOLDER_BOX_SHEET_MS : 0;
       const [out, into] = up ? [".zia-fi-fold", ".zia-fb"] : [".zia-fb", ".zia-fi-fold"];
-      setTimeout(() => folder.toggleAttribute("zia-fi-full", full), wait);
+      // (by the count when it comes round: tabs closed and opened quickly left an earlier look's
+      // answer over a later one's, a box on a folder of two, #658)
+      clearTimeout(folder.ziaFullTimer);
+      folder.ziaFullTimer = setTimeout(showFull, wait);
       replayFolderIcon(icon.querySelector(out), "zia-morph-out", wait, 200);
       replayFolderIcon(icon.querySelector(into), "zia-morph-in", wait + 140, 420);
     }

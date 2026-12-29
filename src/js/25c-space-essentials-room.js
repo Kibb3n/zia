@@ -11,7 +11,7 @@
       }
     };
     const essentials = () =>
-      [...document.querySelectorAll(".zen-essentials-container")].find((el) => !el.hidden && el.getBoundingClientRect().width);
+      [...document.querySelectorAll(".zen-essentials-container")].find((el) => !el.hidden && boundsOf(el).width);
 
     const fit = () => {
       if (separate() || root.hasAttribute("zen-creating-workspace")) {
@@ -21,7 +21,7 @@
       if (!box) {
         return;
       }
-      const room = Math.max(2, box.getBoundingClientRect().height);
+      const room = Math.max(2, boundsOf(box).height);
       for (const space of document.querySelectorAll("zen-workspace")) {
         if (space.querySelector("zen-workspace-creation") || space.getAnimations().length) {
           continue;
@@ -33,6 +33,7 @@
       }
     };
 
+    // (read as last laid out: the observers below come round again should that have changed)
     // as a switch starts (the space coming in already has its room as it
     // slides), and once it has settled
     new MutationObserver((records) => {

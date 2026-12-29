@@ -199,7 +199,10 @@ tab-group[split-view-group][zia-no-glow] > .tab-group-container {
   opacity: 1 !important;
 }
 
+/* (a shut tab group is one row, as a folder is: left out, it jumped aside
+   where everything else slid, #649) */
 .pinned-tabs-container-separator[zia-shift],
+#tabbrowser-tabs tab-group:not([split-view-group])[zia-shift],
 #tabbrowser-tabs :is(.tabbrowser-tab, .tab-group-label-container, zen-folder)[zia-shift] {
   position: relative !important;
   transform: translateY(var(--zia-drag-y)) !important;
@@ -218,6 +221,7 @@ tab-group[split-view-group][zia-no-glow] > .tab-group-container {
   z-index: 50 !important;
 }
 
+#tabbrowser-tabs tab-group:not([split-view-group])[zia-dragging],
 #tabbrowser-tabs :is(.tabbrowser-tab, .tab-group-label-container, zen-folder)[zia-dragging] {
   position: relative !important;
   transform: translateY(var(--zia-drag-y)) !important;

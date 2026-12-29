@@ -2,6 +2,7 @@
   let movedIndicator = null;
   let movedFromSpace = null;
   let spaceAttrObserver = null;
+  let observedSpace = null;
   const MIRRORED_SPACE_ATTRS = ["haspinnedtabs", "collapsedpinnedtabs"];
   // Where the open space's name and icon show: "top" of the sidebar, beside the window
   // buttons; the "icon" only there (with none, the slot has nothing to show); above the tabs,
@@ -11,7 +12,32 @@
   // (in Zen's collapsed sidebar the icon column has no room beside the window buttons: the
   // space's icon goes back above the tabs, where Zen puts it)
   const spaceNameInList = () =>
-    spaceLabelPlace() === "list" || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true";
+    spaceLabelPlace() === "list" || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true" || !roomForSpaceName;
+
+  // Whether the name fits beside the window buttons: with Zen's single toolbar the row holds back,
+  // forward and reload as well, and a narrow sidebar leaves the name next to nothing between them.
+  // Too narrow for a few letters of it, it goes above the tabs till the sidebar is wider (#250).
+  const SPACE_NAME_MIN_PX = 56;
+  let roomForSpaceName = true;
+  function measureRoomForSpaceName() {
+    const row = workspaceSlot?.parentNode;
+    const width = row ? row.getBoundingClientRect().width : 0;
+    // (hidden, in compact mode or while customizing: as it was)
+    if (!width || root.hasAttribute("customizing")) {
+      return;
+    }
+    let taken = 0;
+    for (const el of row.querySelectorAll(".titlebar-buttonbox-container, toolbarbutton, toolbaritem")) {
+      if (!workspaceSlot.contains(el) && !el.parentElement.closest(".titlebar-buttonbox-container, toolbarbutton, toolbaritem")) {
+        taken += boundsOf(el).width;
+      }
+    }
+    const room = width - taken >= SPACE_NAME_MIN_PX;
+    if (room !== roomForSpaceName) {
+      roomForSpaceName = room;
+      placeWorkspaceIndicator();
+    }
+  }
 
   // (until 2.116.0, two checkboxes: the name above the tabs, and the name hidden with the
   // icon kept. Carried over once, unless a place has been chosen since)
@@ -61,8 +87,12 @@
     new MutationObserver(onSpaceSwitch).observe(document.documentElement, { attributes: true, attributeFilter: ["zen-sidebar-expanded"] });
     watchPrefs("zen.workspaces.active", onSpaceSwitch);
     gBrowser.tabContainer.addEventListener("TabSelect", onSpaceSwitch);
+    // (the row's own width follows the sidebar's; its buttons come and go in Customize Toolbar)
+    new ResizeObserver(measureRoomForSpaceName).observe(topButtons);
+    window.addEventListener("aftercustomization", () => setTimeout(measureRoomForSpaceName, 0));
     placeWorkspaceIndicator();
     setTimeout(placeWorkspaceIndicator, 500);
+    setTimeout(measureRoomForSpaceName, 1500);
     setTimeout(placeWorkspaceIndicator, 2000);
   }
 
@@ -200,6 +230,21 @@
     }
   }
 
+  // (watched anew only for another space: every tab chosen comes through here)
+  function watchSpaceAttributes(space) {
+    mirrorSpaceAttributes(space);
+    if (space === observedSpace) {
+      return;
+    }
+    spaceAttrObserver?.disconnect();
+    spaceAttrObserver = null;
+    observedSpace = space;
+    if (space) {
+      spaceAttrObserver = new MutationObserver(() => mirrorSpaceAttributes(space));
+      spaceAttrObserver.observe(space, { attributes: true, attributeFilter: MIRRORED_SPACE_ATTRS });
+    }
+  }
+
   function placeWorkspaceIndicator() {
     if (!workspaceSlot) {
       return;
@@ -217,8 +262,7 @@
     setFlag("zia-space-name-in-list", inList);
     if (inList) {
       indicator = null;
-      spaceAttrObserver?.disconnect();
-      mirrorSpaceAttributes(null);
+      watchSpaceAttributes(null);
     }
 
     if (movedIndicator && movedIndicator !== indicator && movedFromSpace?.isConnected) {
@@ -249,12 +293,7 @@
     const blank = !!label && (place === "none" || (place === "icon" && !label.matches("[zia-has-icon], [zia-has-svg]")));
     setAttr(workspaceSlot, "zia-blank", blank ? "true" : null);
 
-    spaceAttrObserver?.disconnect();
-    mirrorSpaceAttributes(space);
-    if (space) {
-      spaceAttrObserver = new MutationObserver(() => mirrorSpaceAttributes(space));
-      spaceAttrObserver.observe(space, { attributes: true, attributeFilter: MIRRORED_SPACE_ATTRS });
-    }
+    watchSpaceAttributes(space);
     setFlag("zia-workspace-slot", !!indicator);
   }
 

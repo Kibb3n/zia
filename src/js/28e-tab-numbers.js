@@ -200,10 +200,14 @@
         return;
       }
       queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        tabs = numberTabs();
-      });
+      // (once the frame's been laid out: which tabs show is then known, not worked out again in
+      // the middle of a space switch, #658)
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          queued = false;
+          tabs = numberTabs();
+        }, 0)
+      );
     };
     // TabSelect too: the newly selected tab can be redrawn, losing its key
     for (const type of ["TabSelect", "TabOpen", "TabClose", "TabMove", "TabShow", "TabHide", "TabPinned", "TabUnpinned", "TabGrouped", "TabUngrouped", "TabGroupExpand", "TabGroupCollapse"]) {

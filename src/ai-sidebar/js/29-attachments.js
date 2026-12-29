@@ -93,7 +93,9 @@
       thumb.append(icon(d.ico || "page"));
     }
     if (d.loading) {
-      thumb.append(h("i", { className: "zia-ai-spin zia-ai-card-spin" }));
+      const orb = newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin" });
+      orb.classList.add("zia-ai-card-spin");
+      thumb.append(orb);
     }
     el.append(
       thumb,

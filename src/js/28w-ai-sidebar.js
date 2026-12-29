@@ -43,6 +43,48 @@
     };
   }
 
+  // A loading tab's orb (28r-ultra-orb-engine.js) for the sidebar, which is a script of its own and
+  // can't see it. With Ultra's effects off there is none, and the sidebar's words shimmer alone.
+  // One taken out of the window is let go of by the engine itself.
+  function makeAiSidebarOrbs() {
+    const orbs = new Set();
+    const dark = () => !root.hasAttribute("zia-light");
+    const watcher = new MutationObserver(() => {
+      for (const orb of orbs) {
+        if (orb.canvas.isConnected) {
+          orb.setDark(dark());
+        } else {
+          orbs.delete(orb);
+        }
+      }
+    });
+    watcher.observe(root, { attributes: true, attributeFilter: ["zia-light"] });
+    return {
+      orb(state, size) {
+        if (!ultraOn()) {
+          return null;
+        }
+        for (const old of orbs) {
+          if (!old.canvas.isConnected) {
+            orbs.delete(old);
+          }
+        }
+        const canvas = document.createElementNS(XHTML_NS, "canvas");
+        canvas.className = "zia-ai-orb";
+        // (the words beside it say what's going on)
+        canvas.setAttribute("aria-hidden", "true");
+        const orb = ziaOrb(canvas, { state, size, dark: dark() });
+        orbs.add(orb);
+        return orb;
+      },
+      stop() {
+        watcher.disconnect();
+        orbs.forEach((orb) => orb.destroy());
+        orbs.clear();
+      },
+    };
+  }
+
   function watchAiSidebar() {
     let letModBack = null;
     const { AUTHOR_SHEET } = Ci.nsIDOMWindowUtils;
@@ -54,11 +96,14 @@
       if (!on) {
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
+        window.ziaAiMotion?.stop();
+        delete window.ziaAiMotion;
         letModBack();
         letModBack = null;
         return;
       }
       letModBack = replaceAiSidebarMod();
+      window.ziaAiMotion = makeAiSidebarOrbs();
       try {
         // (an author sheet, not the user sheet chrome.css is: its plain rules have to win over
         // the browser's own, as any part of the window's do)

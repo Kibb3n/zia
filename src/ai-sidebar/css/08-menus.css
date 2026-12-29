@@ -15,7 +15,7 @@
     border-radius: calc(14px * var(--zia-squircle-grow, 1));
     --zia-ai-corner: var(--zia-squircle);
     box-shadow: var(--edge-pop);
-    animation: zia-ai-in 0.2s var(--ease) both;
+    animation: zia-ai-in 0.2s var(--spring) both;
   }
   .zia-ai-menu-sep {
     font-size: 11px;
@@ -76,7 +76,7 @@
     border-radius: calc(14px * var(--zia-squircle-grow, 1));
     --zia-ai-corner: var(--zia-squircle);
     box-shadow: var(--edge-pop);
-    animation: zia-ai-in 0.18s var(--ease) both;
+    animation: zia-ai-in 0.18s var(--spring) both;
   }
   .zia-ai-menu-choice {
     appearance: none;

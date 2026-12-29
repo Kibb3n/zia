@@ -486,6 +486,87 @@
 
   let clickedUrlbarAt = 0;
 
+  // In the sidebar (Zen's single toolbar) the bar opens to a pop-up about twice as wide and many
+  // times as tall. It grows out of the bar as it was: its background starts at the bar's own size
+  // and springs out to the pop-up's, the address glides from where it stood, and the results come
+  // in after it, one just behind the other (02-address-bar.css). Scaled up from its middle, as the
+  // toolbar's is, it appeared beside the bar rather than coming from it.
+  let closedBar = null;
+  const POP_GROW_MS = 340;
+  const POP_GROW_EASE = "cubic-bezier(0.2, 0.9, 0.3, 1.2)";
+  const POP_GROW_VARS = ["--zia-pop-grow-right", "--zia-pop-grow-bottom", "--zia-pop-grow-top", "--zia-pop-grow-left"];
+
+  function setupPopUpGrowth() {
+    // (told to Firefox as lengths, or it can't ease between two of them. A second window's
+    // script, or a restart of this one, finds them told already)
+    for (const name of POP_GROW_VARS) {
+      try {
+        CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" });
+      } catch (err) {
+        if (err.name !== "InvalidModificationError") {
+          throw err;
+        }
+      }
+    }
+  }
+
+  function growFromBar(urlbar) {
+    const background = urlbar.querySelector(":scope > .urlbar-background");
+    const from = closedBar;
+    if (
+      !from ||
+      !background ||
+      root.getAttribute("zen-single-toolbar") !== "true" ||
+      urlbar.getAttribute("zen-floating-urlbar") === "true" ||
+      urlbar.hasAttribute("zia-classic") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    // (marked before it's measured: that takes off the toolbar's scaling up, which would have it
+    // measured at four fifths of its size)
+    urlbar.setAttribute("zia-pop-growing", "true");
+    const to = background.getBoundingClientRect();
+    // (only from a bar that's where the pop-up opens: with the sidebar hidden, it isn't)
+    if (!to.width || from.left < to.left - 40 || from.right > to.right + 40 || Math.abs(from.top - to.top) > 40) {
+      urlbar.removeAttribute("zia-pop-growing");
+      return;
+    }
+    clearTimeout(urlbar.ziaGrowing);
+    // (kept, as "done", till it closes: without it the pop-up scales up as the toolbar's does, all over again)
+    urlbar.ziaGrowing = setTimeout(() => {
+      if (urlbar.hasAttribute("zia-pop-growing")) {
+        urlbar.setAttribute("zia-pop-growing", "done");
+      }
+    }, POP_GROW_MS + 220);
+    const px = (value) => `${value.toFixed(1)}px`;
+    background.animate(
+      [
+        {
+          "--zia-pop-grow-right": px(to.right - from.right),
+          "--zia-pop-grow-bottom": px(to.bottom - from.bottom),
+          "--zia-pop-grow-top": px(from.top - to.top),
+          "--zia-pop-grow-left": px(from.left - to.left),
+        },
+        Object.fromEntries(POP_GROW_VARS.map((name) => [name, "0px"])),
+      ],
+      { duration: POP_GROW_MS, easing: POP_GROW_EASE }
+    );
+    const input = urlbar.querySelector(".urlbar-input");
+    const line = input?.closest(".urlbar-input-container");
+    if (line && closedTextRect) {
+      const now = input.getBoundingClientRect();
+      const x = closedTextRect.left - now.left;
+      const y = closedTextRect.centerY - (now.top + now.height / 2);
+      if (Math.abs(x) < 60 && Math.abs(y) < 40) {
+        line.animate([{ transform: `translate(${px(x)}, ${px(y)})` }, { transform: "none" }], {
+          duration: POP_GROW_MS,
+          easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
+        });
+      }
+    }
+  }
+
   function rememberClosedText() {
     const urlbar = gURLBar.textbox || document.getElementById("urlbar");
     if (!urlbar || urlbar.hasAttribute("breakout-extend") || root.getAttribute("zia-split") === "true") {
@@ -495,6 +576,7 @@
     // the closed bar sits, so it grows upwards instead of off the screen.
     const bar = urlbar.getBoundingClientRect();
     if (bar.width) {
+      closedBar = bar;
       root.style.setProperty("--zia-url-left", `${Math.round(bar.left)}px`);
       root.style.setProperty("--zia-url-width", `${Math.round(bar.width)}px`);
       root.style.setProperty("--zia-url-bottom", `${Math.round(window.innerHeight - bar.bottom)}px`);
@@ -620,7 +702,16 @@
     setStyle(urlbar, "--zia-pop-reach-top", reach ? `${reach}px` : null);
   }
 
+  let urlbarWasOpen = false;
   function alignOpenedUrlbarSoon() {
+    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
+    const open = !!urlbar?.hasAttribute("breakout-extend");
+    if (open && !urlbarWasOpen) {
+      safely("growFromBar", () => growFromBar(urlbar));
+    } else if (!open) {
+      urlbar?.removeAttribute("zia-pop-growing");
+    }
+    urlbarWasOpen = open;
     // Straight away, before the opened bar is first drawn, so the text doesn't
     // visibly jump; the later passes only catch late layout changes.
     alignOpenedUrlbar();

@@ -420,7 +420,10 @@
         cancelLoader();
       }
       snapColorForTab(browser);
-      scheduleColor(60);
+      // (its colour known, the bar has it already: the look that follows is enough, #658)
+      if (!colorCache.has(browser)) {
+        scheduleColor(60);
+      }
       scheduleColor(400);
       updateTitle();
     });
@@ -506,6 +509,7 @@
       attributeFilter: ["pageproxystate"],
     });
 
+    safely("setupPopUpGrowth", setupPopUpGrowth);
     urlbar.addEventListener("mouseenter", rememberClosedText);
     urlbar.addEventListener(
       "mousedown",

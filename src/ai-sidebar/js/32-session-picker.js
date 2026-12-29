@@ -313,7 +313,7 @@
           h(
             "div",
             { className: "zia-ai-pk-empty" },
-            h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
+            newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
             "Looking through the page…"
           )
         );

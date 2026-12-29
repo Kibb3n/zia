@@ -1179,6 +1179,15 @@
       return true;
     }
   };
+  // The orb a loading tab shows (28w-ai-sidebar.js), in the states it has there: "connecting", dots joining up, while it waits on the
+  // model, and "searching", the dotted globe, while it fetches or reads. null with Zia's Ultra effects off: the words shimmer alone.
+  const newOrb = (state, size) => {
+    try {
+      return window.ziaAiMotion?.orb(state, size) || null;
+    } catch {
+      return null;
+    }
+  };
   // a <details> that opens and closes smoothly instead of snapping (the thinking section)
   function setDetails(d, open) {
     const body = d.querySelector(":scope > :not(summary)");
@@ -11063,6 +11072,7 @@
       mode = "done",
       total = 0,
       pillKey = "",
+      pillOrb = null,
       sumKey = "";
     const fmt = (ms) => (ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) + "s";
     // after a few seconds the running step shows how long it has been going, so a slow model never looks hung
@@ -11074,9 +11084,17 @@
       active.time.textContent = ms >= 3000 ? fmt(ms) : "";
       pillTime.textContent = ms >= 4000 ? fmt(ms) : "";
     };
+    const orbState = (s) => {
+      if (s.quiet || s.dots || s.kind === "misc") {
+        return "connecting";
+      }
+      return s.ico === "memory" ? "weaving" : "searching";
+    };
     const paintPill = () => {
       const s = active;
       if (!s || s.state !== "active") {
+        pillOrb = null; // (out of the window, it stops by itself)
+        pill.replaceChildren();
         pill.hidden = true;
         pillKey = "";
         pillTime.textContent = "";
@@ -11099,11 +11117,20 @@
       const words = h("span", {
         className: "zia-ai-pill-text" + (first ? "" : " zia-ai-swap-in"),
         textContent: dots ? "Thinking" : s.pillText || s.label,
-      }); // the one indicator: pulsing text
-      if (dots) {
-        pill.replaceChildren(words, pillTime);
+      });
+      // One orb for as long as anything runs: it turns from one shape into the next with the step, rather than starting again.
+      // The words shimmer beside it, and the pages being read show their icons.
+      if (pillOrb?.canvas.isConnected) {
+        pillOrb.setState(orbState(s));
+      } else {
+        pillOrb = newOrb(orbState(s), 20);
+      }
+      const orb = pillOrb ? [pillOrb.canvas] : [];
+      if (dots || (orb.length && !favs.length)) {
+        pill.replaceChildren(...orb, words, pillTime);
       } else {
         pill.replaceChildren(
+          ...orb,
           favs.length
             ? h(
                 "span",
@@ -11155,7 +11182,11 @@
       refresh();
     };
     function mk(label, o) {
-      const ico = h("span", { className: "zia-ai-step-ico" }, h("i", { className: "zia-ai-spin" }));
+      const ico = h(
+        "span",
+        { className: "zia-ai-step-ico" },
+        newOrb(orbState({ kind: "", ...o }), 16)?.canvas || h("i", { className: "zia-ai-spin" })
+      );
       const text = h("span", { className: "zia-ai-step-text", textContent: label });
       const time = h("span", { className: "zia-ai-step-time" });
       const chips = h("div", { className: "zia-ai-step-chips" });
@@ -11425,10 +11456,11 @@
     return dock;
   }
 
-  // Opening and closing (the shortcut, the button, the close button) slide the chat in and out. Only transform and opacity are animated,
-  // so it runs on the compositor and nothing is laid out again while it moves. The page itself changes width once: at the very start of
-  // opening (so it answers your keypress at once) and at the very end of closing. Switching tabs never animates or resizes anything:
-  // the chat simply stays where it is.
+  // Opening and closing (the shortcut, the button, the close button) slide the chat in and out, and nothing is laid out again while it
+  // moves. The page itself changes width once, at the very start of either, so its text settles while you're looking at the motion rather
+  // than after it. Closing, it's laid out full width underneath and uncovered as the chat leaves, its edge going with the chat's: the page
+  // used to wait for the end and then jump the whole way across. Switching tabs never animates or resizes anything: the chat simply stays
+  // where it is.
   let animateDock = false,
     dockAnim = null;
   function endDockAnim() {
@@ -11438,10 +11470,15 @@
     const a = dockAnim;
     dockAnim = null;
     a.anim.onfinish = null;
-    try {
-      a.anim.cancel();
-    } catch {}
-    dock.classList.remove("zia-ai-dock-anim");
+    stopDockAnim(a);
+  }
+  function stopDockAnim(a) {
+    for (const anim of [a.anim, a.page]) {
+      try {
+        anim?.cancel();
+      } catch {}
+    }
+    dock.classList.remove("zia-ai-dock-anim", "zia-ai-dock-out");
   }
   // Starts on the very next frame. (Gecko holds a new animation at its first keyframe until it is first painted, so building the chat
   // can't make it skip ahead, and there's no blank frame before it begins.)
@@ -11467,26 +11504,34 @@
   // switching to a tab whose own chat is open finishes it at once. wanted: whether the chat sliding out should be showing again.
   function animateDockOut(hide, wanted) {
     endDockAnim();
-    const dir = dock.dataset.side === "left" ? -1 : 1;
-    dock.classList.add("zia-ai-dock-anim");
+    const left = dock.dataset.side === "left";
+    // The sidebar gives up its room at once (zia-ai-dock-out), and the page's card, now as wide as it will be, is cut to where its edge
+    // was and let out from there
+    const box = document.getElementById("tabbrowser-tabbox");
+    const was = box?.getBoundingClientRect().width || 0;
+    dock.classList.add("zia-ai-dock-anim", "zia-ai-dock-out");
+    revealPageArea();
+    const room = Math.max(0, (box?.getBoundingClientRect().width || 0) - was);
+    const timing = { duration: 320, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
+    const corner = (box && getComputedStyle(box).borderTopLeftRadius) || "0px";
+    const cut = (px) => `inset(0px ${left ? 0 : px}px 0px ${left ? px : 0}px round ${corner})`;
+    const page = room ? box.animate([{ clipPath: cut(room) }, { clipPath: cut(0) }], timing) : null;
     const anim = panelsEl.animate(
       [
         { transform: "none", opacity: 1 },
-        { transform: `translateX(${dir * 36}px)`, opacity: 0 },
+        { transform: `translateX(${(left ? -1 : 1) * (room || 36)}px)`, opacity: 0 },
       ],
-      { duration: 180, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }
+      timing
     );
-    dockAnim = { anim, out: true, hide, wanted };
+    dockAnim = { anim, page, out: true, hide, wanted };
     const finish = () => {
       if (dockAnim?.anim !== anim || !dockAnim.out) {
         return;
       } // gone, or turned around because the chat was reopened
+      const done = dockAnim;
       dockAnim = null;
       hide(); // hides first, so the frame after the animation is let go of never shows the chat again
-      try {
-        anim.cancel();
-      } catch {}
-      dock.classList.remove("zia-ai-dock-anim");
+      stopDockAnim(done);
       updateDock();
     };
     anim.onfinish = finish;
@@ -11502,7 +11547,7 @@
     }
     box.classList.add("zia-ai-revealing");
     clearTimeout(revealPageArea.t);
-    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 280);
+    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 420);
   }
   const closingDock = () => !!dockAnim?.out;
   // shows/hides the dock and applies the look settings (side, text size, colours, width)
@@ -11536,6 +11581,7 @@
         };
         try {
           a.anim.reverse();
+          a.page?.reverse();
         } catch {
           endDockAnim();
         }
@@ -11651,7 +11697,9 @@
       thumb.append(icon(d.ico || "page"));
     }
     if (d.loading) {
-      thumb.append(h("i", { className: "zia-ai-spin zia-ai-card-spin" }));
+      const orb = newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin" });
+      orb.classList.add("zia-ai-card-spin");
+      thumb.append(orb);
     }
     el.append(
       thumb,
@@ -11989,17 +12037,33 @@
       }
       const pauseMode = busy && !hasNewContent();
       const mode = pauseMode ? "pause" : "send";
-      sendBtn.replaceChildren(icon(mode));
-      if (mode !== lastSendMode) {
+      if (mode !== lastSendMode || !sendBtn.firstChild) {
+        const old = lastSendMode && motionOK() ? sendBtn.querySelector(".zia-ai-svg:not(.zia-ai-leaving)") : null;
         lastSendMode = mode;
-        bump(
-          sendBtn.firstChild,
-          [
-            { opacity: 0, transform: "scale(0.6)" },
-            { opacity: 1, transform: "none" },
-          ],
-          200
-        );
+        const now = icon(mode);
+        // As Zia's reload and stop turn into each other: one spins away to nothing, the other springs round into its place
+        if (old) {
+          const turn = mode === "pause" ? 1 : -1;
+          old.classList.add("zia-ai-leaving");
+          old.animate(
+            [
+              { rotate: "0deg", scale: 1, opacity: 1 },
+              { rotate: `${90 * turn}deg`, scale: 0, opacity: 0 },
+            ],
+            { duration: 120, easing: "ease-in", fill: "forwards" }
+          ).onfinish = () => old.remove();
+          now.animate(
+            [
+              { rotate: `${-90 * turn}deg`, scale: 0, opacity: 0, easing: "ease-out" },
+              { rotate: `${-60 * turn}deg`, scale: 0.35, opacity: 1, offset: 0.2, easing: "cubic-bezier(0.3, 1.35, 0.5, 1)" },
+              { rotate: "0deg", scale: 1, opacity: 1 },
+            ],
+            { duration: 240, delay: 90, fill: "backwards" }
+          );
+          sendBtn.append(now);
+        } else {
+          sendBtn.replaceChildren(now);
+        }
       }
       const pausing = busy && stopped; // clicked, waiting for the answer to wind down
       sendBtn.classList.toggle("zia-ai-pausing", pausing);
@@ -12837,7 +12901,7 @@
           h(
             "div",
             { className: "zia-ai-pk-empty" },
-            h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
+            newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
             "Looking through the page…"
           )
         );

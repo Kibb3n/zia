@@ -52,6 +52,20 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
+  /* ...with Zia's glass on, a pane of it, as the essentials under it are: their fill and their
+     edge, the light under the pointer as it's pressed (27-liquid-glass.css) */
+  @media -moz-pref("zia.glass") {
+    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
+      background-color: var(--zia-essential-bg) !important;
+      box-shadow: var(--zia-glass-edge) !important;
+      transition: background-color 0.15s ease !important;
+    }
+
+    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:is(:hover, [focused]):not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
+      background-color: color-mix(in srgb, currentColor 5%, var(--zia-essential-bg)) !important;
+    }
+  }
+
   /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
      under it) */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
@@ -130,6 +144,35 @@
       transform-origin: 50% 0 !important;
       animation: zia-urlbar-open 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
     }
+  }
+
+  /* ...in the sidebar, it grows out of the bar itself instead (growFromBar, zia.uc.js), the
+     results following it in from the top one */
+  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing]:not([zia-classic], [zen-floating-urlbar="true"]) > .urlbar-background {
+    animation: none !important;
+  }
+
+  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing="true"]:not([zia-classic], [zen-floating-urlbar="true"]) {
+    & > .urlbar-background {
+      inset: var(--zia-pop-grow-top) var(--zia-pop-grow-right) calc(var(--zia-pop-grow-bottom) - var(--zia-pop-reach-bottom, 0px)) var(--zia-pop-grow-left) !important;
+    }
+
+    & .urlbarView-row,
+    & .search-one-offs {
+      animation: zia-pop-row-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+      animation-delay: calc(50ms + 22ms * var(--zia-pop-row, 0));
+    }
+
+    & .urlbarView-row:nth-child(2) { --zia-pop-row: 1; }
+    & .urlbarView-row:nth-child(3) { --zia-pop-row: 2; }
+    & .urlbarView-row:nth-child(4) { --zia-pop-row: 3; }
+    & .urlbarView-row:nth-child(5) { --zia-pop-row: 4; }
+    & .urlbarView-row:nth-child(n + 6) { --zia-pop-row: 5; }
+  }
+
+  @keyframes zia-pop-row-in {
+    from { opacity: 0; translate: 0 -8px; }
+    to { opacity: 1; translate: 0 0; }
   }
 
   @keyframes zia-urlbar-open {

@@ -10,7 +10,7 @@
     overflow: hidden;
     background: transparent;
     border-radius: inherit;
-    animation: zia-ai-in 0.25s var(--ease) both;
+    animation: zia-ai-in 0.25s var(--spring) both;
   }
   &[data-accent="neutral"] .zia-ai-sheet,
   &.zia-ai-float .zia-ai-sheet {

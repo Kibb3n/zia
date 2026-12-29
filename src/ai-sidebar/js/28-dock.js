@@ -95,10 +95,11 @@
     return dock;
   }
 
-  // Opening and closing (the shortcut, the button, the close button) slide the chat in and out. Only transform and opacity are animated,
-  // so it runs on the compositor and nothing is laid out again while it moves. The page itself changes width once: at the very start of
-  // opening (so it answers your keypress at once) and at the very end of closing. Switching tabs never animates or resizes anything:
-  // the chat simply stays where it is.
+  // Opening and closing (the shortcut, the button, the close button) slide the chat in and out, and nothing is laid out again while it
+  // moves. The page itself changes width once, at the very start of either, so its text settles while you're looking at the motion rather
+  // than after it. Closing, it's laid out full width underneath and uncovered as the chat leaves, its edge going with the chat's: the page
+  // used to wait for the end and then jump the whole way across. Switching tabs never animates or resizes anything: the chat simply stays
+  // where it is.
   let animateDock = false,
     dockAnim = null;
   function endDockAnim() {
@@ -108,10 +109,15 @@
     const a = dockAnim;
     dockAnim = null;
     a.anim.onfinish = null;
-    try {
-      a.anim.cancel();
-    } catch {}
-    dock.classList.remove("zia-ai-dock-anim");
+    stopDockAnim(a);
+  }
+  function stopDockAnim(a) {
+    for (const anim of [a.anim, a.page]) {
+      try {
+        anim?.cancel();
+      } catch {}
+    }
+    dock.classList.remove("zia-ai-dock-anim", "zia-ai-dock-out");
   }
   // Starts on the very next frame. (Gecko holds a new animation at its first keyframe until it is first painted, so building the chat
   // can't make it skip ahead, and there's no blank frame before it begins.)
@@ -137,26 +143,34 @@
   // switching to a tab whose own chat is open finishes it at once. wanted: whether the chat sliding out should be showing again.
   function animateDockOut(hide, wanted) {
     endDockAnim();
-    const dir = dock.dataset.side === "left" ? -1 : 1;
-    dock.classList.add("zia-ai-dock-anim");
+    const left = dock.dataset.side === "left";
+    // The sidebar gives up its room at once (zia-ai-dock-out), and the page's card, now as wide as it will be, is cut to where its edge
+    // was and let out from there
+    const box = document.getElementById("tabbrowser-tabbox");
+    const was = box?.getBoundingClientRect().width || 0;
+    dock.classList.add("zia-ai-dock-anim", "zia-ai-dock-out");
+    revealPageArea();
+    const room = Math.max(0, (box?.getBoundingClientRect().width || 0) - was);
+    const timing = { duration: 320, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
+    const corner = (box && getComputedStyle(box).borderTopLeftRadius) || "0px";
+    const cut = (px) => `inset(0px ${left ? 0 : px}px 0px ${left ? px : 0}px round ${corner})`;
+    const page = room ? box.animate([{ clipPath: cut(room) }, { clipPath: cut(0) }], timing) : null;
     const anim = panelsEl.animate(
       [
         { transform: "none", opacity: 1 },
-        { transform: `translateX(${dir * 36}px)`, opacity: 0 },
+        { transform: `translateX(${(left ? -1 : 1) * (room || 36)}px)`, opacity: 0 },
       ],
-      { duration: 180, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }
+      timing
     );
-    dockAnim = { anim, out: true, hide, wanted };
+    dockAnim = { anim, page, out: true, hide, wanted };
     const finish = () => {
       if (dockAnim?.anim !== anim || !dockAnim.out) {
         return;
       } // gone, or turned around because the chat was reopened
+      const done = dockAnim;
       dockAnim = null;
       hide(); // hides first, so the frame after the animation is let go of never shows the chat again
-      try {
-        anim.cancel();
-      } catch {}
-      dock.classList.remove("zia-ai-dock-anim");
+      stopDockAnim(done);
       updateDock();
     };
     anim.onfinish = finish;
@@ -172,7 +186,7 @@
     }
     box.classList.add("zia-ai-revealing");
     clearTimeout(revealPageArea.t);
-    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 280);
+    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 420);
   }
   const closingDock = () => !!dockAnim?.out;
   // shows/hides the dock and applies the look settings (side, text size, colours, width)
@@ -206,6 +220,7 @@
         };
         try {
           a.anim.reverse();
+          a.page?.reverse();
         } catch {
           endDockAnim();
         }

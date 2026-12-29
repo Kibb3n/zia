@@ -5,25 +5,38 @@
   const EDGE_RETRY_MS = 100;
   const EDGE_MAX_RETRIES = 30;
 
+  // (laid out once as a run starts, then read as it was: with a folder of 45 tabs, opening it
+  // read some 250 places afresh, #645)
   function visibleRect(el) {
-    const rect = el?.getBoundingClientRect();
+    const rect = el ? boundsOf(el) : null;
     return rect && rect.width > 0 && rect.height > 0 ? rect : null;
   }
 
+  // Which elements are out of place, kept for one run: the space, the tab and the essential
+  // looked at share most of what's round them
+  let slidingSeen = new Map();
+
   function isSliding(el) {
     for (let node = el; node && node.id !== "navigator-toolbox"; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      const transform = style.transform || "none";
-      const moved =
-        transform !== "none" &&
-        !/^matrix\(1, 0, 0, 1, 0, 0\)$/.test(transform) &&
-        !/^matrix3d\(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1\)$/.test(transform);
-      const translate = style.translate || "none";
-      if (moved || !/^(none|0px( 0px)?( 0px)?)$/.test(translate)) {
+      if (!slidingSeen.has(node)) {
+        slidingSeen.set(node, isMoved(node));
+      }
+      if (slidingSeen.get(node)) {
         return true;
       }
     }
     return false;
+  }
+
+  function isMoved(node) {
+    const style = getComputedStyle(node);
+    const transform = style.transform || "none";
+    const moved =
+      transform !== "none" &&
+      !/^matrix\(1, 0, 0, 1, 0, 0\)$/.test(transform) &&
+      !/^matrix3d\(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1\)$/.test(transform);
+    const translate = style.translate || "none";
+    return moved || !/^(none|0px( 0px)?( 0px)?)$/.test(translate);
   }
 
   function retryEdgeAlignSoon() {
@@ -37,14 +50,29 @@
     }, EDGE_RETRY_MS);
   }
 
-  const halfPx = (value) => `${Math.round(value * 2) / 2}px`;
+  // (written only when it's changed: on the root, a write has the whole window's styles looked
+  // over again)
+  function setRootPx(name, value) {
+    const px = `${Math.round(value * 2) / 2}px`;
+    if (root.style.getPropertyValue(name) !== px) {
+      root.style.setProperty(name, px);
+    }
+  }
 
   function alignRightEdges() {
     edgeFrame = null;
+    // (a tab being dragged: once it's down. The rows are only out of place for now, #649)
+    if (root.hasAttribute("zia-dragging-tab")) {
+      clearTimeout(edgeLaterTimer);
+      edgeLaterTimer = setTimeout(scheduleEdgeAlign, 450);
+      return;
+    }
     const sidebar = document.getElementById("navigator-toolbox");
     if (!sidebar || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true") {
       return;
     }
+    slidingSeen = new Map();
+    sidebar.getBoundingClientRect();
 
     let essentialsRight = null;
     let essentialsLeft = null;
@@ -89,7 +117,7 @@
       const rect = visibleRect(tab.querySelector(".tab-background"));
       const fix = rect.right + currentFix("--zia-tab-right-fix") - essentialsRight;
       if (Math.abs(fix) <= EDGE_MAX_FIX) {
-        root.style.setProperty("--zia-tab-right-fix", halfPx(fix));
+        setRootPx("--zia-tab-right-fix", fix);
       } else {
         suspicious = true;
       }
@@ -101,8 +129,8 @@
       const rightFix = rect.right - essentialsRight;
       const leftFix = essentialsLeft - rect.left;
       if (Math.abs(rightFix) <= EDGE_MAX_FIX && Math.abs(leftFix) <= EDGE_MAX_FIX) {
-        root.style.setProperty("--zia-folder-right-fix", halfPx(rightFix));
-        root.style.setProperty("--zia-folder-left-fix", halfPx(leftFix));
+        setRootPx("--zia-folder-right-fix", rightFix);
+        setRootPx("--zia-folder-left-fix", leftFix);
       } else {
         suspicious = true;
       }
@@ -141,7 +169,7 @@
       }
       const gap = parseFloat(getComputedStyle(folder).getPropertyValue("--zia-folder-inner-gap")) || 5;
       const innerInset = parseFloat(getComputedStyle(last, "::before").bottom) || 0;
-      const innerBoxBottom = last.getBoundingClientRect().bottom - innerInset;
+      const innerBoxBottom = boundsOf(last).bottom - innerInset;
       const outerInset = parseFloat(getComputedStyle(folder, "::before").bottom) || 0;
       const baseInset = outerInset + current;
       const wantedInset = rect.bottom - (innerBoxBottom + gap);
@@ -166,10 +194,16 @@
     }
   }
 
+  // (one pair of later looks however many events a switch brings: Zen's own two each left a pair,
+  // #658)
+  let edgeSoonTimer = null;
+  let edgeLaterTimer = null;
   function scheduleEdgeAlignAfterSwitch() {
     scheduleEdgeAlign();
-    setTimeout(scheduleEdgeAlign, 350);
-    setTimeout(scheduleEdgeAlign, 800);
+    clearTimeout(edgeSoonTimer);
+    clearTimeout(edgeLaterTimer);
+    edgeSoonTimer = setTimeout(scheduleEdgeAlign, 350);
+    edgeLaterTimer = setTimeout(scheduleEdgeAlign, 800);
   }
 
   function watchRightEdges() {

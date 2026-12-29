@@ -42,7 +42,7 @@
     margin-bottom: auto;
   }
   .zia-ai-onb > * {
-    animation: zia-ai-onb-in 0.4s var(--ease) both;
+    animation: zia-ai-onb-in 0.4s var(--spring) both;
   }
   .zia-ai-onb > :nth-child(2) {
     animation-delay: 40ms;
@@ -105,7 +105,7 @@
     border-radius: calc(17px * var(--zia-squircle-grow, 1));
     --zia-ai-corner: var(--zia-squircle);
     animation:
-      zia-ai-onb-in 0.4s var(--ease) both,
+      zia-ai-onb-in 0.4s var(--spring) both,
       zia-ai-float 4.4s 0.4s ease-in-out infinite;
   }
   .zia-ai-onb-mark .zia-ai-svg {
@@ -315,7 +315,7 @@
     font-size: 13px;
     transition:
       background-color 0.15s,
-      transform 0.12s var(--ease),
+      transform 0.22s var(--spring-icon),
       opacity 0.15s;
   }
   .zia-ai-onb .zia-ai-btn:active {
@@ -338,7 +338,7 @@
     transition:
       color 0.15s,
       background-color 0.15s,
-      transform 0.12s var(--ease);
+      transform 0.22s var(--spring-icon);
   }
   .zia-ai-onb-ghost:hover {
     color: var(--fg);
@@ -358,7 +358,7 @@
     background: linear-gradient(145deg, #4fd99b, #2fbf86);
     box-shadow: var(--zia-glass-edge);
     animation:
-      zia-ai-onb-in 0.4s var(--ease) both,
+      zia-ai-onb-in 0.4s var(--spring) both,
       zia-ai-pop-soft 0.5s 0.1s var(--ease) both;
   }
   .zia-ai-onb-check .zia-ai-svg {

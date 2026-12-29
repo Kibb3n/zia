@@ -162,17 +162,33 @@
       }
       const pauseMode = busy && !hasNewContent();
       const mode = pauseMode ? "pause" : "send";
-      sendBtn.replaceChildren(icon(mode));
-      if (mode !== lastSendMode) {
+      if (mode !== lastSendMode || !sendBtn.firstChild) {
+        const old = lastSendMode && motionOK() ? sendBtn.querySelector(".zia-ai-svg:not(.zia-ai-leaving)") : null;
         lastSendMode = mode;
-        bump(
-          sendBtn.firstChild,
-          [
-            { opacity: 0, transform: "scale(0.6)" },
-            { opacity: 1, transform: "none" },
-          ],
-          200
-        );
+        const now = icon(mode);
+        // As Zia's reload and stop turn into each other: one spins away to nothing, the other springs round into its place
+        if (old) {
+          const turn = mode === "pause" ? 1 : -1;
+          old.classList.add("zia-ai-leaving");
+          old.animate(
+            [
+              { rotate: "0deg", scale: 1, opacity: 1 },
+              { rotate: `${90 * turn}deg`, scale: 0, opacity: 0 },
+            ],
+            { duration: 120, easing: "ease-in", fill: "forwards" }
+          ).onfinish = () => old.remove();
+          now.animate(
+            [
+              { rotate: `${-90 * turn}deg`, scale: 0, opacity: 0, easing: "ease-out" },
+              { rotate: `${-60 * turn}deg`, scale: 0.35, opacity: 1, offset: 0.2, easing: "cubic-bezier(0.3, 1.35, 0.5, 1)" },
+              { rotate: "0deg", scale: 1, opacity: 1 },
+            ],
+            { duration: 240, delay: 90, fill: "backwards" }
+          );
+          sendBtn.append(now);
+        } else {
+          sendBtn.replaceChildren(now);
+        }
       }
       const pausing = busy && stopped; // clicked, waiting for the answer to wind down
       sendBtn.classList.toggle("zia-ai-pausing", pausing);

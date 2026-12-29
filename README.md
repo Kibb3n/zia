@@ -138,6 +138,8 @@ Links can open in Glance as you click them: every link, or only links to other s
 
 The compact sidebar, hover cards and address pop-up are frosted, the page blurred behind them. Over a playing video they turn solid, which keeps the video's colours; **Blur over video** keeps the glass. The sidebar can let your desktop show through, too.
 
+Turn on **Glass edges** and what's raised gets the lit rim of macOS Tahoe's buttons, with a light under the pointer as you press: essentials, the open tab, the address bar in the sidebar, cards, menus and the AI sidebar.
+
 ![The compact sidebar as frosted glass over a photo](https://raw.githubusercontent.com/z1n-k/zia/readme-images/glass-compact-sidebar.webp)
 
 ### Split view, by dragging
@@ -177,6 +179,7 @@ Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens 
 - Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. It only searches the web when you press the globe, unless you change **Web search**.
 - **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
 - It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.
+- The idea for the sidebar, and the Apple Intelligence (AFM) code it grew from, come from [Page Summary](https://github.com/Adam62342/summary-2) by [Adam62342](https://github.com/Adam62342). Thank you.
 
 </details>
 
@@ -230,8 +233,10 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Sidebar text size | Default |
 | Space name and icon | At the top of the sidebar |
 | Space switcher as dots | Off |
+| Delete button on folders | On |
 | Springy folders | On |
 | Folder colour on hover only | Off |
+| Centred folder names | Off |
 | Icon picker | On |
 | Smart folder names | Off |
 | Zia-style panels | On |

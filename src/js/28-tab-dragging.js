@@ -194,22 +194,41 @@
       moved.clear();
     };
 
+    // Written only where it isn't so already (Firefox and Zen move rows too, so what's there is
+    // looked at, not remembered): a write that changes nothing still wakes whatever is watching
+    // the tabs, Zia's own watchers and other mods' among them (#649)
+    const put = (node, name, value, priority = "") => {
+      if (node.style.getPropertyValue(name) !== value || node.style.getPropertyPriority(name) !== priority) {
+        node.style.setProperty(name, value, priority);
+      }
+    };
+    const mark = (node, name, other) => {
+      if (node.getAttribute(name) !== "true") {
+        node.setAttribute(name, "true");
+      }
+      if (node.hasAttribute(other)) {
+        node.removeAttribute(other);
+      }
+    };
+
     const place = (node, y, above) => {
       if (!node) {
         return;
       }
-      node.style.setProperty("--zia-drag-y", `${Math.round(y)}px`);
-      slotFolderOf(node)?.style.setProperty("--zia-slot-y", `${Math.round(y)}px`);
+      const px = `${Math.round(y)}px`;
+      put(node, "--zia-drag-y", px);
+      const slotFolder = slotFolderOf(node);
+      if (slotFolder) {
+        put(slotFolder, "--zia-slot-y", px);
+      }
       node.style.removeProperty("top");
-      node.style.setProperty("transform", `translateY(${Math.round(y)}px)`, "important");
-      node.style.setProperty("position", "relative", "important");
-      node.style.setProperty("z-index", above ? "40" : "1", "important");
+      put(node, "transform", `translateY(${px})`, "important");
+      put(node, "position", "relative", "important");
+      put(node, "z-index", above ? "40" : "1", "important");
       if (above) {
-        node.setAttribute("zia-dragging", "true");
-        node.removeAttribute("zia-shift");
+        mark(node, "zia-dragging", "zia-shift");
       } else {
-        node.setAttribute("zia-shift", "true");
-        node.removeAttribute("zia-dragging");
+        mark(node, "zia-shift", "zia-dragging");
       }
       moved.add(node);
     };
@@ -500,8 +519,8 @@
             grow -= parseFloat(getComputedStyle(f).getPropertyValue("--zia-folder-inner-gap")) || 0;
           }
         }
-        f.style.setProperty("--zia-drag-bg-top", `${Math.round(top)}px`);
-        f.style.setProperty("--zia-drag-bg-grow", `${Math.round(grow)}px`);
+        put(f, "--zia-drag-bg-top", `${Math.round(top)}px`);
+        put(f, "--zia-drag-bg-grow", `${Math.round(grow)}px`);
         if (!f.hasAttribute("zia-bg-shift")) {
           f.setAttribute("zia-bg-shift", "true");
         }
@@ -532,13 +551,21 @@
         return null;
       }
       const bg = bgOf(tab);
-      const box = bg?.getBoundingClientRect();
+      const box = bg ? boundsOf(bg) : null;
       return box && box.width > 20 && box.height > 8 ? box : null;
     };
     const folderBox = (folder) => {
-      const box = folder.getBoundingClientRect();
-      const before = getComputedStyle(folder, "::before");
-      return { left: box.left + (parseFloat(before.left) || 0), right: box.right - (parseFloat(before.right) || 0) };
+      const box = boundsOf(folder);
+      // (how far its box is inset doesn't change in a drag: asked once each)
+      let inset = drag?.boxInsets?.get(folder);
+      if (!inset) {
+        const before = getComputedStyle(folder, "::before");
+        inset = { left: parseFloat(before.left) || 0, right: parseFloat(before.right) || 0 };
+        if (drag) {
+          (drag.boxInsets ||= new Map()).set(folder, inset);
+        }
+      }
+      return { left: box.left + inset.left, right: box.right - inset.right };
     };
     const sampleTab = (inside) =>
       [...(inside?.tabs || gBrowser.visibleTabs)].find(
@@ -821,7 +848,7 @@
       if (!moving?.isConnected || !drag.rows) {
         return;
       }
-      if (drag.folder && !drag.essentials && Math.abs(drag.folder.getBoundingClientRect().height - drag.height) > 3) {
+      if (drag.folder && !drag.essentials && Math.abs(boundsOf(drag.folder).height - drag.height) > 3) {
         remeasureFolderDrag(drag.folder);
       }
       // A tab group stays on its side of the separator, stopping there (Zen folders live
@@ -2255,7 +2282,9 @@
       if (!element) {
         return false;
       }
-      const box = element.getBoundingClientRect();
+      // (asked of several boxes on every move: as last laid out, or each move laid the
+      // sidebar out again, #649)
+      const box = boundsOf(element);
       return box.width > 0 && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
     };
 
@@ -2264,11 +2293,14 @@
     // the lowest of a bottom and the essentials' tiles' bottoms
     const tilesBottom = (bottom, grid = essentialsGrid()) => {
       for (const tile of grid?.querySelectorAll(".tabbrowser-tab[zen-essential]:not([zia-essential-proxy])") || []) {
-        bottom = Math.max(bottom, tile.getBoundingClientRect().bottom);
+        bottom = Math.max(bottom, boundsOf(tile).bottom);
       }
       return bottom;
     };
-    const essentialsBottom = () => tilesBottom(document.getElementById("zen-essentials")?.getBoundingClientRect().bottom ?? -Infinity);
+    const essentialsBottom = () => {
+      const essentials = document.getElementById("zen-essentials");
+      return tilesBottom(essentials ? boundsOf(essentials).bottom : -Infinity);
+    };
 
     // Over the tiles themselves or just below the last row: the essentials' own box stops
     // a little short of it, so a drag along it kept flipping into a list row.
@@ -2277,7 +2309,7 @@
       if (!grid) {
         return false;
       }
-      const box = grid.getBoundingClientRect();
+      const box = boundsOf(grid);
       return box.width > 0 && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= tilesBottom(box.bottom, grid) + 6;
     };
 
@@ -2311,7 +2343,8 @@
       try {
         const over = event.target;
         const point = pointerOf(event);
-        const sideBox = document.getElementById("navigator-toolbox")?.getBoundingClientRect();
+        const sidebar = document.getElementById("navigator-toolbox");
+        const sideBox = sidebar ? boundsOf(sidebar) : null;
         drag.away =
           !drag.folder && !!point.x && !over?.closest?.("#navigator-toolbox") && !!sideBox?.width &&
           (point.x < sideBox.left || point.x > sideBox.right);

@@ -700,9 +700,32 @@ zen-folder > .tab-group-label-container > .tab-reset-button ~ .zia-folder-close 
   margin-inline-start: 0;
 }
 
-zen-folder > .tab-group-label-container:hover > .zia-folder-close,
-zen-folder[zia-hover-held] > .tab-group-label-container > .zia-folder-close {
-  display: flex;
+/* (part of Zia's folders, and an option of its own there: it deletes the folder and its tabs, not
+   something to find on Zen's own folders, #657) */
+@media -moz-pref("zia.folders.zia-look") and -moz-pref("zia.folders.close-button") {
+  zen-folder > .tab-group-label-container:hover > .zia-folder-close,
+  zen-folder[zia-hover-held] > .tab-group-label-container > .zia-folder-close {
+    display: flex;
+  }
+}
+
+/* Optional: folders' names in the middle of their row, the icon staying where it is (#150). The
+   cross and Zen's "-" lie over the row's end as they come in: given room of their own, they
+   moved the name aside each time the pointer passed. */
+@media -moz-pref("zia.folders.zia-look") and -moz-pref("zia.folders.center-name") {
+  :root[zen-sidebar-expanded="true"]:not(#zia-none) :is(zen-folder, tab-group:not([split-view-group])) > .tab-group-label-container {
+    & > label {
+      margin-inline: auto !important;
+    }
+
+    & > :is(.zia-folder-close, .tab-reset-button) {
+      margin-inline-start: calc(-1 * var(--zia-close-size)) !important;
+    }
+
+    & > .tab-reset-button {
+      translate: calc(-1 * var(--zia-close-size)) 0;
+    }
+  }
 }
 
 zen-folder > .tab-group-label-container > .zia-folder-close:hover {
@@ -810,7 +833,10 @@ zen-folder > .tab-group-label-container > .zia-folder-close:hover {
        selected in the outer folder, Zen shows that tab alone) */
     /* (it fades as the folder's tabs do as it closes over them, 06-tab-
        animations: quicker, it was gone before the folder had moved, a snap) */
+    /* (and a space shut by a click on its name: Zen tucks its folders away, all but the tab
+       that's open, and an empty one's slot stayed on its own under that tab, #608) */
     &[collapsed] > .tab-group-container::after,
+    zen-workspace[collapsedpinnedtabs] & > .tab-group-container::after,
     :is(zen-folder, tab-group:not([split-view-group]))[collapsed] & > .tab-group-container::after {
       height: 0;
       margin-block: 0;
@@ -823,6 +849,7 @@ zen-folder > .tab-group-label-container > .zia-folder-close:hover {
     }
     /* (there it shrinks away with the rest Zen hides, rather than waiting
        for a folder of its own to shut) */
+    zen-workspace[collapsedpinnedtabs] &:not([collapsed]) > .tab-group-container::after,
     :is(zen-folder, tab-group:not([split-view-group]))[collapsed] &:not([collapsed]) > .tab-group-container::after {
       transition:
         height var(--zia-slot-time, 0.18s) cubic-bezier(0.42, 0, 0.58, 1),

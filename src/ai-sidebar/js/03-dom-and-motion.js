@@ -25,6 +25,15 @@
       return true;
     }
   };
+  // The orb a loading tab shows (28w-ai-sidebar.js), in the states it has there: "connecting", dots joining up, while it waits on the
+  // model, and "searching", the dotted globe, while it fetches or reads. null with Zia's Ultra effects off: the words shimmer alone.
+  const newOrb = (state, size) => {
+    try {
+      return window.ziaAiMotion?.orb(state, size) || null;
+    } catch {
+      return null;
+    }
+  };
   // a <details> that opens and closes smoothly instead of snapping (the thinking section)
   function setDetails(d, open) {
     const body = d.querySelector(":scope > :not(summary)");

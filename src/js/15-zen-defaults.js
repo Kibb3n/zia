@@ -103,6 +103,8 @@
     });
     set("zia.urlbar.zia-look", true);
     set("zia.folders.zia-look", true);
+    set("zia.folders.close-button", true);
+    set("zia.folders.center-name", false);
     set("zia.split.pane-bars", true);
     set("zia.glass", false);
     // 2.95.11's "Zen's own address bar" is now "Zia's address bar", the other

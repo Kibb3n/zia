@@ -4,6 +4,47 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.124.0] — 2026-12-29
+
+### Added
+
+- AI sidebar: it moves as the rest of Zia does. A loading tab's orb shows while it reads, searches
+  and thinks, turning from one shape into the next with the step; menus, cards and messages come in
+  on Zia's springs; and send and pause turn into each other as reload and stop do. (The orb is one
+  of the Ultra effects: with those off, the words shimmer alone.)
+- Sidebar-only layout: clicked, the address bar grows into its pop-up out of its own shape, and the
+  results follow it in.
+- Glass edges reach the sidebar: the address bar in it and the open tab have the glass's lit rim,
+  and tabs, the address bar and the AI sidebar's cards light up under the pointer as they're
+  pressed.
+- "Delete button on folders": off, folders have no cross, and are deleted only from their
+  right-click menu (#657).
+- "Centred folder names" (#150).
+- Credit to Adam62342, whose Page Summary the AI sidebar's idea and Apple Intelligence code come
+  from.
+
+### Changed
+
+- With Zia's folders off, Zen's own have no cross to delete them (#657).
+
+### Fixed
+
+- AI sidebar: closing it is one movement. The page's edge follows the chat out, where the page used
+  to wait for it to go and then jump the whole way across.
+- A space shut by a click on its name no longer leaves the "Drag tabs here" slots of its empty
+  folders behind (#608).
+- A long space name no longer pushes the sidebar's buttons out over the page. It's cut short, and in
+  a sidebar too narrow for it, it goes above the tabs till there's room (#250).
+- Dragging a tab past folders and groups, and opening a folder with many tabs, ask Firefox to lay
+  the window out far less often (#645, #649).
+- A shut tab group slides aside for a dragged tab, as folders do, rather than jumping (#649).
+- Switching spaces and tabs does less work: the sidebar's edges are lined up once rather than for
+  each of Zen's events, and a tab whose colour is known isn't read again at once (#658).
+- A folder's icon no longer settles on the wrong shape, folder or box, after tabs are added and
+  closed quickly (#658).
+- The colours remembered for sites are kept to 4 KB, which Firefox warned about in the console
+  (#658).
+
 ## [2.123.0] — 2026-12-29
 
 ### Added

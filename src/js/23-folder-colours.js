@@ -182,10 +182,16 @@
       return false;
     }
   };
-  function paintGroupSwatch(group) {
+  function paintGroupSwatch(group, moved = false) {
     if (group?.localName !== "tab-group" || group.hasAttribute("split-view-group")) {
       return;
     }
+    // (a drag moves groups by their style too, a write each step: their colours haven't changed, #649)
+    const key = ["--tab-group-color", "--tab-group-background-color"].map((name) => group.style.getPropertyValue(name)).join("|");
+    if (moved && (group.ziaColorKey === key || root.hasAttribute("zia-dragging-tab"))) {
+      return;
+    }
+    group.ziaColorKey = key;
     const style = getComputedStyle(group);
     const color = style.getPropertyValue("--tab-group-color").trim();
     const native = style.getPropertyValue("--tab-group-background-color").trim();
@@ -201,14 +207,14 @@
   }
 
   function watchGroupColors() {
-    const paintAll = () => document.querySelectorAll("tab-group:not([split-view-group])").forEach(paintGroupSwatch);
+    const paintAll = () => document.querySelectorAll("tab-group:not([split-view-group])").forEach((group) => paintGroupSwatch(group));
     for (const type of ["TabGroupCreate", "TabGroupUpdate"]) {
       gBrowser.tabContainer.addEventListener(type, (event) => paintGroupSwatch(event.target));
     }
     // Advanced Tab Groups recolours by writing --tab-group-color inline, without an event
     new MutationObserver((records) => {
       for (const record of records) {
-        paintGroupSwatch(record.target);
+        paintGroupSwatch(record.target, true);
       }
     }).observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["style"] });
     paintAll();

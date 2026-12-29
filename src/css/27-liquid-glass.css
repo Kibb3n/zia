@@ -1,5 +1,5 @@
-/* Zia's glass, as macOS Tahoe's: its edge on essentials, the hover
-   cards, the split cards, the address pop-up, the sidebar flying out in
+/* Zia's glass, as macOS Tahoe's: its edge on essentials, the open tab,
+   the address bar in the sidebar, the hover cards, the split cards, the address pop-up, the sidebar flying out in
    compact mode and the Library's buttons (each in its own part, with
    var(--zia-glass-edge)); and a light where they're pressed (zia.uc.js).
 
@@ -93,9 +93,28 @@
   --zia-glass-press-wash: rgba(255, 255, 255, 0.12);
 }
 
+/* The open tab, the one tab that's raised, is a pane of the glass too (its glow stays). The
+   other tabs, and the folders round them, have none: they're the sidebar's own surface, and an
+   edge on each would only be lines to read past. All light up where they're pressed. */
+@media -moz-pref("zia.glass") {
+  :root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zen-glance-tab])[visuallyselected] > .tab-stack > .tab-background {
+    box-shadow:
+      var(--zia-glass-edge),
+      0 0 var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
+      0 calc(-1 * var(--zia-active-glow-reach)) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
+      0 var(--zia-active-glow-reach) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color) !important;
+
+    &::after {
+      display: none !important;
+    }
+  }
+}
+
 /* The press light (not on Clear, whose icon is its background picture; on a
    Library section not yet chosen, its hover tile) */
 :root:not(#zia-none) .tabbrowser-tab[zen-essential][zia-glass-press] > .tab-stack > .tab-background,
+:root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zia-into-empty])[zia-glass-press] > .tab-stack > .tab-background,
+:root:not(#zia-none) #urlbar[zia-glass-press] > .urlbar-background,
 :root:not(#zia-none) zen-library [zia-glass-press]:is(.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip, .zia-library-rail):not(.zia-library-clear),
 :root:not(#zia-none) zen-library .zen-library-tab[zia-glass-press]::before {
   background-image: radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;

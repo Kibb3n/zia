@@ -17,7 +17,7 @@
     flex-shrink: 0;
   } /* messages keep their height; the log scrolls instead of squashing them */
   .zia-ai-msg {
-    animation: zia-ai-in 0.38s var(--ease) both;
+    animation: zia-ai-in 0.38s var(--spring) both;
   }
   .zia-ai-answer {
     overflow-wrap: anywhere;

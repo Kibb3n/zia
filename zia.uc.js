@@ -58,6 +58,13 @@
     }
   }
 
+  // Where an element was last laid out, without making Firefox lay the page out again to answer:
+  // for work done many times over while something moves (a drag, a folder opening), where asking
+  // afresh between changes cost a layout every time (#645, #649)
+  function boundsOf(el) {
+    return window.windowUtils.getBoundsWithoutFlushing(el);
+  }
+
   function setFlag(name, on) {
     if (on === root.hasAttribute(name)) {
       return;
@@ -649,6 +656,8 @@
 
   const SITE_COLORS_PREF = "zia.siteColors";
   const SITE_COLORS_MAX = 200;
+  // (Firefox warns of a preference over 4 KB, #658: the sites not seen for longest go first)
+  const SITE_COLORS_MAX_CHARS = 4000;
   let siteColors = null;
   let siteColorsSaveTimer = null;
 
@@ -681,18 +690,24 @@
     }
     const colors = loadSiteColors();
     const value = rgb.join(",");
-    if (colors.get(host) === value) {
-      return;
-    }
+    const known = colors.get(host) === value;
     colors.delete(host);
     colors.set(host, value);
+    if (known) {
+      return;
+    }
     while (colors.size > SITE_COLORS_MAX) {
       colors.delete(colors.keys().next().value);
     }
     if (!siteColorsSaveTimer) {
       siteColorsSaveTimer = setTimeout(() => {
         siteColorsSaveTimer = null;
-        Services.prefs.setStringPref(SITE_COLORS_PREF, JSON.stringify(Object.fromEntries(siteColors)));
+        let saved = JSON.stringify(Object.fromEntries(siteColors));
+        while (saved.length > SITE_COLORS_MAX_CHARS) {
+          siteColors.delete(siteColors.keys().next().value);
+          saved = JSON.stringify(Object.fromEntries(siteColors));
+        }
+        Services.prefs.setStringPref(SITE_COLORS_PREF, saved);
       }, 20000);
     }
   }
@@ -1750,6 +1765,87 @@
 
   let clickedUrlbarAt = 0;
 
+  // In the sidebar (Zen's single toolbar) the bar opens to a pop-up about twice as wide and many
+  // times as tall. It grows out of the bar as it was: its background starts at the bar's own size
+  // and springs out to the pop-up's, the address glides from where it stood, and the results come
+  // in after it, one just behind the other (02-address-bar.css). Scaled up from its middle, as the
+  // toolbar's is, it appeared beside the bar rather than coming from it.
+  let closedBar = null;
+  const POP_GROW_MS = 340;
+  const POP_GROW_EASE = "cubic-bezier(0.2, 0.9, 0.3, 1.2)";
+  const POP_GROW_VARS = ["--zia-pop-grow-right", "--zia-pop-grow-bottom", "--zia-pop-grow-top", "--zia-pop-grow-left"];
+
+  function setupPopUpGrowth() {
+    // (told to Firefox as lengths, or it can't ease between two of them. A second window's
+    // script, or a restart of this one, finds them told already)
+    for (const name of POP_GROW_VARS) {
+      try {
+        CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" });
+      } catch (err) {
+        if (err.name !== "InvalidModificationError") {
+          throw err;
+        }
+      }
+    }
+  }
+
+  function growFromBar(urlbar) {
+    const background = urlbar.querySelector(":scope > .urlbar-background");
+    const from = closedBar;
+    if (
+      !from ||
+      !background ||
+      root.getAttribute("zen-single-toolbar") !== "true" ||
+      urlbar.getAttribute("zen-floating-urlbar") === "true" ||
+      urlbar.hasAttribute("zia-classic") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    // (marked before it's measured: that takes off the toolbar's scaling up, which would have it
+    // measured at four fifths of its size)
+    urlbar.setAttribute("zia-pop-growing", "true");
+    const to = background.getBoundingClientRect();
+    // (only from a bar that's where the pop-up opens: with the sidebar hidden, it isn't)
+    if (!to.width || from.left < to.left - 40 || from.right > to.right + 40 || Math.abs(from.top - to.top) > 40) {
+      urlbar.removeAttribute("zia-pop-growing");
+      return;
+    }
+    clearTimeout(urlbar.ziaGrowing);
+    // (kept, as "done", till it closes: without it the pop-up scales up as the toolbar's does, all over again)
+    urlbar.ziaGrowing = setTimeout(() => {
+      if (urlbar.hasAttribute("zia-pop-growing")) {
+        urlbar.setAttribute("zia-pop-growing", "done");
+      }
+    }, POP_GROW_MS + 220);
+    const px = (value) => `${value.toFixed(1)}px`;
+    background.animate(
+      [
+        {
+          "--zia-pop-grow-right": px(to.right - from.right),
+          "--zia-pop-grow-bottom": px(to.bottom - from.bottom),
+          "--zia-pop-grow-top": px(from.top - to.top),
+          "--zia-pop-grow-left": px(from.left - to.left),
+        },
+        Object.fromEntries(POP_GROW_VARS.map((name) => [name, "0px"])),
+      ],
+      { duration: POP_GROW_MS, easing: POP_GROW_EASE }
+    );
+    const input = urlbar.querySelector(".urlbar-input");
+    const line = input?.closest(".urlbar-input-container");
+    if (line && closedTextRect) {
+      const now = input.getBoundingClientRect();
+      const x = closedTextRect.left - now.left;
+      const y = closedTextRect.centerY - (now.top + now.height / 2);
+      if (Math.abs(x) < 60 && Math.abs(y) < 40) {
+        line.animate([{ transform: `translate(${px(x)}, ${px(y)})` }, { transform: "none" }], {
+          duration: POP_GROW_MS,
+          easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
+        });
+      }
+    }
+  }
+
   function rememberClosedText() {
     const urlbar = gURLBar.textbox || document.getElementById("urlbar");
     if (!urlbar || urlbar.hasAttribute("breakout-extend") || root.getAttribute("zia-split") === "true") {
@@ -1759,6 +1855,7 @@
     // the closed bar sits, so it grows upwards instead of off the screen.
     const bar = urlbar.getBoundingClientRect();
     if (bar.width) {
+      closedBar = bar;
       root.style.setProperty("--zia-url-left", `${Math.round(bar.left)}px`);
       root.style.setProperty("--zia-url-width", `${Math.round(bar.width)}px`);
       root.style.setProperty("--zia-url-bottom", `${Math.round(window.innerHeight - bar.bottom)}px`);
@@ -1884,7 +1981,16 @@
     setStyle(urlbar, "--zia-pop-reach-top", reach ? `${reach}px` : null);
   }
 
+  let urlbarWasOpen = false;
   function alignOpenedUrlbarSoon() {
+    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
+    const open = !!urlbar?.hasAttribute("breakout-extend");
+    if (open && !urlbarWasOpen) {
+      safely("growFromBar", () => growFromBar(urlbar));
+    } else if (!open) {
+      urlbar?.removeAttribute("zia-pop-growing");
+    }
+    urlbarWasOpen = open;
     // Straight away, before the opened bar is first drawn, so the text doesn't
     // visibly jump; the later passes only catch late layout changes.
     alignOpenedUrlbar();
@@ -1997,6 +2103,7 @@
   let movedIndicator = null;
   let movedFromSpace = null;
   let spaceAttrObserver = null;
+  let observedSpace = null;
   const MIRRORED_SPACE_ATTRS = ["haspinnedtabs", "collapsedpinnedtabs"];
   // Where the open space's name and icon show: "top" of the sidebar, beside the window
   // buttons; the "icon" only there (with none, the slot has nothing to show); above the tabs,
@@ -2006,7 +2113,32 @@
   // (in Zen's collapsed sidebar the icon column has no room beside the window buttons: the
   // space's icon goes back above the tabs, where Zen puts it)
   const spaceNameInList = () =>
-    spaceLabelPlace() === "list" || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true";
+    spaceLabelPlace() === "list" || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true" || !roomForSpaceName;
+
+  // Whether the name fits beside the window buttons: with Zen's single toolbar the row holds back,
+  // forward and reload as well, and a narrow sidebar leaves the name next to nothing between them.
+  // Too narrow for a few letters of it, it goes above the tabs till the sidebar is wider (#250).
+  const SPACE_NAME_MIN_PX = 56;
+  let roomForSpaceName = true;
+  function measureRoomForSpaceName() {
+    const row = workspaceSlot?.parentNode;
+    const width = row ? row.getBoundingClientRect().width : 0;
+    // (hidden, in compact mode or while customizing: as it was)
+    if (!width || root.hasAttribute("customizing")) {
+      return;
+    }
+    let taken = 0;
+    for (const el of row.querySelectorAll(".titlebar-buttonbox-container, toolbarbutton, toolbaritem")) {
+      if (!workspaceSlot.contains(el) && !el.parentElement.closest(".titlebar-buttonbox-container, toolbarbutton, toolbaritem")) {
+        taken += boundsOf(el).width;
+      }
+    }
+    const room = width - taken >= SPACE_NAME_MIN_PX;
+    if (room !== roomForSpaceName) {
+      roomForSpaceName = room;
+      placeWorkspaceIndicator();
+    }
+  }
 
   // (until 2.116.0, two checkboxes: the name above the tabs, and the name hidden with the
   // icon kept. Carried over once, unless a place has been chosen since)
@@ -2056,8 +2188,12 @@
     new MutationObserver(onSpaceSwitch).observe(document.documentElement, { attributes: true, attributeFilter: ["zen-sidebar-expanded"] });
     watchPrefs("zen.workspaces.active", onSpaceSwitch);
     gBrowser.tabContainer.addEventListener("TabSelect", onSpaceSwitch);
+    // (the row's own width follows the sidebar's; its buttons come and go in Customize Toolbar)
+    new ResizeObserver(measureRoomForSpaceName).observe(topButtons);
+    window.addEventListener("aftercustomization", () => setTimeout(measureRoomForSpaceName, 0));
     placeWorkspaceIndicator();
     setTimeout(placeWorkspaceIndicator, 500);
+    setTimeout(measureRoomForSpaceName, 1500);
     setTimeout(placeWorkspaceIndicator, 2000);
   }
 
@@ -2195,6 +2331,21 @@
     }
   }
 
+  // (watched anew only for another space: every tab chosen comes through here)
+  function watchSpaceAttributes(space) {
+    mirrorSpaceAttributes(space);
+    if (space === observedSpace) {
+      return;
+    }
+    spaceAttrObserver?.disconnect();
+    spaceAttrObserver = null;
+    observedSpace = space;
+    if (space) {
+      spaceAttrObserver = new MutationObserver(() => mirrorSpaceAttributes(space));
+      spaceAttrObserver.observe(space, { attributes: true, attributeFilter: MIRRORED_SPACE_ATTRS });
+    }
+  }
+
   function placeWorkspaceIndicator() {
     if (!workspaceSlot) {
       return;
@@ -2212,8 +2363,7 @@
     setFlag("zia-space-name-in-list", inList);
     if (inList) {
       indicator = null;
-      spaceAttrObserver?.disconnect();
-      mirrorSpaceAttributes(null);
+      watchSpaceAttributes(null);
     }
 
     if (movedIndicator && movedIndicator !== indicator && movedFromSpace?.isConnected) {
@@ -2244,12 +2394,7 @@
     const blank = !!label && (place === "none" || (place === "icon" && !label.matches("[zia-has-icon], [zia-has-svg]")));
     setAttr(workspaceSlot, "zia-blank", blank ? "true" : null);
 
-    spaceAttrObserver?.disconnect();
-    mirrorSpaceAttributes(space);
-    if (space) {
-      spaceAttrObserver = new MutationObserver(() => mirrorSpaceAttributes(space));
-      spaceAttrObserver.observe(space, { attributes: true, attributeFilter: MIRRORED_SPACE_ATTRS });
-    }
+    watchSpaceAttributes(space);
     setFlag("zia-workspace-slot", !!indicator);
   }
 
@@ -3727,25 +3872,38 @@
   const EDGE_RETRY_MS = 100;
   const EDGE_MAX_RETRIES = 30;
 
+  // (laid out once as a run starts, then read as it was: with a folder of 45 tabs, opening it
+  // read some 250 places afresh, #645)
   function visibleRect(el) {
-    const rect = el?.getBoundingClientRect();
+    const rect = el ? boundsOf(el) : null;
     return rect && rect.width > 0 && rect.height > 0 ? rect : null;
   }
 
+  // Which elements are out of place, kept for one run: the space, the tab and the essential
+  // looked at share most of what's round them
+  let slidingSeen = new Map();
+
   function isSliding(el) {
     for (let node = el; node && node.id !== "navigator-toolbox"; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      const transform = style.transform || "none";
-      const moved =
-        transform !== "none" &&
-        !/^matrix\(1, 0, 0, 1, 0, 0\)$/.test(transform) &&
-        !/^matrix3d\(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1\)$/.test(transform);
-      const translate = style.translate || "none";
-      if (moved || !/^(none|0px( 0px)?( 0px)?)$/.test(translate)) {
+      if (!slidingSeen.has(node)) {
+        slidingSeen.set(node, isMoved(node));
+      }
+      if (slidingSeen.get(node)) {
         return true;
       }
     }
     return false;
+  }
+
+  function isMoved(node) {
+    const style = getComputedStyle(node);
+    const transform = style.transform || "none";
+    const moved =
+      transform !== "none" &&
+      !/^matrix\(1, 0, 0, 1, 0, 0\)$/.test(transform) &&
+      !/^matrix3d\(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1\)$/.test(transform);
+    const translate = style.translate || "none";
+    return moved || !/^(none|0px( 0px)?( 0px)?)$/.test(translate);
   }
 
   function retryEdgeAlignSoon() {
@@ -3759,14 +3917,29 @@
     }, EDGE_RETRY_MS);
   }
 
-  const halfPx = (value) => `${Math.round(value * 2) / 2}px`;
+  // (written only when it's changed: on the root, a write has the whole window's styles looked
+  // over again)
+  function setRootPx(name, value) {
+    const px = `${Math.round(value * 2) / 2}px`;
+    if (root.style.getPropertyValue(name) !== px) {
+      root.style.setProperty(name, px);
+    }
+  }
 
   function alignRightEdges() {
     edgeFrame = null;
+    // (a tab being dragged: once it's down. The rows are only out of place for now, #649)
+    if (root.hasAttribute("zia-dragging-tab")) {
+      clearTimeout(edgeLaterTimer);
+      edgeLaterTimer = setTimeout(scheduleEdgeAlign, 450);
+      return;
+    }
     const sidebar = document.getElementById("navigator-toolbox");
     if (!sidebar || document.documentElement.getAttribute("zen-sidebar-expanded") !== "true") {
       return;
     }
+    slidingSeen = new Map();
+    sidebar.getBoundingClientRect();
 
     let essentialsRight = null;
     let essentialsLeft = null;
@@ -3811,7 +3984,7 @@
       const rect = visibleRect(tab.querySelector(".tab-background"));
       const fix = rect.right + currentFix("--zia-tab-right-fix") - essentialsRight;
       if (Math.abs(fix) <= EDGE_MAX_FIX) {
-        root.style.setProperty("--zia-tab-right-fix", halfPx(fix));
+        setRootPx("--zia-tab-right-fix", fix);
       } else {
         suspicious = true;
       }
@@ -3823,8 +3996,8 @@
       const rightFix = rect.right - essentialsRight;
       const leftFix = essentialsLeft - rect.left;
       if (Math.abs(rightFix) <= EDGE_MAX_FIX && Math.abs(leftFix) <= EDGE_MAX_FIX) {
-        root.style.setProperty("--zia-folder-right-fix", halfPx(rightFix));
-        root.style.setProperty("--zia-folder-left-fix", halfPx(leftFix));
+        setRootPx("--zia-folder-right-fix", rightFix);
+        setRootPx("--zia-folder-left-fix", leftFix);
       } else {
         suspicious = true;
       }
@@ -3863,7 +4036,7 @@
       }
       const gap = parseFloat(getComputedStyle(folder).getPropertyValue("--zia-folder-inner-gap")) || 5;
       const innerInset = parseFloat(getComputedStyle(last, "::before").bottom) || 0;
-      const innerBoxBottom = last.getBoundingClientRect().bottom - innerInset;
+      const innerBoxBottom = boundsOf(last).bottom - innerInset;
       const outerInset = parseFloat(getComputedStyle(folder, "::before").bottom) || 0;
       const baseInset = outerInset + current;
       const wantedInset = rect.bottom - (innerBoxBottom + gap);
@@ -3888,10 +4061,16 @@
     }
   }
 
+  // (one pair of later looks however many events a switch brings: Zen's own two each left a pair,
+  // #658)
+  let edgeSoonTimer = null;
+  let edgeLaterTimer = null;
   function scheduleEdgeAlignAfterSwitch() {
     scheduleEdgeAlign();
-    setTimeout(scheduleEdgeAlign, 350);
-    setTimeout(scheduleEdgeAlign, 800);
+    clearTimeout(edgeSoonTimer);
+    clearTimeout(edgeLaterTimer);
+    edgeSoonTimer = setTimeout(scheduleEdgeAlign, 350);
+    edgeLaterTimer = setTimeout(scheduleEdgeAlign, 800);
   }
 
   function watchRightEdges() {
@@ -6895,6 +7074,8 @@
     });
     set("zia.urlbar.zia-look", true);
     set("zia.folders.zia-look", true);
+    set("zia.folders.close-button", true);
+    set("zia.folders.center-name", false);
     set("zia.split.pane-bars", true);
     set("zia.glass", false);
     // 2.95.11's "Zen's own address bar" is now "Zia's address bar", the other
@@ -9509,10 +9690,16 @@
       return false;
     }
   };
-  function paintGroupSwatch(group) {
+  function paintGroupSwatch(group, moved = false) {
     if (group?.localName !== "tab-group" || group.hasAttribute("split-view-group")) {
       return;
     }
+    // (a drag moves groups by their style too, a write each step: their colours haven't changed, #649)
+    const key = ["--tab-group-color", "--tab-group-background-color"].map((name) => group.style.getPropertyValue(name)).join("|");
+    if (moved && (group.ziaColorKey === key || root.hasAttribute("zia-dragging-tab"))) {
+      return;
+    }
+    group.ziaColorKey = key;
     const style = getComputedStyle(group);
     const color = style.getPropertyValue("--tab-group-color").trim();
     const native = style.getPropertyValue("--tab-group-background-color").trim();
@@ -9528,14 +9715,14 @@
   }
 
   function watchGroupColors() {
-    const paintAll = () => document.querySelectorAll("tab-group:not([split-view-group])").forEach(paintGroupSwatch);
+    const paintAll = () => document.querySelectorAll("tab-group:not([split-view-group])").forEach((group) => paintGroupSwatch(group));
     for (const type of ["TabGroupCreate", "TabGroupUpdate"]) {
       gBrowser.tabContainer.addEventListener(type, (event) => paintGroupSwatch(event.target));
     }
     // Advanced Tab Groups recolours by writing --tab-group-color inline, without an event
     new MutationObserver((records) => {
       for (const record of records) {
-        paintGroupSwatch(record.target);
+        paintGroupSwatch(record.target, true);
       }
     }).observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["style"] });
     paintAll();
@@ -10104,8 +10291,10 @@
     icon.style.setProperty("--fb-full", full ? ((shown - FOLDER_ICON_MAX_SHEETS - 1) / (FOLDER_BOX_MAX_SHEETS - FOLDER_ICON_MAX_SHEETS - 1)).toFixed(3) : "0");
     const sheets = [...icon.querySelectorAll(".zia-fb-sheet")];
     const quiet = before === null || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const showFull = () => folder.toggleAttribute("zia-fi-full", folder.ziaFolderItems > FOLDER_ICON_MAX_SHEETS);
     if (quiet) {
-      folder.toggleAttribute("zia-fi-full", full);
+      clearTimeout(folder.ziaFullTimer);
+      showFull();
       sheets.forEach((sheet, i) => sheet.toggleAttribute("zia-on", i < shown));
       return;
     }
@@ -10118,7 +10307,10 @@
     if (up || down) {
       const wait = down ? FOLDER_BOX_LID_LEAD_MS + FOLDER_BOX_SHEET_MS : 0;
       const [out, into] = up ? [".zia-fi-fold", ".zia-fb"] : [".zia-fb", ".zia-fi-fold"];
-      setTimeout(() => folder.toggleAttribute("zia-fi-full", full), wait);
+      // (by the count when it comes round: tabs closed and opened quickly left an earlier look's
+      // answer over a later one's, a box on a folder of two, #658)
+      clearTimeout(folder.ziaFullTimer);
+      folder.ziaFullTimer = setTimeout(showFull, wait);
       replayFolderIcon(icon.querySelector(out), "zia-morph-out", wait, 200);
       replayFolderIcon(icon.querySelector(into), "zia-morph-in", wait + 140, 420);
     }
@@ -11309,7 +11501,7 @@
       }
     };
     const essentials = () =>
-      [...document.querySelectorAll(".zen-essentials-container")].find((el) => !el.hidden && el.getBoundingClientRect().width);
+      [...document.querySelectorAll(".zen-essentials-container")].find((el) => !el.hidden && boundsOf(el).width);
 
     const fit = () => {
       if (separate() || root.hasAttribute("zen-creating-workspace")) {
@@ -11319,7 +11511,7 @@
       if (!box) {
         return;
       }
-      const room = Math.max(2, box.getBoundingClientRect().height);
+      const room = Math.max(2, boundsOf(box).height);
       for (const space of document.querySelectorAll("zen-workspace")) {
         if (space.querySelector("zen-workspace-creation") || space.getAnimations().length) {
           continue;
@@ -11331,6 +11523,7 @@
       }
     };
 
+    // (read as last laid out: the observers below come round again should that have changed)
     // as a switch starts (the space coming in already has its room as it
     // slides), and once it has settled
     new MutationObserver((records) => {
@@ -12568,22 +12761,41 @@
       moved.clear();
     };
 
+    // Written only where it isn't so already (Firefox and Zen move rows too, so what's there is
+    // looked at, not remembered): a write that changes nothing still wakes whatever is watching
+    // the tabs, Zia's own watchers and other mods' among them (#649)
+    const put = (node, name, value, priority = "") => {
+      if (node.style.getPropertyValue(name) !== value || node.style.getPropertyPriority(name) !== priority) {
+        node.style.setProperty(name, value, priority);
+      }
+    };
+    const mark = (node, name, other) => {
+      if (node.getAttribute(name) !== "true") {
+        node.setAttribute(name, "true");
+      }
+      if (node.hasAttribute(other)) {
+        node.removeAttribute(other);
+      }
+    };
+
     const place = (node, y, above) => {
       if (!node) {
         return;
       }
-      node.style.setProperty("--zia-drag-y", `${Math.round(y)}px`);
-      slotFolderOf(node)?.style.setProperty("--zia-slot-y", `${Math.round(y)}px`);
+      const px = `${Math.round(y)}px`;
+      put(node, "--zia-drag-y", px);
+      const slotFolder = slotFolderOf(node);
+      if (slotFolder) {
+        put(slotFolder, "--zia-slot-y", px);
+      }
       node.style.removeProperty("top");
-      node.style.setProperty("transform", `translateY(${Math.round(y)}px)`, "important");
-      node.style.setProperty("position", "relative", "important");
-      node.style.setProperty("z-index", above ? "40" : "1", "important");
+      put(node, "transform", `translateY(${px})`, "important");
+      put(node, "position", "relative", "important");
+      put(node, "z-index", above ? "40" : "1", "important");
       if (above) {
-        node.setAttribute("zia-dragging", "true");
-        node.removeAttribute("zia-shift");
+        mark(node, "zia-dragging", "zia-shift");
       } else {
-        node.setAttribute("zia-shift", "true");
-        node.removeAttribute("zia-dragging");
+        mark(node, "zia-shift", "zia-dragging");
       }
       moved.add(node);
     };
@@ -12874,8 +13086,8 @@
             grow -= parseFloat(getComputedStyle(f).getPropertyValue("--zia-folder-inner-gap")) || 0;
           }
         }
-        f.style.setProperty("--zia-drag-bg-top", `${Math.round(top)}px`);
-        f.style.setProperty("--zia-drag-bg-grow", `${Math.round(grow)}px`);
+        put(f, "--zia-drag-bg-top", `${Math.round(top)}px`);
+        put(f, "--zia-drag-bg-grow", `${Math.round(grow)}px`);
         if (!f.hasAttribute("zia-bg-shift")) {
           f.setAttribute("zia-bg-shift", "true");
         }
@@ -12906,13 +13118,21 @@
         return null;
       }
       const bg = bgOf(tab);
-      const box = bg?.getBoundingClientRect();
+      const box = bg ? boundsOf(bg) : null;
       return box && box.width > 20 && box.height > 8 ? box : null;
     };
     const folderBox = (folder) => {
-      const box = folder.getBoundingClientRect();
-      const before = getComputedStyle(folder, "::before");
-      return { left: box.left + (parseFloat(before.left) || 0), right: box.right - (parseFloat(before.right) || 0) };
+      const box = boundsOf(folder);
+      // (how far its box is inset doesn't change in a drag: asked once each)
+      let inset = drag?.boxInsets?.get(folder);
+      if (!inset) {
+        const before = getComputedStyle(folder, "::before");
+        inset = { left: parseFloat(before.left) || 0, right: parseFloat(before.right) || 0 };
+        if (drag) {
+          (drag.boxInsets ||= new Map()).set(folder, inset);
+        }
+      }
+      return { left: box.left + inset.left, right: box.right - inset.right };
     };
     const sampleTab = (inside) =>
       [...(inside?.tabs || gBrowser.visibleTabs)].find(
@@ -13195,7 +13415,7 @@
       if (!moving?.isConnected || !drag.rows) {
         return;
       }
-      if (drag.folder && !drag.essentials && Math.abs(drag.folder.getBoundingClientRect().height - drag.height) > 3) {
+      if (drag.folder && !drag.essentials && Math.abs(boundsOf(drag.folder).height - drag.height) > 3) {
         remeasureFolderDrag(drag.folder);
       }
       // A tab group stays on its side of the separator, stopping there (Zen folders live
@@ -14629,7 +14849,9 @@
       if (!element) {
         return false;
       }
-      const box = element.getBoundingClientRect();
+      // (asked of several boxes on every move: as last laid out, or each move laid the
+      // sidebar out again, #649)
+      const box = boundsOf(element);
       return box.width > 0 && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
     };
 
@@ -14638,11 +14860,14 @@
     // the lowest of a bottom and the essentials' tiles' bottoms
     const tilesBottom = (bottom, grid = essentialsGrid()) => {
       for (const tile of grid?.querySelectorAll(".tabbrowser-tab[zen-essential]:not([zia-essential-proxy])") || []) {
-        bottom = Math.max(bottom, tile.getBoundingClientRect().bottom);
+        bottom = Math.max(bottom, boundsOf(tile).bottom);
       }
       return bottom;
     };
-    const essentialsBottom = () => tilesBottom(document.getElementById("zen-essentials")?.getBoundingClientRect().bottom ?? -Infinity);
+    const essentialsBottom = () => {
+      const essentials = document.getElementById("zen-essentials");
+      return tilesBottom(essentials ? boundsOf(essentials).bottom : -Infinity);
+    };
 
     // Over the tiles themselves or just below the last row: the essentials' own box stops
     // a little short of it, so a drag along it kept flipping into a list row.
@@ -14651,7 +14876,7 @@
       if (!grid) {
         return false;
       }
-      const box = grid.getBoundingClientRect();
+      const box = boundsOf(grid);
       return box.width > 0 && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= tilesBottom(box.bottom, grid) + 6;
     };
 
@@ -14685,7 +14910,8 @@
       try {
         const over = event.target;
         const point = pointerOf(event);
-        const sideBox = document.getElementById("navigator-toolbox")?.getBoundingClientRect();
+        const sidebar = document.getElementById("navigator-toolbox");
+        const sideBox = sidebar ? boundsOf(sidebar) : null;
         drag.away =
           !drag.folder && !!point.x && !over?.closest?.("#navigator-toolbox") && !!sideBox?.width &&
           (point.x < sideBox.left || point.x > sideBox.right);
@@ -17283,10 +17509,14 @@
         return;
       }
       queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        tabs = numberTabs();
-      });
+      // (once the frame's been laid out: which tabs show is then known, not worked out again in
+      // the middle of a space switch, #658)
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          queued = false;
+          tabs = numberTabs();
+        }, 0)
+      );
     };
     // TabSelect too: the newly selected tab can be redrawn, losing its key
     for (const type of ["TabSelect", "TabOpen", "TabClose", "TabMove", "TabShow", "TabHide", "TabPinned", "TabUnpinned", "TabGrouped", "TabUngrouped", "TabGroupExpand", "TabGroupCollapse"]) {
@@ -19078,8 +19308,13 @@
     // essential or button, with where the press is inside the box
     // that lights up.
     const PRESSABLE = [
-      // (essentials, not the plain tabs, which have no glass)
-      [".tabbrowser-tab[zen-essential]", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
+      // (not on a tab's own buttons, the cross and the speaker: it's they that are pressed)
+      [".tabbrowser-tab :is(.tab-close-button, .tab-reset-button, .tab-icon-overlay, .tab-audio-button)", () => null, () => null],
+      [".tabbrowser-tab", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
+      // (the address bar in the sidebar, which opens under the light: it carries on into the
+      // pop-up as that grows. Not the opened one, nor the bar's own buttons)
+      ["#urlbar :is(#identity-box, #page-action-buttons, .urlbar-page-action, .urlbar-icon, button, toolbarbutton)", () => null, () => null],
+      [":root[zen-single-toolbar='true'] #urlbar:not([breakout-extend], [zen-floating-urlbar='true'])", (hit) => hit, (owner) => owner.querySelector(":scope > .urlbar-background")],
       // (not Clear, whose icon is its background picture)
       ["zen-library :is(.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip):not(.zia-library-clear)", (hit) => hit, (owner) => owner],
       // (the chosen Library section lights the tile that slides behind it,
@@ -19087,7 +19322,7 @@
       // one's still behind the old section until the press is let go)
       ["zen-library .zen-library-tab", (hit) => (hit.hasAttribute("active") ? hit.parentNode.querySelector(":scope > .zia-library-rail") : hit), (owner, hit) => hit],
       // (the AI sidebar's raised buttons)
-      ["#zia-ai-dock :is(.zia-ai-sugg, .zia-ai-btn, .zia-ai-onb-card, .zia-ai-flow-pill, .zia-ai-send)", (hit) => hit, (owner) => owner],
+      ["#zia-ai-dock :is(.zia-ai-sugg, .zia-ai-btn, .zia-ai-onb-card, .zia-ai-flow-pill, .zia-ai-send, .zia-ai-card, .zia-ai-modelbtn)", (hit) => hit, (owner) => owner],
     ];
     let pressed = null;
     let pressedBox = null;
@@ -22948,8 +23183,10 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.sidebar.space-label": ["Space name and icon", "Where the open space's name and icon show. Hidden, or the icon only, the spaces at the foot of the sidebar keep their icons."],
     "zia.spaces.collapse-icons": ["Space switcher as dots", "The spaces at the foot of the sidebar show as dots, with the open space's icon. Each icon shows as you point at it."],
     "zia.folders.zia-look": ["Zia folders", "Off: Zen's own."],
+    "zia.folders.close-button": ["Delete button on folders", "A cross on a hovered folder, which deletes it with its tabs."],
     "zia.folders.bounce": ["Springy folders", "Folders open and close with a spring."],
     "zia.folders.tint-when-open": ["Folder colour on hover only", "Coloured folders show their colour when hovered or open."],
+    "zia.folders.center-name": ["Centred folder names", "The icon stays at the start of the row."],
     "zia.features.icon-picker": ["Icon picker", "For folders and spaces, with 5,166 icons."],
     "zia.features.folder-icon-suggest": ["Smart folder names", "Names new folders and picks their icons with a local model. A one-time ~25 MB download."],
     "zia.sidebar-panels.style": ["Zia-style panels", "Bookmarks, History and Synced Tabs."],
@@ -23508,6 +23745,48 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     };
   }
 
+  // A loading tab's orb (28r-ultra-orb-engine.js) for the sidebar, which is a script of its own and
+  // can't see it. With Ultra's effects off there is none, and the sidebar's words shimmer alone.
+  // One taken out of the window is let go of by the engine itself.
+  function makeAiSidebarOrbs() {
+    const orbs = new Set();
+    const dark = () => !root.hasAttribute("zia-light");
+    const watcher = new MutationObserver(() => {
+      for (const orb of orbs) {
+        if (orb.canvas.isConnected) {
+          orb.setDark(dark());
+        } else {
+          orbs.delete(orb);
+        }
+      }
+    });
+    watcher.observe(root, { attributes: true, attributeFilter: ["zia-light"] });
+    return {
+      orb(state, size) {
+        if (!ultraOn()) {
+          return null;
+        }
+        for (const old of orbs) {
+          if (!old.canvas.isConnected) {
+            orbs.delete(old);
+          }
+        }
+        const canvas = document.createElementNS(XHTML_NS, "canvas");
+        canvas.className = "zia-ai-orb";
+        // (the words beside it say what's going on)
+        canvas.setAttribute("aria-hidden", "true");
+        const orb = ziaOrb(canvas, { state, size, dark: dark() });
+        orbs.add(orb);
+        return orb;
+      },
+      stop() {
+        watcher.disconnect();
+        orbs.forEach((orb) => orb.destroy());
+        orbs.clear();
+      },
+    };
+  }
+
   function watchAiSidebar() {
     let letModBack = null;
     const { AUTHOR_SHEET } = Ci.nsIDOMWindowUtils;
@@ -23519,11 +23798,14 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       if (!on) {
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
+        window.ziaAiMotion?.stop();
+        delete window.ziaAiMotion;
         letModBack();
         letModBack = null;
         return;
       }
       letModBack = replaceAiSidebarMod();
+      window.ziaAiMotion = makeAiSidebarOrbs();
       try {
         // (an author sheet, not the user sheet chrome.css is: its plain rules have to win over
         // the browser's own, as any part of the window's do)
@@ -24208,7 +24490,10 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         cancelLoader();
       }
       snapColorForTab(browser);
-      scheduleColor(60);
+      // (its colour known, the bar has it already: the look that follows is enough, #658)
+      if (!colorCache.has(browser)) {
+        scheduleColor(60);
+      }
       scheduleColor(400);
       updateTitle();
     });
@@ -24294,6 +24579,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       attributeFilter: ["pageproxystate"],
     });
 
+    safely("setupPopUpGrowth", setupPopUpGrowth);
     urlbar.addEventListener("mouseenter", rememberClosedText);
     urlbar.addEventListener(
       "mousedown",

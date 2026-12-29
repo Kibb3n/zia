@@ -53,7 +53,7 @@
     width: 12px;
     height: 12px;
     flex: none;
-    transition: transform 0.2s var(--ease);
+    transition: transform 0.32s var(--spring-icon);
   }
   .zia-ai-memx.zia-ai-open .zia-ai-memx-head > .zia-ai-svg {
     transform: rotate(180deg);
@@ -140,7 +140,7 @@
   }
   .zia-ai-memx.zia-ai-open .zia-ai-memx-list {
     display: block;
-    animation: zia-ai-pop-card 0.22s var(--ease) both;
+    animation: zia-ai-pop-card 0.22s var(--spring) both;
   }
   .zia-ai-memx-sec {
     font-size: 11px;

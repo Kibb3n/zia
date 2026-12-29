@@ -619,6 +619,20 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
+  /* ...with Zia's glass on, a pane of it, as the essentials under it are: their fill and their
+     edge, the light under the pointer as it's pressed (27-liquid-glass.css) */
+  @media -moz-pref("zia.glass") {
+    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
+      background-color: var(--zia-essential-bg) !important;
+      box-shadow: var(--zia-glass-edge) !important;
+      transition: background-color 0.15s ease !important;
+    }
+
+    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:is(:hover, [focused]):not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
+      background-color: color-mix(in srgb, currentColor 5%, var(--zia-essential-bg)) !important;
+    }
+  }
+
   /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
      under it) */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
@@ -697,6 +711,35 @@
       transform-origin: 50% 0 !important;
       animation: zia-urlbar-open 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
     }
+  }
+
+  /* ...in the sidebar, it grows out of the bar itself instead (growFromBar, zia.uc.js), the
+     results following it in from the top one */
+  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing]:not([zia-classic], [zen-floating-urlbar="true"]) > .urlbar-background {
+    animation: none !important;
+  }
+
+  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing="true"]:not([zia-classic], [zen-floating-urlbar="true"]) {
+    & > .urlbar-background {
+      inset: var(--zia-pop-grow-top) var(--zia-pop-grow-right) calc(var(--zia-pop-grow-bottom) - var(--zia-pop-reach-bottom, 0px)) var(--zia-pop-grow-left) !important;
+    }
+
+    & .urlbarView-row,
+    & .search-one-offs {
+      animation: zia-pop-row-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+      animation-delay: calc(50ms + 22ms * var(--zia-pop-row, 0));
+    }
+
+    & .urlbarView-row:nth-child(2) { --zia-pop-row: 1; }
+    & .urlbarView-row:nth-child(3) { --zia-pop-row: 2; }
+    & .urlbarView-row:nth-child(4) { --zia-pop-row: 3; }
+    & .urlbarView-row:nth-child(5) { --zia-pop-row: 4; }
+    & .urlbarView-row:nth-child(n + 6) { --zia-pop-row: 5; }
+  }
+
+  @keyframes zia-pop-row-in {
+    from { opacity: 0; translate: 0 -8px; }
+    to { opacity: 1; translate: 0 0; }
   }
 
   @keyframes zia-urlbar-open {
@@ -1524,8 +1567,10 @@
 }
 #zia-workspace-slot {
   display: flex;
-  flex: 1;
-  min-width: min(max-content, 100%);
+  flex: 1 1 auto;
+  /* (a long name is cut short: at its full width it pushed the row's buttons out of the
+     sidebar and over the page, #250) */
+  min-width: 0;
   align-items: center;
   -moz-window-dragging: drag;
 
@@ -1547,9 +1592,9 @@
       display: none !important;
     }
 
-    flex: 0 0 auto !important;
-    width: max-content !important;
-    min-width: max-content !important;
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
 
     /* Only the name's pill (and the space's icon under it) is clickable:
        Zen folds the space on a click anywhere in this box, and it reached
@@ -1559,6 +1604,18 @@
 
     & > :is(#zia-space-label, .zen-current-workspace-indicator-stack, .zen-current-workspace-indicator-name) {
       pointer-events: auto !important;
+    }
+
+    & > #zia-space-label {
+      flex: 0 1 auto !important;
+      min-width: 0 !important;
+
+      & > .zia-space-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
 
     & > #zia-space-label:hover,
@@ -2474,7 +2531,10 @@ tab-group[split-view-group][zia-no-glow] > .tab-group-container {
   opacity: 1 !important;
 }
 
+/* (a shut tab group is one row, as a folder is: left out, it jumped aside
+   where everything else slid, #649) */
 .pinned-tabs-container-separator[zia-shift],
+#tabbrowser-tabs tab-group:not([split-view-group])[zia-shift],
 #tabbrowser-tabs :is(.tabbrowser-tab, .tab-group-label-container, zen-folder)[zia-shift] {
   position: relative !important;
   transform: translateY(var(--zia-drag-y)) !important;
@@ -2493,6 +2553,7 @@ tab-group[split-view-group][zia-no-glow] > .tab-group-container {
   z-index: 50 !important;
 }
 
+#tabbrowser-tabs tab-group:not([split-view-group])[zia-dragging],
 #tabbrowser-tabs :is(.tabbrowser-tab, .tab-group-label-container, zen-folder)[zia-dragging] {
   position: relative !important;
   transform: translateY(var(--zia-drag-y)) !important;
@@ -3376,9 +3437,32 @@ zen-folder > .tab-group-label-container > .tab-reset-button ~ .zia-folder-close 
   margin-inline-start: 0;
 }
 
-zen-folder > .tab-group-label-container:hover > .zia-folder-close,
-zen-folder[zia-hover-held] > .tab-group-label-container > .zia-folder-close {
-  display: flex;
+/* (part of Zia's folders, and an option of its own there: it deletes the folder and its tabs, not
+   something to find on Zen's own folders, #657) */
+@media -moz-pref("zia.folders.zia-look") and -moz-pref("zia.folders.close-button") {
+  zen-folder > .tab-group-label-container:hover > .zia-folder-close,
+  zen-folder[zia-hover-held] > .tab-group-label-container > .zia-folder-close {
+    display: flex;
+  }
+}
+
+/* Optional: folders' names in the middle of their row, the icon staying where it is (#150). The
+   cross and Zen's "-" lie over the row's end as they come in: given room of their own, they
+   moved the name aside each time the pointer passed. */
+@media -moz-pref("zia.folders.zia-look") and -moz-pref("zia.folders.center-name") {
+  :root[zen-sidebar-expanded="true"]:not(#zia-none) :is(zen-folder, tab-group:not([split-view-group])) > .tab-group-label-container {
+    & > label {
+      margin-inline: auto !important;
+    }
+
+    & > :is(.zia-folder-close, .tab-reset-button) {
+      margin-inline-start: calc(-1 * var(--zia-close-size)) !important;
+    }
+
+    & > .tab-reset-button {
+      translate: calc(-1 * var(--zia-close-size)) 0;
+    }
+  }
 }
 
 zen-folder > .tab-group-label-container > .zia-folder-close:hover {
@@ -3486,7 +3570,10 @@ zen-folder > .tab-group-label-container > .zia-folder-close:hover {
        selected in the outer folder, Zen shows that tab alone) */
     /* (it fades as the folder's tabs do as it closes over them, 06-tab-
        animations: quicker, it was gone before the folder had moved, a snap) */
+    /* (and a space shut by a click on its name: Zen tucks its folders away, all but the tab
+       that's open, and an empty one's slot stayed on its own under that tab, #608) */
     &[collapsed] > .tab-group-container::after,
+    zen-workspace[collapsedpinnedtabs] & > .tab-group-container::after,
     :is(zen-folder, tab-group:not([split-view-group]))[collapsed] & > .tab-group-container::after {
       height: 0;
       margin-block: 0;
@@ -3499,6 +3586,7 @@ zen-folder > .tab-group-label-container > .zia-folder-close:hover {
     }
     /* (there it shrinks away with the rest Zen hides, rather than waiting
        for a folder of its own to shut) */
+    zen-workspace[collapsedpinnedtabs] &:not([collapsed]) > .tab-group-container::after,
     :is(zen-folder, tab-group:not([split-view-group]))[collapsed] &:not([collapsed]) > .tab-group-container::after {
       transition:
         height var(--zia-slot-time, 0.18s) cubic-bezier(0.42, 0, 0.58, 1),
@@ -10617,8 +10705,8 @@ zen-workspace-creation {
     background-color: rgba(255, 255, 255, 0.2);
   }
 }
-/* Zia's glass, as macOS Tahoe's: its edge on essentials, the hover
-   cards, the split cards, the address pop-up, the sidebar flying out in
+/* Zia's glass, as macOS Tahoe's: its edge on essentials, the open tab,
+   the address bar in the sidebar, the hover cards, the split cards, the address pop-up, the sidebar flying out in
    compact mode and the Library's buttons (each in its own part, with
    var(--zia-glass-edge)); and a light where they're pressed (zia.uc.js).
 
@@ -10712,9 +10800,28 @@ zen-workspace-creation {
   --zia-glass-press-wash: rgba(255, 255, 255, 0.12);
 }
 
+/* The open tab, the one tab that's raised, is a pane of the glass too (its glow stays). The
+   other tabs, and the folders round them, have none: they're the sidebar's own surface, and an
+   edge on each would only be lines to read past. All light up where they're pressed. */
+@media -moz-pref("zia.glass") {
+  :root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zen-glance-tab])[visuallyselected] > .tab-stack > .tab-background {
+    box-shadow:
+      var(--zia-glass-edge),
+      0 0 var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
+      0 calc(-1 * var(--zia-active-glow-reach)) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
+      0 var(--zia-active-glow-reach) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color) !important;
+
+    &::after {
+      display: none !important;
+    }
+  }
+}
+
 /* The press light (not on Clear, whose icon is its background picture; on a
    Library section not yet chosen, its hover tile) */
 :root:not(#zia-none) .tabbrowser-tab[zen-essential][zia-glass-press] > .tab-stack > .tab-background,
+:root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zia-into-empty])[zia-glass-press] > .tab-stack > .tab-background,
+:root:not(#zia-none) #urlbar[zia-glass-press] > .urlbar-background,
 :root:not(#zia-none) zen-library [zia-glass-press]:is(.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip, .zia-library-rail):not(.zia-library-clear),
 :root:not(#zia-none) zen-library .zen-library-tab[zia-glass-press]::before {
   background-image: radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;

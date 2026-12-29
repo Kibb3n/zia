@@ -564,6 +564,8 @@
 
   const SITE_COLORS_PREF = "zia.siteColors";
   const SITE_COLORS_MAX = 200;
+  // (Firefox warns of a preference over 4 KB, #658: the sites not seen for longest go first)
+  const SITE_COLORS_MAX_CHARS = 4000;
   let siteColors = null;
   let siteColorsSaveTimer = null;
 
@@ -596,18 +598,24 @@
     }
     const colors = loadSiteColors();
     const value = rgb.join(",");
-    if (colors.get(host) === value) {
-      return;
-    }
+    const known = colors.get(host) === value;
     colors.delete(host);
     colors.set(host, value);
+    if (known) {
+      return;
+    }
     while (colors.size > SITE_COLORS_MAX) {
       colors.delete(colors.keys().next().value);
     }
     if (!siteColorsSaveTimer) {
       siteColorsSaveTimer = setTimeout(() => {
         siteColorsSaveTimer = null;
-        Services.prefs.setStringPref(SITE_COLORS_PREF, JSON.stringify(Object.fromEntries(siteColors)));
+        let saved = JSON.stringify(Object.fromEntries(siteColors));
+        while (saved.length > SITE_COLORS_MAX_CHARS) {
+          siteColors.delete(siteColors.keys().next().value);
+          saved = JSON.stringify(Object.fromEntries(siteColors));
+        }
+        Services.prefs.setStringPref(SITE_COLORS_PREF, saved);
       }, 20000);
     }
   }

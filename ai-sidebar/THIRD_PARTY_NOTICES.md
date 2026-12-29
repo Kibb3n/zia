@@ -2,6 +2,10 @@
 
 The AI sidebar includes the following third-party material.
 
+## Page Summary (the idea, and the Apple Intelligence code)
+
+Source: https://github.com/Adam62342/summary-2, by Adam62342. The AI sidebar's idea comes from this mod, and its Apple Intelligence (AFM) support grew from this mod's code.
+
 ## LobeHub Icons (provider logos in the setup guide)
 
 Source: https://github.com/lobehub/lobe-icons (the `@lobehub/icons-static-svg` package). The paths for the Apple, Gemini, Claude, OpenAI, DeepSeek and Ollama marks are embedded in `ai-sidebar.js`.

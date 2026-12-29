@@ -23,6 +23,10 @@
   --pop: var(--zia-tab-card-bg);
   --panel: var(--zia-tab-card-bg);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Zia's own motion: cards, menus and rows come in as its hover cards do, a touch past their place and back; icons, chevrons
+     and pressed buttons spring as its icons do. --ease is for what only fades or changes height. */
+  --spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --spring-icon: cubic-bezier(0.3, 1.4, 0.5, 1);
   /* Zia's glass: its edge on whatever is raised, and the lift under what floats. With the glass off the edges are empty
      (27b-glass-off.css), and a hairline draws them instead. */
   --edge: var(--zia-glass-edge), var(--hair);

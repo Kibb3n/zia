@@ -382,6 +382,21 @@
   },
   {
     "type": "checkbox",
+    "label": "A cross on a hovered folder deletes it with its tabs (off: only from its right-click menu)",
+    "property": "zia.folders.close-button",
+    "since": "2.124.0",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.folders.zia-look",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
     "label": "Folders open and close with a spring",
     "property": "zia.folders.bounce",
     "defaultValue": true
@@ -390,6 +405,21 @@
     "type": "checkbox",
     "label": "Coloured folders show their colour only when hovered or open",
     "property": "zia.folders.tint-when-open",
+    "defaultValue": false,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.folders.zia-look",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Folders' names in the middle of their row",
+    "property": "zia.folders.center-name",
+    "since": "2.124.0",
     "defaultValue": false,
     "conditions": [
       {

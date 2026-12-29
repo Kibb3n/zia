@@ -58,6 +58,13 @@
     }
   }
 
+  // Where an element was last laid out, without making Firefox lay the page out again to answer:
+  // for work done many times over while something moves (a drag, a folder opening), where asking
+  // afresh between changes cost a layout every time (#645, #649)
+  function boundsOf(el) {
+    return window.windowUtils.getBoundsWithoutFlushing(el);
+  }
+
   function setFlag(name, on) {
     if (on === root.hasAttribute(name)) {
       return;
