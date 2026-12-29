@@ -244,7 +244,9 @@
     if (!N || !qtokens.length) {
       return docs.map(() => 0);
     }
-    const toks = docs.map((d) => ftokens(d));
+    const said = qtokens; // as asked, for words that sit together
+    qtokens = [...new Set(qtokens.map(wordStem))];
+    const toks = docs.map((d) => ftokens(d).map(wordStem));
     const df = new Map(qtokens.map((w) => [w, 0]));
     for (const t of toks) {
       const set = new Set(t);
@@ -279,8 +281,8 @@
       }
       if (sc > 0) {
         const low = docs[i].toLowerCase();
-        for (let k = 0; k < qtokens.length - 1; k++) {
-          if (low.includes(qtokens[k] + " " + qtokens[k + 1])) {
+        for (let k = 0; k < said.length - 1; k++) {
+          if (low.includes(said[k] + " " + said[k + 1])) {
             sc += 1.2;
           }
         }
@@ -300,16 +302,26 @@
     }
     const q = [...new Set(ftokens(query))];
     if (!q.length) {
-      return condense(text, cap);
+      return isListPage(text) ? fromTheTop(text, cap) : condense(text, cap);
     }
     const units = splitUnits(text);
-    const sc = bm25Scores(units, q, query);
+    const sc = passageScores(units, query);
     if (!sc.some((v, i) => v > 0 && i !== 0)) {
-      return condense(text, cap);
+      return isListPage(text) ? fromTheTop(text, cap) : condense(text, cap);
     }
+    // the heading each passage sits under
+    const under = [];
+    let h = -1;
+    units.forEach((u, i) => {
+      if (IS_HEADING.test(u)) {
+        h = i;
+      }
+      under[i] = h;
+    });
+    const best = Math.max(...sc);
     const order = sc
       .map((v, i) => ({ i, v: i === 0 ? v + 0.5 : v }))
-      .filter((x) => x.v > 0)
+      .filter((x) => x.v > 0 && !IS_HEADING.test(units[x.i]))
       .sort((a, b) => b.v - a.v);
     const chosen = new Set();
     let used = 0;
@@ -317,32 +329,44 @@
       if (i < 0 || i >= units.length || chosen.has(i)) {
         return true;
       }
-      const len = units[i].length + 1;
+      const top = under[i] >= 0 && !chosen.has(under[i]) ? under[i] : -1,
+        len = units[i].length + 1 + (top >= 0 && top !== i ? units[top].length + 1 : 0);
       if (used + len > cap) {
         return false;
       }
+      if (top >= 0) {
+        chosen.add(top);
+      } // with its heading, so it's clear what it's about
       chosen.add(i);
       used += len;
       return true;
     };
-    for (const x of order) {
-      if (
-        x.i > 0 &&
-        units[x.i - 1].length < 90 &&
-        !chosen.has(x.i - 1) &&
-        used + units[x.i - 1].length + units[x.i].length + 2 <= cap
-      ) {
+    // the passages that really match first; then what's around the best of them; and only then, if there's still room, the weak matches
+    // (a page's scattered one-word matches used to crowd out the paragraph after the answer)
+    const strong = order.filter((x) => x.v >= best * 0.3),
+      weak = order.filter((x) => x.v < best * 0.3);
+    for (const x of strong) {
+      if (x.i > 0 && units[x.i - 1].length < 90 && !IS_HEADING.test(units[x.i - 1]) && !isCard(units[x.i])) {
         take(x.i - 1);
-      } // a short line just before is its heading
+      } // a short line just before is often its heading
       take(x.i);
     }
-    for (const x of order.slice(0, 6)) {
+    for (const x of strong.slice(0, 6)) {
       take(x.i + 1);
-    } // spare room goes to what follows the best passages
+      take(x.i - 1);
+    }
+    for (const x of strong.slice(0, 3)) {
+      take(x.i + 2);
+    }
+    for (const x of weak) {
+      if (units[x.i].length > 40) {
+        take(x.i);
+      }
+    }
     const out = [];
     let prev = -2;
     for (const i of [...chosen].sort((a, b) => a - b)) {
-      if (prev >= 0 && i > prev + 1) {
+      if (prev >= 0 && i > prev + 1 && !IS_HEADING.test(units[i])) {
         out.push("…");
       }
       out.push(units[i]);

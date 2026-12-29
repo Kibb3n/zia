@@ -162,6 +162,7 @@
     "zia.features.ai-sidebar": ["AI sidebar", "Chat with the page beside it: Cmd/Ctrl+E, or the button in the address bar."],
     "mod.dia-sidebar.autosummarize": ["Summarize by itself", "As the sidebar opens, and as you move on with it open."],
     "mod.dia-sidebar.attachpage": ["Attach the page", "A question comes with the page you're on."],
+    "mod.dia-sidebar.camefrom": ["How you got here", "The search or page that led to this one goes with a question: names and search words, never whole addresses."],
     "mod.dia-sidebar.attachselection": ["Attach selected text", ""],
     "mod.dia-sidebar.entersends": ["Send with Enter", "Off: Cmd/Ctrl+Enter sends."],
     "mod.dia-sidebar.websearch": ["Web search", "Automatic: Gemini and Claude decide."],

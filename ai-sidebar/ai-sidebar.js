@@ -569,9 +569,10 @@
     "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
     "ACCURACY COMES FIRST. Base every factual claim on the page, the notes, the attachments or the sources you are given. " +
     "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
-    "Do not add details about the page or its topic from memory, and if you do use general knowledge, say that it is general knowledge and not from the page. " +
-    "If the material only partly answers the question, or doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
-    "Start with the answer itself. Say each thing once.";
+    "Do not add details about the page or its topic from memory. " +
+    "If the question is about the page and the material doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
+    "If the question has nothing to do with the page, forget the page and answer from what you know. " +
+    "Answer every part of the question. Start with the answer itself. Say each thing once.";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";
@@ -2251,7 +2252,25 @@
       let order = 0,
         scanned = 0,
         section = "";
-      for (const el of doc.querySelectorAll("h1, h2, h3, a[href]")) {
+      const all = [...doc.querySelectorAll("h1, h2, h3, a[href]")];
+      try {
+        // links inside web components
+        let seen = 0;
+        const dig = (root) => {
+          for (const el of root.querySelectorAll("*")) {
+            if (++seen > 12000) {
+              return;
+            }
+            const sr = el.openOrClosedShadowRoot || el.shadowRoot;
+            if (sr) {
+              all.push(...sr.querySelectorAll("a[href]"));
+              dig(sr);
+            }
+          }
+        };
+        dig(doc);
+      } catch {}
+      for (const el of all) {
         if (++scanned > 5000) {
           break;
         }
@@ -2303,7 +2322,19 @@
           continue;
         }
 
-        const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        let text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        if (el.firstElementChild && text.length < 200) {
+          // words set apart only by the layout ("Issues" and its count, "Actions" and what it's for) ran together: "Issues891"
+          const w = doc.createTreeWalker(el, 4);
+          let last = "";
+          while (w.nextNode()) {
+            const t = w.currentNode.data.trim();
+            if (last && t && /(?:\p{L}\d|\p{Ll}\p{Lu})$/u.test(last.slice(-1) + t[0])) {
+              text = text.replace(last.slice(-20) + t.slice(0, 20), () => last.slice(-20) + " " + t.slice(0, 20));
+            }
+            last = t || last;
+          }
+        }
         let title =
           text ||
           (
@@ -2325,7 +2356,7 @@
             title = u.hostname.replace(/^www\./, "");
           }
         }
-        title = title.slice(0, 120);
+        title = title.replace(/(\b[\d.,]+[KkMm]?) \(\1\)/, "$1").slice(0, 120); // a count that's there twice, once for screen readers
         if (title.length < 2 || NOISE_TEXT.test(title)) {
           continue;
         }
@@ -2349,10 +2380,10 @@
           Math.min(title.length, 60) / 20;
         found.set(href, { title, url: href, kind, section, n: 1, order: order++, score, el, text });
       }
-      // keep the 120 most useful links, then restore page order so "the third link" means what it looks like
+      // keep the 240 most useful links, then restore page order so "the third link" means what it looks like
       const picked = [...found.values()]
         .sort((a, b) => b.score - a.score)
-        .slice(0, 120)
+        .slice(0, 240)
         .sort((a, b) => a.order - b.order);
       return picked.map((l) => {
         let ctx = "";
@@ -2427,6 +2458,297 @@
       }
       return out;
     };
+    // ----- reading what's laid out, whatever it's built from -----
+    // Text the way it looks: a new line wherever the page starts one, nothing that's hidden, and web components looked into. (textContent
+    // runs neighbours together, "Alan Turing23 June 1912Maida Vale", and includes hidden copies and <style> bodies.)
+    const view = doc.defaultView;
+    const looks = new Map();
+    const struck = new WeakSet(); // crossed out: a price from before the sale
+    const lookOf = (el) => {
+      let k = looks.get(el);
+      if (k === undefined) {
+        k = "block";
+        try {
+          const cs = view.getComputedStyle(el);
+          k =
+            cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse"
+              ? "none"
+              : cs.display === "contents"
+                ? "contents"
+                : cs.display === "inline" || cs.display === "ruby"
+                  ? "inline"
+                  : /^inline|^table-cell/.test(cs.display)
+                    ? "box"
+                    : "block";
+          if (/line-through/.test(cs.textDecorationLine)) {
+            struck.add(el);
+          }
+        } catch {}
+        looks.set(el, k);
+      }
+      return k;
+    };
+    const DEAD = /^(?:script|style|noscript|template|svg|iframe|object|canvas|video|audio|select|datalist|head|link|meta)$/i;
+    // what an element shows, web components included: a slot shows what was put in it
+    const inside = (el) => {
+      try {
+        if (el.localName === "slot") {
+          const put = el.assignedNodes({ flatten: true });
+          return put.length ? [...put] : [...el.childNodes];
+        }
+        const sr = el.openOrClosedShadowRoot || el.shadowRoot;
+        return [...(sr && sr.childNodes.length ? sr : el).childNodes];
+      } catch {
+        return [...(el.childNodes || [])];
+      }
+    };
+    let visited = 0;
+    const linesOf = (top) => {
+      const out = [""];
+      const nl = () => {
+        if (out[out.length - 1].trim()) {
+          out.push("");
+        }
+      };
+      const go = (n, depth) => {
+        if (n.nodeType === 3) {
+          out[out.length - 1] += n.data;
+          return;
+        }
+        if (n.nodeType !== 1 || depth > 60 || ++visited > 60000) {
+          return;
+        }
+        const tag = n.localName;
+        if (tag === "br") {
+          nl();
+          return;
+        }
+        if (tag === "img") {
+          const alt = n.getAttribute("alt") || "";
+          if (alt && alt.length <= 4) {
+            out[out.length - 1] += alt;
+          } // an emoji drawn as a picture
+          return;
+        }
+        const how = DEAD.test(tag) ? "none" : lookOf(n);
+        if (how === "none") {
+          // stars and gauges are drawn, with what they say in a label: "4.5 out of 5 stars"
+          return;
+        }
+        if (how === "block") {
+          nl();
+        } else if (how === "box") {
+          out[out.length - 1] += " ";
+        }
+        const before = out.length,
+          had = out[out.length - 1].length;
+        for (const c of inside(n)) {
+          go(c, depth + 1);
+        }
+        const said = out.length === before ? out[out.length - 1].slice(had) : "";
+        if (struck.has(n) && /^\s*[^\d\s]{0,4}\s?\d[\d.,\s]*[^\d\s]{0,4}\s*$/.test(said)) {
+          out[out.length - 1] = out[out.length - 1].slice(0, had) + " was " + said.trim() + " ";
+        }
+        if (out.length === before && !out[out.length - 1].slice(had).trim()) {
+          const label = n.getAttribute("aria-label") || "";
+          if (label.length < 80 && /\d/.test(label) && /\b(?:stars?|out of|rating|rated|score|%|percent)\b/i.test(label)) {
+            out[out.length - 1] += " " + label + " ";
+          }
+        }
+        if (how === "block") {
+          nl();
+        } else if (how === "box") {
+          out[out.length - 1] += " ";
+        }
+      };
+      go(top, 0);
+      return out.map(clean).filter(Boolean);
+    };
+    // one line of text for an element: the quick way when nothing inside could be hidden or run together
+    const textOf = (el, sep) => {
+      if (!el.firstElementChild) {
+        return clean(el.textContent);
+      }
+      const l = linesOf(el);
+      return l.length ? l.join(sep || " ") : "";
+    };
+    // buttons and counters that come with every card, post and comment
+    const BUTTONS =
+      /^(?:[·•|,/\\–—…&+-]+|\(?opens? in (?:a )?new (?:tab|window)\)?|reply|replies|share|shared?|save[ds]?|likes?|dislike|follow(?:ing)?|unfollow|more|less|report|award|(?:up|down)?vote[sd]?|copy link|embed|hide|edit|delete|options|menu|(?:show|see|read|view|load) (?:more|less|all|details?)|learn more|details|add to (?:cart|bag|basket|wish ?list|favou?rites|list)|buy now|quick (?:view|look|shop)|compare|next|previous|prev|close|play|pause|(?:photo|image|slide) \d+ of \d+|skip to .{3,40}|advertisement|loading\W*|translate(?: post)?|show translation)$/i;
+    const CONSENT =
+      /(?:^|[-_\s])(?:cookie[-_]?(?:banner|consent|notice|bar|popup|law|wall|dialog|modal|message|policy-banner)s?|consent(?:[-_]?(?:banner|popup|modal|manager|wall))?|onetrust|didomi|gdpr|truste|qc-cmp\d?|cmp(?:box)?|sp_message_container|usercentrics|cookiebot|cybot\w*)(?=$|[-_\s\d])/i;
+    const isConsent = (el) => {
+      const c = el.className;
+      return CONSENT.test((el.id || "") + " " + (typeof c === "string" ? c : (c && c.baseVal) || ""));
+    };
+    // One item of a list (a product, a post, a search result, a match) on one line, its parts separated by " · ". Said twice, for the eye
+    // and for a screen reader, counts once.
+    const asCard = (lines) => {
+      const have = new Set(),
+        out = [];
+      for (const l of lines) {
+        const k = l.toLowerCase();
+        if (have.has(k) || BUTTONS.test(l)) {
+          continue;
+        }
+        const last = out.length ? out[out.length - 1].toLowerCase() : "";
+        if (last && k.length > 3 && last.includes(k)) {
+          continue;
+        }
+        if (last.length > 3 && k.includes(last) && k.length < last.length + 60) {
+          out[out.length - 1] = l;
+          have.add(k);
+          continue;
+        }
+        have.add(k);
+        out.push(l);
+      }
+      return out;
+    };
+    const HEADS = { h1: "# ", h2: "## ", h3: "### ", h4: "### " };
+    function readLaidOut(top) {
+      const out = [],
+        t0 = Date.now();
+      let room = 160000;
+      const put = (t) => {
+        if (t && t !== out[out.length - 1] && room > 0) {
+          out.push(t);
+          room -= t.length + 1;
+        }
+      };
+      const kindOf = (el) => {
+        const c = typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] || "" : "";
+        return el.localName + "|" + (el.getAttribute("role") || "") + "|" + c;
+      };
+      const isPost = (el) =>
+        el.localName === "article" || /^(?:article|listitem|row|option|gridcell)$/.test(el.getAttribute("role") || "");
+      const walk = (el, depth) => {
+        if (room <= 0 || depth > 70 || visited > 60000 || Date.now() - t0 > 1500) {
+          return;
+        }
+        const tag = el.localName,
+          role = el.getAttribute("role") || "";
+        if (DEAD.test(tag) || lookOf(el) === "none") {
+          return;
+        }
+        if (el !== top) {
+          if (/^(?:nav|footer)$/.test(tag) || /^(?:navigation|contentinfo|search|banner|toolbar|menu|menubar|tablist)$/.test(role)) {
+            return;
+          }
+          if ((tag === "aside" || role === "complementary") && !el.closest("article")) {
+            return;
+          }
+          if (tag === "header" && !el.closest("article, main, [role=main]") && !el.querySelector("h1")) {
+            return;
+          }
+          if (isConsent(el) || el.matches(".navbox, .reflist, .references, .toc, #toc, .mw-editsection")) {
+            return;
+          }
+        }
+        if (tag === "pre") {
+          const code = String(el.textContent || "").replace(/^\n+|\s+$/g, "");
+          if (code.length > 1) {
+            put("```\n" + code.slice(0, 6000) + "\n```");
+          }
+          return;
+        }
+        if (HEADS[tag] || role === "heading") {
+          const t = linesOf(el).join(" ");
+          if (t) {
+            put((HEADS[tag] || "## ") + t.slice(0, 200));
+          }
+          return;
+        }
+        if (tag === "tr" && el.children.length > 1 && !el.querySelector("table, p, h1, h2, h3")) {
+          const cells = [...el.children].map((c) => textOf(c, ", ")).filter(Boolean);
+          if (cells.length > 1 && cells.every((c) => c.length <= 300)) {
+            put(cells.join(" | "));
+            return;
+          }
+        }
+        const nodes = inside(el),
+          kids = nodes.filter((n) => n.nodeType === 1);
+        if (tag === "button" || role === "button") {
+          const t = linesOf(el).join(" ");
+          if (t.length > 25) {
+            put(t);
+          } // a question that unfolds, a row that's pressed; not "Subscribe"
+          return;
+        }
+        // a post, or a row of an app's list: everything in it belongs together
+        if (isPost(el) && el !== top) {
+          const l = asCard(linesOf(el)),
+            n = l.reduce((a, x) => a + x.length + 3, 0);
+          if (l.length && n <= (tag === "article" || role === "article" ? 1800 : 900)) {
+            put((l.length > 1 ? "- " : "") + l.join(" · "));
+            return;
+          }
+        }
+        // the same kind of thing three times or more: a list of cards
+        const count = new Map();
+        for (const k of kids) {
+          if (lookOf(k) !== "none" && !DEAD.test(k.localName)) {
+            const s = kindOf(k);
+            count.set(s, (count.get(s) || 0) + 1);
+          }
+        }
+        let run = "";
+        const endRun = () => {
+          run = clean(run);
+          if (run.length > 1 && !BUTTONS.test(run)) {
+            put(run);
+          }
+          run = "";
+        };
+        for (const n of nodes) {
+          if (n.nodeType === 3) {
+            run += n.data;
+            continue;
+          }
+          if (n.nodeType !== 1 || DEAD.test(n.localName)) {
+            continue;
+          }
+          const how = lookOf(n);
+          if (how === "none") {
+            continue;
+          }
+          if (n.localName === "br") {
+            endRun();
+            continue;
+          }
+          const small = how === "inline" || how === "box";
+          if (small && !n.querySelector("p, div, ul, ol, table, article, h1, h2, h3, h4, pre") && n.localName !== "slot" && !n.openOrClosedShadowRoot) {
+            if (n.localName !== "button" && n.getAttribute("role") !== "button") {
+              run += (how === "box" ? " " : "") + linesOf(n).join(" ") + (/\s$/.test(n.textContent || "") || how === "box" ? " " : "");
+            }
+            continue;
+          }
+          endRun();
+          if (count.get(kindOf(n)) >= 3 && !/^(?:p|h[1-6]|section|main|pre|table|tbody|thead|tr|dl)$/.test(n.localName) && (n.textContent || "").length < 6000) {
+            const l = asCard(linesOf(n)),
+              len = l.reduce((a, x) => a + x.length + 3, 0);
+            if (!l.length) {
+              continue;
+            }
+            // (a card that's a list itself, "This week's top five", is read item by item)
+            const holdsList =
+              l.length >= 12 &&
+              [...n.querySelectorAll("ul, ol, div, section")].some((x) => {
+                const same = [...x.children].filter((c) => kindOf(c) === kindOf(x.children[0]) && (c.textContent || "").trim().length >= 40);
+                return same.length >= 3;
+              });
+            if (!holdsList && len <= 900 && (l.length > 1 || n.localName === "li")) {
+              put((l.length > 1 ? "- " : "") + l.join(" · "));
+              continue;
+            }
+          }
+          walk(n, depth + 1);
+        }
+        endRun();
+      };
+      walk(top, 0);
+      return out;
+    }
     // 1) the text
     // A discussion (a post and its replies) or a feed of posts is read whole: it used to stop at the first <article>, which on X is the
     // first post of the thread and on some forums the post without its replies. (Keep this list in step with THREAD_SITE.)
@@ -2595,7 +2917,7 @@
             ? [...el.querySelectorAll("[role=cell],[role=gridcell],[role=columnheader],[role=rowheader]")]
             : [...el.children].filter((c) => c.localName === "td" || c.localName === "th")
         ).map((c) =>
-          clean(c.textContent)
+          textOf(c, ", ")
             .replace(/\[\d+\]/g, "")
             .trim()
         );
@@ -2633,12 +2955,12 @@
           .replace(/\[\d+\]/g, "")
           .trim();
       } else {
-        t = clean(el.textContent)
+        t = (el.querySelector("style, script, br, [hidden], [aria-hidden=true]") ? textOf(el) : clean(el.textContent))
           .replace(/\[\d+\]/g, "")
           .trim();
       }
       if (t.length > 1) {
-        parts.push(t);
+        parts.push((HEADS[tag] || "") + t);
       }
     }
     // a file shown in a code viewer that keeps it in a read-only text box (GitHub's file view)
@@ -2654,6 +2976,96 @@
         .replace(/\s*\n\s*/g, "\n")
         .trim();
     let text = parts.join("\n");
+    // Many pages keep little of what they show in paragraphs, lists and headings: shops, feeds, dashboards, search results and most web
+    // apps are built from plain boxes, and all that came out of them was a few headings and stray numbers. There the page is read as it's
+    // laid out. An article, where paragraphs hold nearly everything, stays as read above.
+    let laidOut = [];
+    if (!notionBody && !onPitchfork) {
+      try {
+        const whole = doc.querySelector("main, [role=main]");
+        laidOut = readLaidOut(whole && String(whole.textContent || "").length > 400 ? whole : body);
+        let t = laidOut.join("\n");
+        if (t.length < 600 && whole) {
+          const b = readLaidOut(body);
+          if (b.join("\n").length > t.length * 1.5) {
+            laidOut = b;
+            t = b.join("\n");
+          }
+        }
+        const sum = (list) => list.reduce((a, l) => a + l.length + 1, 0);
+        const prose = sum(parts.filter((l) => l.length >= 80)); // paragraphs were found, and hold most of it: an article or a discussion
+        const written = prose > 3000 && prose > text.length * 0.6;
+        // cards count for more than their length: they keep each thing's parts together, where the other reading has them loose
+        const cards = laidOut.filter((l) => l.startsWith("- ") && l.includes(" · "));
+        // a feed of posts can be mostly paragraphs too, with every post's title, author and votes left out of them
+        const names = cards.map((l) => l.slice(2).split(" · ").find((x) => x.length >= 15)).filter(Boolean);
+        const lost = names.filter((x) => !text.includes(x.slice(0, 60))).length;
+        const feed = names.length >= 5 && lost > names.length * 0.6 && sum(cards) > t.length * 0.5;
+        if (
+          feed ||
+          t.length > text.length * (written ? 2 : 1.35) ||
+          (!written && cards.length >= 6 && sum(cards) > t.length * 0.3 && t.length > text.length * 0.5)
+        ) {
+          text = t;
+        } else {
+          // what stands near the top in plain boxes (who wrote it, when, its score) isn't in the paragraphs
+          const flat = clean(text).toLowerCase(),
+            missed = [];
+          for (const l of laidOut.slice(0, 30)) {
+            const bare = clean(l.replace(/^(?:#+|-) /, ""));
+            if (bare.length >= 12 && bare.length <= 400 && !/\b(?:donat\w+|cookies?|\d+ languages|subscribe|sign (?:in|up)|log ?in)\b/i.test(bare) && !flat.includes(bare.slice(0, 60).toLowerCase()) && missed.join(" ").length + bare.length < 800) {
+              missed.push(bare);
+            }
+          }
+          if (missed.length) {
+            text = "Near the top of the page:\n" + missed.join("\n") + "\n\n" + text;
+          }
+        }
+      } catch {}
+    }
+    // Something open on top of the page (a post, a job, a photo's comments) is what you're looking at, so it goes first; a cookie notice or
+    // a sign-in wall isn't.
+    try {
+      for (const d of deepAll('[role=dialog], [aria-modal="true"], dialog[open]')) {
+        if (!shown(d) || lookOf(d) === "none" || isConsent(d) || (d.parentElement && d.parentElement.closest("[role=dialog], dialog"))) {
+          continue;
+        }
+        const r = d.getBoundingClientRect();
+        if (r.width < 200 || r.height < 120) {
+          continue;
+        }
+        const t = readLaidOut(d).join("\n");
+        if (
+          t.length < 60 ||
+          /\b(?:cookies?|sign (?:in|up)|log ?in|create an account|subscribe|newsletter|your privacy|consent|turn on notifications|captcha|(?:complete|solve) (?:this|the) challenge|(?:you(?:'re| are)|not a) (?:human|robot))\b/i.test(t.slice(0, 300)) ||
+          text.slice(0, 4000).includes(t.slice(0, 80))
+        ) {
+          continue;
+        }
+        text = "## Open on top of the page\n" + t.slice(0, 20000) + "\n\n## The page behind it\n" + text;
+        break;
+      }
+    } catch {}
+    // a page inside the page, from the same site (course sites, older web apps, embedded viewers)
+    try {
+      for (const fr of doc.querySelectorAll("iframe, frame")) {
+        const fd = fr.contentDocument;
+        if (!fd || !fd.body || !shown(fr)) {
+          continue;
+        }
+        const r = fr.getBoundingClientRect();
+        if (r.width < 250 || r.height < 150) {
+          continue;
+        }
+        const t = String(fd.body.innerText || "")
+          .replace(/[ \t\u00a0]+/g, " ")
+          .replace(/\s*\n\s*/g, "\n")
+          .trim();
+        if (t.length > 200 && !text.includes(t.slice(0, 100))) {
+          text += "\n" + t.slice(0, 60000);
+        }
+      }
+    } catch {}
     if (text.length < 200) {
       const t = inner(root);
       if (t.length > text.length) {
@@ -2715,7 +3127,11 @@
         continue;
       }
       const tag = (el.localName || "").toLowerCase();
-      const own = clean(el.textContent).slice(0, 60);
+      const all = String(el.textContent || "");
+      if (all.length > 400) {
+        continue;
+      } // a label on a whole part of the page ("Main content"), not on a control
+      const own = clean(all).slice(0, 60);
       if (tag === "text") {
         // letters drawn in SVG (Spelling Bee's hive, crossword cells)
         if (own && own.length <= 30) {
@@ -2731,6 +3147,9 @@
         const name = clean(
           el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || type || tag
         );
+        if (/(?:url|token|csrf|nonce|captcha|session|^_|-id$|_id$)/i.test(name)) {
+          continue;
+        } // the page's own bookkeeping
         const val =
           type === "checkbox" || type === "radio" ? (el.checked ? "checked" : "") : clean(el.value).slice(0, 120);
         if (val) {
@@ -3192,6 +3611,95 @@
             `Rating: ${clean(stars ? stars.getAttribute("title") : "") || q("#averageCustomerReviews .a-icon-alt")}${q("#acrCustomerReviewText") ? " (" + q("#acrCustomerReviewText") + ")" : ""}`,
           q("#availability") && `Availability: ${q("#availability")}`,
         ]);
+      }
+    } catch {}
+    // what kind of page the site says it is, and whether it's forum software: a discussion on any site, not only the well-known ones
+    const metaOf = (...names) => {
+      for (const n of names) {
+        const m = doc.querySelector(`meta[property="${n}"], meta[name="${n}"], meta[itemprop="${n}"]`),
+          v = clean(m ? m.getAttribute("content") : "");
+        if (v) {
+          return v;
+        }
+      }
+      return "";
+    };
+    try {
+      const made = metaOf("generator", "application-name");
+      if (
+        /\b(?:discourse|phpbb|vbulletin|xenforo|invision|flarum|nodebb|mybb|lemmy|vanilla|simple machines)\b/i.test(made) ||
+        doc.querySelector('meta[name="discourse_theme_id"], #phpbb, html#XF, html[data-app="public"][data-template^="thread"], [itemtype*="DiscussionForumPosting"], [itemtype*="QAPage"]') ||
+        /"@type"\s*:\s*"(?:DiscussionForumPosting|QAPage)"/.test(
+          [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join("\n").slice(0, 60000)
+        )
+      ) {
+        kinds.push("discussion");
+        data.push("Kind of page: a discussion, a post and its replies");
+      }
+      const about = [],
+        have = (l) => data.some((x) => x.startsWith(l + ": "));
+      const site = metaOf("og:site_name", "application-name"),
+        desc = metaOf("description", "og:description", "twitter:description");
+      if (site && site.length < 60) {
+        about.push("Site: " + site);
+      }
+      if (desc.length > 30 && !have("Description")) {
+        about.push("Summary: " + desc.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&(?:quot|#39);/g, "'").replace(/&amp;/g, "&").slice(0, 320));
+      }
+      const by = metaOf("author", "article:author", "parsely-author");
+      if (by && by.length < 80 && !/^https?:/.test(by) && !have("By")) {
+        about.push("By: " + by);
+      }
+      const out = metaOf("article:published_time", "datePublished", "date", "dc.date", "citation_publication_date", "citation_date");
+      // papers and journals list their authors one tag each
+      const authors = [...doc.querySelectorAll('meta[name="citation_author" i]')].map((m) => clean(m.getAttribute("content"))).filter(Boolean);
+      if (authors.length && !have("By") && !have("Authors")) {
+        about.push("Authors: " + authors.slice(0, 12).join("; ") + (authors.length > 12 ? ` and ${authors.length - 12} more` : ""));
+      }
+      const journal = metaOf("citation_journal_title", "citation_conference_title");
+      if (journal) {
+        about.push("Journal: " + journal.slice(0, 120));
+      }
+      if (/\d{4}/.test(out) && !have("Published")) {
+        about.push("Published: " + out.slice(0, 16).replace("T", " "));
+      }
+      const crumbs = doc.querySelector('[aria-label*="breadcrumb" i], [class*="breadcrumb" i], [itemtype*="BreadcrumbList"]');
+      if (crumbs && shown(crumbs) && !crumbs.querySelector("button, input, form") && clean(crumbs.textContent).length < 240) {
+        const c = asCard(linesOf(crumbs)).filter((x) => !/^[>›»/]+$/.test(x)).slice(0, 6).join(" > ");
+        if (c.length > 4 && c.length < 160) {
+          about.push("Where it sits: " + c);
+        }
+      }
+      // where you've scrolled to: "this section" and "what does this mean" are about what's in front of you
+      if (view && view.scrollY > view.innerHeight * 0.6) {
+        let at = "";
+        for (const el of doc.querySelectorAll("h1, h2, h3, h4")) {
+          const r = el.getBoundingClientRect();
+          if (r.height && r.top < view.innerHeight * 0.5) {
+            at = clean(el.textContent) || at;
+          } else if (r.height && r.top > view.innerHeight) {
+            break;
+          }
+        }
+        let near = "";
+        for (const y of [0.35, 0.5, 0.25, 0.65]) {
+          const el = doc.elementFromPoint(view.innerWidth * 0.45, view.innerHeight * y),
+            p = el && el.closest("p, li, blockquote, pre, td, dd, h2, h3");
+          near = p ? clean(p.textContent) : "";
+          if (near.length > 30) {
+            break;
+          }
+        }
+        if (at || near.length > 30) {
+          about.push(
+            "The user has scrolled to: " +
+              [at && `the section “${at.slice(0, 80)}”`, near.length > 30 && `the part that says “${near.slice(0, 220)}”`].filter(Boolean).join(", ")
+          );
+        }
+      }
+      if (about.length) {
+        kinds.push("page");
+        data.push(...about);
       }
     } catch {}
     let dataBlock = data.join("\n");
@@ -4020,6 +4528,107 @@
     return null;
   }
 
+  // ----- where you came from -----
+  // What led to this page: the search you made, the page you were on, the tab this one was opened from. "Is this the one from the review I
+  // was reading?" and "does this answer what I searched for?" need it. It's read from the tab's own back history on this computer. Only
+  // names, sites and search words are used, never whole addresses (they can carry keys), and by default only for a model that runs on this
+  // computer: a cloud model gets it only if the setting says so.
+  const SEARCH_SITE = [
+    [/^(?:www\.)?google\.[a-z.]{2,6}$/, "Google", "q"],
+    [/^(?:www\.|cn\.)?bing\.com$/, "Bing", "q"],
+    [/^(?:html\.|lite\.)?duckduckgo\.com$/, "DuckDuckGo", "q"],
+    [/^search\.brave\.com$/, "Brave Search", "q"],
+    [/^(?:www\.)?ecosia\.org$/, "Ecosia", "q"],
+    [/^(?:www\.)?startpage\.com$/, "Startpage", "query"],
+    [/^(?:www\.)?qwant\.com$/, "Qwant", "q"],
+    [/^kagi\.com$/, "Kagi", "q"],
+    [/^(?:[a-z]+\.)?search\.yahoo\.com$/, "Yahoo", "p"],
+    [/^(?:www\.)?yandex\.[a-z.]{2,6}$/, "Yandex", "text"],
+    [/^(?:www\.)?youtube\.com$/, "YouTube", "search_query"],
+    [/^(?:www\.)?amazon\.[a-z.]{2,6}$/, "Amazon", "k"],
+    [/^(?:www\.)?ebay\.[a-z.]{2,6}$/, "eBay", "_nkw"],
+    [/^(?:www\.|old\.)?reddit\.com$/, "Reddit", "q"],
+    [/^github\.com$/, "GitHub", "q"],
+    [/^[a-z-]+\.wikipedia\.org$/, "Wikipedia", "search"],
+  ];
+  // { site, q } when an address is a search, else null
+  function searchIn(url) {
+    try {
+      const u = new URL(url),
+        s = SEARCH_SITE.find(([re]) => re.test(u.hostname));
+      const q = s ? (u.searchParams.get(s[2]) || "").replace(/\s+/g, " ").trim() : "";
+      return q ? { site: s[1], q: q.slice(0, 120) } : null;
+    } catch {
+      return null;
+    }
+  }
+  const openedFrom = new WeakMap(); // tab -> { title, url } of the page whose link opened it, as it was then
+  const onTabOpen = (e) => {
+    try {
+      const from = e.target.openerTab,
+        url = from?.linkedBrowser?.currentURI?.spec || "";
+      if (/^https?:/.test(url)) {
+        openedFrom.set(e.target, { title: from.label || "", url });
+      }
+    } catch {}
+  };
+  // the pages before this one, oldest first: [{ title, url }]
+  function pagesBefore(tab) {
+    const out = [],
+      br = tab?.linkedBrowser;
+    if (!br) {
+      return out;
+    }
+    const plain = (u) => String(u).split("#")[0];
+    const add = (title, url) => {
+      if (/^https?:/.test(url || "") && plain(url) !== plain(br.currentURI?.spec) && !out.some((p) => plain(p.url) === plain(url))) {
+        out.push({ title: String(title || "").trim(), url });
+      }
+    };
+    try {
+      const sh = br.browsingContext?.sessionHistory || br.webNavigation?.sessionHistory?.legacySHistory;
+      for (let i = (sh?.index ?? 0) - 1; sh && i >= 0 && out.length < 4; i--) {
+        const e = sh.getEntryAtIndex(i);
+        add(e.title, e.URI?.spec);
+      }
+    } catch {}
+    const o = openedFrom.get(tab);
+    if (o && out.length < 4) {
+      add(o.title, o.url);
+    }
+    return out.reverse();
+  }
+  const sharesTrail = () => {
+    const p = pref("camefrom", "local");
+    return p === "all" || (p !== "false" && p !== "off" && isLocal());
+  };
+  // "searched Google for “boots”, then went to the page “The 10 best hiking boots” at outdoorgearlab.com, then opened this page", or ""
+  // (in words: with arrows, the small model took a page's title for something that had been searched for)
+  function cameFrom(tab, room = 320) {
+    if (!sharesTrail()) {
+      return "";
+    }
+    const steps = [];
+    for (const p of pagesBefore(tab)) {
+      const s = searchIn(p.url),
+        host = hostOf(p.url);
+      const said = s
+        ? `searched ${s.site} for “${s.q}”`
+        : `went to ${p.title && p.title !== p.url ? `the page “${tidyTitle(p.title).slice(0, 80)}” at ` : ""}${host}`;
+      if (host && steps[steps.length - 1] !== said) {
+        steps.push(said);
+      }
+    }
+    while (steps.length > 3 || (steps.length > 1 && steps.join(", then ").length > room)) {
+      steps.shift();
+    } // the nearest steps matter most
+    return steps.length ? steps.join(", then ").slice(0, room + 80) + ", then opened this page" : "";
+  }
+  // "what did the page I came from say?": that page is the one to read
+  const ASKS_BACK =
+    /\b(?:page|site|article|post|tab|result|review|thread|one)\s+(?:that\s+)?(?:i|we)\s+(?:just\s+)?(?:came from|was (?:just )?(?:on|reading|at)|were (?:just )?on|read (?:just )?before|had (?:open )?before)\b|\b(?:the )?(?:previous|last) (?:page|site|article)\b|\bwhere (?:did )?i (?:just )?(?:c[ao]me from|was)\b/i;
+  const ASKS_ONLY_WHERE = /\b(?:how did i (?:get|end up)|where did i come from|what (?:did i|was i) search\w*|what page (?:did i|was i))\b/i;
+
   // ---------- offline extractive summarizer ----------
   function extractive(text, n = 6) {
     const sents = (text.replace(/\s+/g, " ").match(/[^.!?。！？]+[.!?。！？]+/g) || [])
@@ -4767,7 +5376,7 @@
     }
     // without a question to focus on (a summary, key moments), the text is shortened evenly, so it still covers the start, the middle and the end
     const shorten = (t, n) =>
-      n < 200 ? t.slice(0, Math.max(0, n)) : query ? focusText(t, query, n) : condense(t, n, true);
+      n < 200 ? t.slice(0, Math.max(0, n)) : query ? focusText(t, query, n) : isListPage(t) ? fromTheTop(t, n) : condense(t, n, true);
     // what comes before the text proper always stays: the page's data and what's on screen, or a video's title, length and chapters
     // (shortening a long transcript used to drop them like any other line)
     let i = pageHeadEnd(text),
@@ -4787,6 +5396,13 @@
       return shorten(text, size);
     }
     let head = text.slice(0, i);
+    // on a game what's on screen is the page; anywhere else it's a few settings (a filter that's on, a box that's filled in), and the text
+    // needs the room more
+    const scr = video ? -1 : head.indexOf("=== WHAT'S ON SCREEN");
+    if (scr >= 0 && head.length - scr > 500 && !boardish(head.slice(scr))) {
+      const cut = head.lastIndexOf("\n", scr + 500);
+      head = head.slice(0, cut > scr ? cut : scr + 500);
+    }
     const room = Math.floor(size * (video ? 0.35 : 0.5)) - tail.length;
     if (head.length > room) {
       head = head.slice(0, head.lastIndexOf("\n", room) > 0 ? head.lastIndexOf("\n", room) : Math.max(0, room));
@@ -5208,12 +5824,9 @@
         // SAFETY: AFM Server runs its own built-in tools (bash, write/delete file, in ~/Documents) whenever a request carries
         // no client tools. The model reads untrusted web pages, so a page could talk it into running a command on this Mac.
         // Always sending client tools turns the built-in ones off; the placeholder below is never executed by the mod.
-        // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed, and a
-        // structured reply is asked for as a JSON schema, which Apple's guided generation keeps to.
+        // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed.
         if (activeModel().via !== "fm") {
           body.tools = req.tools?.length ? req.tools : [NO_TOOLS];
-        } else if (req.schema) {
-          body.response_format = { type: "json_schema", json_schema: req.schema };
         }
       }
     }
@@ -5472,11 +6085,11 @@
   // answer can't come back half in the wrong format. Other models (and an AFM that replies in text anyway) fall back to the
   // line format the prompt also describes: { args } when the tool was called, { text } otherwise.
   async function askStructured(system, text, tool, signal) {
-    if (provider() !== "apple") {
+    // Apple's own server takes a JSON schema, but with a page's excerpt and links in the request it never answered (macOS 27.3): each of
+    // these calls sat there until it was given up on after 100 seconds, with whatever came next waiting behind it. In plain lines the
+    // same request takes about two seconds.
+    if (provider() !== "apple" || activeModel().via === "fm") {
       return { args: null, text: await askOnce(system, text, signal, true) };
-    }
-    if (activeModel().via === "fm") {
-      return askSchema(system, text, tool, signal);
     }
     let acc = "",
       args = null;
@@ -5498,45 +6111,6 @@
       return { args: null, text: await askOnce(system, text, signal, true) }; // the server refused tools: plain text instead
     }
     return { args, text: acc };
-  }
-
-  // the same through Apple's own server: the tool's fields as a JSON schema, and the reply is the JSON itself
-  async function askSchema(system, text, tool, signal) {
-    const f = tool.function,
-      p = f.parameters;
-    const schema = {
-      name: f.name,
-      strict: true,
-      schema: {
-        title: f.name,
-        type: "object",
-        description: f.description,
-        properties: p.properties,
-        required: Object.keys(p.properties),
-        additionalProperties: false,
-      },
-    };
-    let acc = "";
-    try {
-      for await (const ev of streamLLM(
-        { system, pageBlock: "", messages: [{ role: "user", content: text }], web: false, quick: true, schema },
-        signal
-      )) {
-        if (ev.t === "text") {
-          acc += ev.d;
-        }
-      }
-      const m = acc.match(/\{[\s\S]*\}/);
-      const args = m ? JSON.parse(m[0]) : null;
-      if (args && typeof args === "object") {
-        return { args, text: "" };
-      }
-    } catch (e) {
-      if (signal?.aborted || e.name === "AbortError" || e.afmStandIn) {
-        throw e;
-      }
-    }
-    return { args: null, text: acc && !acc.includes("{") ? acc : await askOnce(system, text, signal, true) };
   }
 
   // user turn → API content: plain string, or parts when images / PDFs are attached
@@ -6257,6 +6831,13 @@
     return { wants: textWants || urls.length > 0, textWants, urls, ord };
   }
 
+  // "Is there a link to the docs?", "where can I change my plan?", "take me to pricing": they want to be pointed at a link on this page. The
+  // list of links answers that. It used to be taken for "open the links and read them".
+  const FINDS_LINK =
+    /\b(?:what|which|list|show(?: me)?|give me|are there|is there|any|how many|find(?: me)?)\b[^.?!]{0,40}\blinks?\b|\blinks? (?:to|for)\b|\bwhere (?:can|do|would|should|could) (?:i|you|we) (?:find|get|go|see|download|buy|sign|log|contact|read|change|cancel|apply|register|watch|book|report)\b|\bwhere(?:'s| is| are) the\b.{0,40}\b(?:page|link|button|section|settings?|docs|documentation|menu|form)\b|\bhow (?:do|can) i (?:get to|find|contact|reach|navigate)\b|\btake me to\b|\bwhich page\b/i;
+  const READS_LINK =
+    /\b(?:say|says|said|open|summari[sz]e|follow|contents?|compare|go through|look (?:in|into|through)|read (?:the|these|those|that|this|each|all|it|them))\b/i;
+
   // ----- offering a web search (globe off) -----
   // Shown under an answer as a button, and only when two things agree: the model flagged it (or the answer admits the material
   // doesn't have it) AND there's a reason in the question or the answer, never for page tasks like summaries. The session adds
@@ -6303,6 +6884,9 @@
       "another again else similar instead okay yes yeah yep nope cool nice awesome perfect maybe actually basically something anything everything nothing someone anyone go going try trying show say said see"
     ).split(" ")
   );
+  // the way a general question starts: "what's the capital of Peru?", "how do you boil an egg?"
+  const ASKS_ANYTHING =
+    /^(?:(?:hey|hi|ok(?:ay)?|so|and|btw|by the way|quick question|also)[,:]?\s+)*(?:what(?:'s| is| are| was| were| does| do| did)\b|who(?:'s| is| was| were| invented| wrote| won| made| discovered| founded)\b|when (?:is|was|were|did|does|do)\b|where (?:is|are|was|were)\b|why (?:is|are|do|does|did)\b|how (?:many|much|old|tall|far|big|long|do you|do i|does|to)\b|define\b|write (?:me )?an?\b)/i;
   function aboutPage(msg, page, prevSkipped) {
     const t = String(msg || "").replace(/[’‘]/g, "'");
     if (!page || page.none || !page.text) {
@@ -6329,6 +6913,9 @@
     if (PAGE_NOUN.test(t) || PAGE_TASK.test(t) || ABOUT_PAGE.test(t)) {
       return { about: true, why: "points at the page" };
     }
+    if (ASKS_BACK.test(t) || ASKS_ONLY_WHERE.test(t) || /\b(?:i|we) (?:just )?(?:searched|was searching|googled|looked up)\b/i.test(t)) {
+      return { about: true, why: "asks how you got here" };
+    }
     if (linkIntent(t).wants) {
       return { about: true, why: "asks about links" };
     }
@@ -6342,7 +6929,23 @@
         .replace(/[^\p{L}\p{N}]+/gu, " ") +
       " ";
     const stem = (w) => w.replace(/(?:ing|ed|es|s)$/, "");
-    const hit = terms.find((w) => hay.includes(" " + w) || (stem(w).length >= 4 && hay.includes(" " + stem(w))));
+    const onIt = (w) => hay.includes(" " + w) || (stem(w).length >= 4 && hay.includes(" " + stem(w)));
+    const hit = terms.find(onIt);
+    // A long page has most ordinary words on it somewhere: "capital" is in Alan Turing's article, and that says nothing about "what's the
+    // capital of Peru?". There the name in the question settles it, when the page never mentions it and the rest is only a stray word.
+    const names = [...new Set((t.replace(/^\W*\S+/, "").match(/(?<![.!?]\s)\b\p{Lu}[\p{L}\p{N}]{2,}/gu) || []).map((w) => w.toLowerCase()))];
+    const stray =
+      hit &&
+      hay.length > 6000 &&
+      names.length &&
+      !names.some(onIt) &&
+      ASKS_ANYTHING.test(t.trim()) &&
+      !PRONOUN.test(t) &&
+      terms.filter(onIt).length <= terms.length / 2 &&
+      !terms.some((w) => onIt(w) && String(page.title || "").toLowerCase().includes(w));
+    if (stray) {
+      return { about: false, why: `never mentions “${names[0]}”` };
+    }
     if (hit) {
       return { about: true, why: `mentions “${hit}”, which is on the page` };
     } // a word from the page wins, whatever came before
@@ -6362,7 +6965,9 @@
 
   // relevance of every link to a request, from its text, the words around it, its heading and its address
   function rankLinks(links, query) {
-    const q = new Set(ltokens(query));
+    const pointing = FINDS_LINK.test(query || "");
+    const q = new Set(ltokens(query).map(wordStem)),
+      near = new Set([...q].flatMap(alikeOf).filter((w) => !q.has(w)));
     const wantsRefs =
       /\b(?:sources?|references?|cite[sd]?|citations?|footnotes?|stud(?:y|ies)|papers?|research|original|evidence|proof)\b/i.test(
         query || ""
@@ -6370,14 +6975,14 @@
     const ranked = (links || []).map((l, i) => {
       let s = 0;
       if (q.size) {
-        const tt = ltokens(l.title),
-          ct = ltokens(l.ctx),
-          st = ltokens(l.section);
+        const tt = ltokens(l.title).map(wordStem),
+          ct = ltokens(l.ctx).map(wordStem),
+          st = ltokens(l.section).map(wordStem);
         let path = "";
         try {
           path = decodeURIComponent(new URL(l.url).pathname);
         } catch {}
-        const ut = ltokens(path.replace(/[-_/.]+/g, " ")),
+        const ut = ltokens(path.replace(/[-_/.]+/g, " ")).map(wordStem),
           host = hostOf(l.url).toLowerCase();
         for (const w of q) {
           if (tt.includes(w)) {
@@ -6396,12 +7001,15 @@
             s += 2.5;
           } // "the nature link", "check the arxiv paper"
         }
+        if (pointing && (tt.some((w) => near.has(w)) || ut.some((w) => near.has(w)))) {
+          s += 1.5;
+        } // "how do I reach them?" and a link called Contact
         if (s && tt.length && tt.every((w) => q.has(w))) {
           s += 2;
         } // the whole title is in the request
       }
       if (l.kind === "nav") {
-        s -= 1.5;
+        s -= pointing ? 0 : 1.5; // the site's menu is just where "where do I find…" is answered
       } else if (l.kind === "ref" || l.kind === "out") {
         s += wantsRefs ? 1.5 : 0.3;
       }
@@ -6490,46 +7098,94 @@
     return { picks: cands.slice(0, max), candidates: cands, confident: false };
   }
 
+  // What a page's links are, in a line or two: how many, which other sites, and what's in the site's own menu. Cheap enough to go with every
+  // question, so "does it link to its sources?" or "can I change my address here?" has something to go on.
+  function linksOverview(links, room = 300) {
+    const list = links || [];
+    if (list.length < 3) {
+      return "";
+    }
+    const hosts = new Map();
+    for (const l of list) {
+      if (l.kind === "out" || l.kind === "ref") {
+        const hn = hostOf(l.url);
+        hosts.set(hn, (hosts.get(hn) || 0) + 1);
+      }
+    }
+    const fill = (names, n) => {
+      let out = "";
+      for (const x of names) {
+        if (out.length + x.length + 2 > n) {
+          return out + "…";
+        }
+        out += (out ? ", " : "") + x;
+      }
+      return out;
+    };
+    const others = [...hosts.values()].reduce((a, b) => a + b, 0);
+    const menu = [...new Set(list.filter((l) => l.kind === "nav" && l.title.length < 28).map((l) => l.title))];
+    return (
+      `The page has ${list.length}${list.length >= 240 ? " or more" : ""} links` +
+      (others ? `, ${others} of them to other sites (${fill([...hosts].sort((a, b) => b[1] - a[1]).map((x) => x[0]), room * 0.45)})` : ", all within this site") +
+      (menu.length > 1 ? `. In its menus: ${fill(menu, room * 0.45)}` : "") +
+      "."
+    );
+  }
   // the numbered link list that goes into a prompt: the links most relevant to the request first (kept in page order),
   // trimmed to a character budget. The model refers to a link by its label, e.g. [L3].
+  // compact (the on-device model): only links that have to do with the request, unless it's links that were asked for. The ones that merely
+  // came first on the page used to fill the list, and it would bring them up.
   function linksPrompt(links, query, budget, n, compact) {
     if (!links?.length || budget < 120) {
       return "";
     }
-    const chosen = rankLinks(links, query)
-      .slice(0, n)
-      .sort((a, b) => a.i - b.i);
+    const pointing = FINDS_LINK.test(query || "") || linkIntent(query).wants;
+    let ranked = rankLinks(links, query);
+    if (compact) {
+      const hits = ranked.filter((l) => l.s >= (pointing ? 1 : 2.5));
+      ranked = hits.length >= 3 || !pointing ? hits : [...hits, ...ranked.filter((l) => !hits.includes(l) && l.kind !== "nav")];
+    }
+    const here = hostOf(links.find((l) => l.kind === "in" || l.kind === "nav")?.url || "");
     const lines = [];
     let used = 0;
-    for (const l of chosen) {
+    for (const l of ranked.slice(0, n)) {
       let path = "";
       try {
         const u = new URL(l.url);
-        path = (u.pathname + u.search).replace(/\/$/, "");
+        path = decodeURIComponent(u.pathname + (compact ? "" : u.search)).replace(/\/$/, "");
       } catch {}
+      const host = hostOf(l.url);
+      const ctx = l.ctx && l.ctx !== l.title ? l.ctx : "";
       const line = compact
-        ? `L${l.i + 1} ${l.title.slice(0, 70)} (${hostOf(l.url)})`
-        : `L${l.i + 1}${l.kind === "ref" ? " [reference]" : l.kind === "nav" ? " [site menu]" : ""} ${l.title} — ${hostOf(l.url)}${path.slice(0, 60)}` +
-          (l.ctx && l.ctx !== l.title ? `\n    around it: “${l.ctx.slice(0, 150)}”` : "");
+        ? `L${l.i + 1} ${l.title.slice(0, 80)} (${host === here ? path.slice(0, 40) || "home page" : host}${l.kind === "nav" ? ", in the menu" : l.section && !l.title.includes(l.section) ? ", under “" + l.section.slice(0, 36) + "”" : ""})` +
+          (pointing && ctx && l.title.length < 24 && l.kind !== "nav" ? `: “${ctx.slice(0, 80)}”` : "")
+        : `L${l.i + 1}${l.kind === "ref" ? " [reference]" : l.kind === "nav" ? " [site menu]" : ""} ${l.title} — ${host}${path.slice(0, 60)}` +
+          (l.section && !l.title.includes(l.section) ? ` (under “${l.section}”)` : "") +
+          (ctx ? `\n    around it: “${ctx.slice(0, 150)}”` : "");
       if (used + line.length + 1 > budget) {
         break;
       }
-      lines.push(line);
+      lines.push({ i: l.i, line });
       used += line.length + 1;
     }
+    const over = linksOverview(links, compact ? 260 : 600);
     if (!lines.length) {
-      return "";
+      return over ? "\n\n" + over : "";
     }
-    return `\n\n=== LINKS ON THIS PAGE (to point the user to one, write its label in square brackets like [L3]; never type a URL yourself) ===\n${lines.join("\n")}`;
+    lines.sort((a, b) => a.i - b.i);
+    return `\n\n=== LINKS ON THIS PAGE (to point the user to one, write its label in square brackets like [L3]; never type a URL yourself) ===\n${over}${compact ? " The ones that fit the request:" : ""}\n${lines.map((x) => x.line).join("\n")}`;
   }
   // [L3] in an answer becomes a real link to the page's third link
   const expandLinkRefs = (text, links) =>
     !links?.length || !text.includes("[L")
       ? text
-      : text.replace(/\[L(\d{1,3})\]/g, (m, n) => {
+      : text
+        .replace(/\[L(\d{1,3})(?: [^\]\n]{1,90})?\](?:\([^)\s]*\))?/g, (m, n) => {
+          // (also when the model wrote the title or an address in with it: "[L46 Issues](https://…)")
           const l = links[+n - 1];
           return l ? `[${l.title.replace(/[\[\]()]/g, "").slice(0, 70)}](${l.url.replace(/\)/g, "%29")})` : m;
-        });
+        })
+        .replace(/(\[([^\]\n]{2,70})\]\(\S+?\)) \2(?![\p{L}\p{N}])/gu, "$1"); // "[L3] Downloads": its name was written out again
 
   // a linked page, reduced to what a reader needs: title, description and body lines (PDFs are read too)
   function readableFromHtml(html) {
@@ -7265,7 +7921,9 @@
     if (!N || !qtokens.length) {
       return docs.map(() => 0);
     }
-    const toks = docs.map((d) => ftokens(d));
+    const said = qtokens; // as asked, for words that sit together
+    qtokens = [...new Set(qtokens.map(wordStem))];
+    const toks = docs.map((d) => ftokens(d).map(wordStem));
     const df = new Map(qtokens.map((w) => [w, 0]));
     for (const t of toks) {
       const set = new Set(t);
@@ -7300,8 +7958,8 @@
       }
       if (sc > 0) {
         const low = docs[i].toLowerCase();
-        for (let k = 0; k < qtokens.length - 1; k++) {
-          if (low.includes(qtokens[k] + " " + qtokens[k + 1])) {
+        for (let k = 0; k < said.length - 1; k++) {
+          if (low.includes(said[k] + " " + said[k + 1])) {
             sc += 1.2;
           }
         }
@@ -7321,16 +7979,26 @@
     }
     const q = [...new Set(ftokens(query))];
     if (!q.length) {
-      return condense(text, cap);
+      return isListPage(text) ? fromTheTop(text, cap) : condense(text, cap);
     }
     const units = splitUnits(text);
-    const sc = bm25Scores(units, q, query);
+    const sc = passageScores(units, query);
     if (!sc.some((v, i) => v > 0 && i !== 0)) {
-      return condense(text, cap);
+      return isListPage(text) ? fromTheTop(text, cap) : condense(text, cap);
     }
+    // the heading each passage sits under
+    const under = [];
+    let h = -1;
+    units.forEach((u, i) => {
+      if (IS_HEADING.test(u)) {
+        h = i;
+      }
+      under[i] = h;
+    });
+    const best = Math.max(...sc);
     const order = sc
       .map((v, i) => ({ i, v: i === 0 ? v + 0.5 : v }))
-      .filter((x) => x.v > 0)
+      .filter((x) => x.v > 0 && !IS_HEADING.test(units[x.i]))
       .sort((a, b) => b.v - a.v);
     const chosen = new Set();
     let used = 0;
@@ -7338,32 +8006,44 @@
       if (i < 0 || i >= units.length || chosen.has(i)) {
         return true;
       }
-      const len = units[i].length + 1;
+      const top = under[i] >= 0 && !chosen.has(under[i]) ? under[i] : -1,
+        len = units[i].length + 1 + (top >= 0 && top !== i ? units[top].length + 1 : 0);
       if (used + len > cap) {
         return false;
       }
+      if (top >= 0) {
+        chosen.add(top);
+      } // with its heading, so it's clear what it's about
       chosen.add(i);
       used += len;
       return true;
     };
-    for (const x of order) {
-      if (
-        x.i > 0 &&
-        units[x.i - 1].length < 90 &&
-        !chosen.has(x.i - 1) &&
-        used + units[x.i - 1].length + units[x.i].length + 2 <= cap
-      ) {
+    // the passages that really match first; then what's around the best of them; and only then, if there's still room, the weak matches
+    // (a page's scattered one-word matches used to crowd out the paragraph after the answer)
+    const strong = order.filter((x) => x.v >= best * 0.3),
+      weak = order.filter((x) => x.v < best * 0.3);
+    for (const x of strong) {
+      if (x.i > 0 && units[x.i - 1].length < 90 && !IS_HEADING.test(units[x.i - 1]) && !isCard(units[x.i])) {
         take(x.i - 1);
-      } // a short line just before is its heading
+      } // a short line just before is often its heading
       take(x.i);
     }
-    for (const x of order.slice(0, 6)) {
+    for (const x of strong.slice(0, 6)) {
       take(x.i + 1);
-    } // spare room goes to what follows the best passages
+      take(x.i - 1);
+    }
+    for (const x of strong.slice(0, 3)) {
+      take(x.i + 2);
+    }
+    for (const x of weak) {
+      if (units[x.i].length > 40) {
+        take(x.i);
+      }
+    }
     const out = [];
     let prev = -2;
     for (const i of [...chosen].sort((a, b) => a - b)) {
-      if (prev >= 0 && i > prev + 1) {
+      if (prev >= 0 && i > prev + 1 && !IS_HEADING.test(units[i])) {
         out.push("…");
       }
       out.push(units[i]);
@@ -7463,6 +8143,279 @@
     "If the sources disagree, say so and say which source says what; for anything latest or current, go with the most recent date and mention when it was published. " +
     "When asked when something will happen (a release, a launch, an update shipping) and the sources only give a related date (a beta, an announcement, a rumour), say what that date is and say plainly that the actual date isn't given. " +
     "If a page could not be opened, say so instead of guessing what it contains. If these results don't actually answer the question, say what is missing and suggest a more specific follow-up instead of guessing.";
+  // ----- finding the answer on the page -----
+  // The on-device model answers well from the right few passages and badly from the wrong ones, so most of the work is choosing them.
+  // All of it is done in code: no model call, a few milliseconds.
+
+  // "installing", "installed" and "installs" are one word when matching a question to a passage; "prices" finds "price"
+  const wordStem = (w) => {
+    if (w.length < 4 || /\d/.test(w)) {
+      return w;
+    }
+    let s = w.replace(/(?:'s|’s)$/, "");
+    if (/ies$/.test(s) && s.length > 4) {
+      s = s.slice(0, -3) + "y";
+    } else if (/(?:sses|xes|ches|shes)$/.test(s)) {
+      s = s.slice(0, -2);
+    } else if (/[^s]s$/.test(s) && !/(?:us|is)$/.test(s)) {
+      s = s.slice(0, -1);
+    }
+    for (const end of ["ations", "ation", "ingly", "ing", "edly", "ed", "er", "ly"]) {
+      if (s.endsWith(end) && s.length - end.length >= 4) {
+        s = s.slice(0, -end.length);
+        break;
+      }
+    }
+    return s.replace(/([^aeiouls])\1$/, "$1").replace(/e$/, "");
+  };
+  // People ask in their own words and pages answer in others: "how much is it?" is a price, "who made this?" an author. Each group is words
+  // that stand in for one another when looking for a passage (they count for less than the word itself).
+  const ALIKE = [
+    "cost price pricing fee charge total amount paid expensive cheap",
+    "salary pay wage compensation earn",
+    "author writer written wrote byline creator created",
+    "founder founded established created started cofounder",
+    "date published updated posted released release launched",
+    "born birth birthplace birthday",
+    "died death dead passed killed",
+    "parent father mother son daughter family",
+    "married wife husband spouse partner",
+    "install installation setup download requirement",
+    "require requirement need needed must prerequisite minimum",
+    "ship shipping delivery deliver dispatch arrive",
+    "return refund exchange cancel cancellation",
+    "contact email phone call address support",
+    "open opening hours closed closes",
+    "address location located where directions",
+    "rating rated score stars reviews review",
+    "size dimensions width height weight weighs measure",
+    "battery charge charging hours",
+    "advantage pro benefit strength good",
+    "disadvantage con drawback weakness downside limitation problem bad",
+    "fix solution solve workaround resolved answer",
+    "bug error issue problem fail failure crash",
+    "deprecated removed obsolete breaking",
+    "license licence licensed mit gpl apache mpl",
+    "job role position vacancy responsibilities",
+    "qualification experience skills requirements degree",
+    "team staff people member maintainer maintain contributor",
+    "stock available availability sold",
+    "vote upvote points score",
+    "comment reply commenter response",
+    "win won winner victory beat defeated",
+    "lose lost defeat loser",
+    "convict convicted conviction guilty sentence sentenced punishment prison",
+    "rain precipitation shower wet umbrella forecast",
+    "temperature hot cold warm degrees high low",
+    "length long duration runtime minutes hours",
+    "version release latest changelog",
+    "example sample usage demo",
+    "deadline due apply closing",
+  ];
+  const alikeOf = (() => {
+    const m = new Map();
+    for (const line of ALIKE) {
+      const g = [...new Set(line.split(" ").map(wordStem))];
+      for (const w of g) {
+        m.set(w, [...new Set([...(m.get(w) || []), ...g.filter((x) => x !== w)])]);
+      }
+    }
+    return (w) => m.get(w) || [];
+  })();
+  const IS_HEADING = /^#{1,3} /;
+  const isCard = (l) => l.startsWith("- ") && l.includes(" · ");
+  // How well each passage answers the question: its own words, the words that stand in for them, and the heading it sits under ("Returns"
+  // over a paragraph that only says "within 30 days")
+  function passageScores(units, query) {
+    const q = [...new Set(ftokens(query).filter((w) => !QGENERIC.has(w)))];
+    const own = bm25Scores(units, q, query);
+    const near = [...new Set(q.map(wordStem).flatMap(alikeOf))].filter((w) => !q.some((x) => wordStem(x) === w));
+    const wide = near.length ? bm25Scores(units, near, query) : own.map(() => 0);
+    let head = 0;
+    return units.map((u, i) => {
+      if (IS_HEADING.test(u)) {
+        head = own[i] + wide[i] * 0.3;
+        return (own[i] + wide[i] * 0.3) * 0.6;
+      } // a heading alone answers nothing: it lends its words to what's under it
+      return own[i] + wide[i] * 0.3 + Math.min(head, 6) * 0.45;
+    });
+  }
+  // Is the answer likely to be on the page? Most of what the question names turns up together in its best few passages. Then there's no need
+  // to ask the model whether to open links, or to have it take notes on the whole page first: both are slow, and both are where wrong facts
+  // crept in ("Parents: Alonzo Church", from a note on a part of the page that never mentioned them).
+  function answerIsHere(ask, text) {
+    const names = [...new Set(ftokens(ask))].filter((w) => !QGENERIC.has(w) && !EVERYDAY.has(w) && !/^\d{1,2}$/.test(w));
+    if (!names.length) {
+      return true;
+    } // "what is this?": the page is all there is to go on
+    const units = splitUnits(text);
+    const sc = passageScores(units, ask);
+    const top = sc
+      .map((v, i) => ({ v, i }))
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 6);
+    if (!top.length) {
+      return false;
+    }
+    const words = new Set(top.flatMap((x) => ftokens(units[x.i] + " " + (units[x.i + 1] || "")).map(wordStem)));
+    const got = names.map(wordStem).map((w) => (words.has(w) ? 1 : alikeOf(w).some((a) => words.has(a)) ? 0.8 : 0));
+    return got.reduce((a, b) => a + b, 0) / names.length >= 0.6;
+  }
+  // A page that's a list: a shop, search results, a feed, a scoreboard. Its order means something (the top story, the first result), so when
+  // it has to be shortened it's cut from the end, not thinned out by which words are common.
+  const isListPage = (t) => {
+    const lines = bodyText(t).split("\n").filter(Boolean),
+      cards = lines.filter(isCard);
+    return (
+      cards.length >= 6 &&
+      cards.reduce((a, l) => a + l.length, 0) > lines.reduce((a, l) => a + l.length, 0) * 0.4
+    );
+  };
+  function fromTheTop(text, room) {
+    const out = [];
+    let left = room;
+    const lines = text.split("\n").filter((l) => l.trim());
+    const each = Math.max(110, Math.min(260, Math.round(room / 16)));
+    for (const l of lines) {
+      const s = l.length > each ? l.slice(0, each).replace(/\s+\S*$/, "") + "…" : l;
+      if (s.length + 1 > left) {
+        break;
+      }
+      out.push(s);
+      left -= s.length + 1;
+    }
+    return out.join("\n");
+  }
+  // The headings of a page that didn't fit, so the model knows what else is there and can say where to look
+  function outlineOf(text, room = 320) {
+    const heads = [
+      ...new Set(
+        bodyText(text)
+          .split("\n")
+          .filter((l) => IS_HEADING.test(l) && !/^### /.test(l))
+          .map((l) => l.replace(/^#+ /, "").slice(0, 60))
+      ),
+    ];
+    if (heads.length < 3) {
+      return "";
+    }
+    let out = "";
+    for (const h of heads) {
+      if (out.length + h.length + 3 > room) {
+        out += " …";
+        break;
+      }
+      out += (out ? " · " : "") + h;
+    }
+    return out;
+  }
+
+  // ----- lists, compared in code -----
+  // "Which is cheapest?", "the best rated?", "which has the most viewers?" over a list of forty things: a small model picks one that looks
+  // cheap. Each item is on one line with its parts, so code reads the figure off every one and puts them in order.
+  const LIST_ASK =
+    /\b(?:(cheap(?:est|er)|lowest[- ]pric\w+|least expensive|lowest price)|(most expensive|priciest|dearest|highest[- ]pric\w+)|((?:best|highest|top)[- ](?:rated|rating|reviewed|scor\w+))|((?:worst|lowest)[- ](?:rated|rating|reviewed|scor\w+))|(?:the )?(most|fewest|least|highest|lowest) (?:number of )?([\p{L}]{3,}))\b/iu;
+  const bigNum = (n, unit) =>
+    parseFloat(String(n).replace(/,/g, "")) * ({ k: 1e3, m: 1e6, b: 1e9 }[String(unit || "").toLowerCase()] || 1);
+  const PRICE_SIGNS = /[$€£¥₹]\s?\d/g;
+  function priceIn(card) {
+    // what it cost before: "£460 · £147 total, originally £460"
+    const digits = (x) => x.replace(/[^\d.]/g, "").replace(/\.$/, "");
+    const old = new Set(
+      [...card.matchAll(/\b(?:originally|original price|was|rrp|list price|before|instead of|down from|previously|regular price)[: ]{1,2}([$€£¥₹]?\s?\d[\d.,]*)/gi)].map((m) => digits(m[1]))
+    );
+    for (const whole of card.replace(/^- /, "").split(" · ")) {
+      const part = whole.replace(/,?\s*\(?\b(?:originally|was|rrp|list price|before|instead of|down from|previously|regular price)[: ]{1,2}[$€£¥₹]?\s?\d[\d.,]*.*$/i, "");
+      if (!part.trim()) {
+        continue;
+      }
+      if (/^\s*[+-]\s*[$€£¥]|\b(?:was|rrp|list price|typical|save|saving|off|credit|coupon|shipping|postage|delivery|deposit|from the|per month|\/mo)\b/i.test(part)) {
+        continue;
+      } // a discount, an old price or the postage isn't what it costs
+      const m =
+        part.match(/([$€£¥₹])\s?(\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/) ||
+        part.match(/(\d{1,3}(?:[., ]\d{3})*(?:,\d{2})?|\d+(?:[.,]\d{2})?)\s?(€|kr|zł|USD|EUR|GBP|CHF|CAD|AUD)(?![\p{L}])/u);
+      if (m && !old.has(digits(m[0]))) {
+        const euro = !/[$€£¥₹]/.test(m[1]);
+        const raw = euro ? m[1].replace(/[. ](?=\d{3})/g, "").replace(",", ".") : m[2].replace(/[, ](?=\d{3})/g, "");
+        return { n: parseFloat(raw), sign: euro ? m[2] : m[1], shown: m[0].trim() };
+      }
+    }
+    return null;
+  }
+  function ratingIn(card) {
+    const m =
+      card.match(/\b(\d(?:\.\d{1,2})?|\d{1,2}\.\d)\s*(?:out of|\/)\s*(5|10)\b/i) || card.match(/(?:^|· |★\s?)([1-5]\.\d{1,2})\s?\(([\d,.]+[kK]?)\)/);
+    return m ? { n: parseFloat(m[1]) / (/^(?:5|10)$/.test(m[2]) && /out of|\//.test(m[0]) ? +m[2] : 5), shown: m[0].replace(/^· /, "").trim() } : null;
+  }
+  function listFacts(ask, text) {
+    const m = String(ask || "").match(LIST_ASK);
+    if (!m) {
+      return "";
+    }
+    const cards = [...new Set(bodyText(text).split("\n").filter(isCard))];
+    if (cards.length < 3) {
+      return "";
+    }
+    const dir = m[1] || m[4] || /^(?:fewest|least|lowest)$/i.test(m[5] || "") ? 1 : -1;
+    const noun = m[6] ? wordStem(m[6].toLowerCase()) : "";
+    const money = m[1] || m[2] || /^(?:price|cost|expensiv)/.test(noun);
+    let what = "",
+      got = [];
+    if (money) {
+      // (a line with many prices is a map or a filter, not one thing for sale)
+      got = cards
+        .filter((c) => (c.match(PRICE_SIGNS) || []).length <= 5)
+        .map((c) => ({ c, v: priceIn(c) }))
+        .filter((x) => x.v);
+      const signs = new Map();
+      got.forEach((x) => signs.set(x.v.sign, (signs.get(x.v.sign) || 0) + 1));
+      const main = [...signs].sort((a, b) => b[1] - a[1])[0]?.[0];
+      got = got.filter((x) => x.v.sign === main); // dollars aren't compared with euros
+      what = "price";
+    } else if (m[3] || m[4] || /^(?:rat|scor|star)/.test(noun)) {
+      got = cards.map((c) => ({ c, v: ratingIn(c) })).filter((x) => x.v);
+      what = "rating";
+    } else if (noun.length >= 3 && !EVERYDAY.has(noun) && !/^(?:import|interest|recent|popul|common|like)/.test(noun)) {
+      const re = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)\\s?([KMB])?\\s+(${noun}\\p{L}*)`, "iu");
+      got = cards
+        .map((c) => {
+          const x = c.match(re);
+          return { c, v: x && { n: bigNum(x[1], x[2]), shown: x[0] } };
+        })
+        .filter((x) => x.v);
+      what = "number of " + m[6].toLowerCase();
+    }
+    got = got.filter((x) => isFinite(x.v.n) && x.v.n > 0);
+    if (got.length < 3 || got.length < cards.length * 0.25) {
+      return "";
+    }
+    got.sort((a, b) => (a.v.n - b.v.n) * dir);
+    // what it's called: its first two lines of words, since one is often only its kind ("Room in Lisbon")
+    const name = (c) =>
+      c
+        .replace(/^- /, "")
+        .split(" · ")
+        .filter(
+          (p) =>
+            /\p{L}{3}/u.test(p) &&
+            !/^(?:sponsored|ad|featured|new|sale|deal|best ?seller|superhost|(?:top )?guest favou?rite|business host|featured hotel|\d+ new notifications?)$/i.test(p) &&
+            !/^[+-]?\s?[$€£¥₹\d]|\bout of\b/.test(p)
+        )
+        .slice(0, 2)
+        .join(", ")
+        .slice(0, 110) || c.slice(2, 90);
+    return (
+      `Read off all ${got.length} items on the page that show a ${what}, in code, ${dir > 0 ? "lowest" : "highest"} first: ` +
+      got
+        .slice(0, 4)
+        .map((x, i) => `${i + 1}. ${name(x.c)} (${x.v.shown})`)
+        .join("; ") +
+      `. All it says about the first: ${got[0].c.replace(/^- /, "").slice(0, 320)}`
+    );
+  }
+
   // ----- higher effort on the small on-device model -----
   // Its 4,096-token window can't hold a long page, so High reads the whole page in parts and keeps notes that matter
   // for the question; Max also drafts an answer and then refines it.
@@ -8775,7 +9728,9 @@
     ["action"]
   );
   const TOOL_HINT = (name) =>
-    ` If you can call tools, give your reply by calling ${name} with these fields instead of writing the lines.`;
+    provider() !== "apple" || activeModel().via === "fm"
+      ? ""
+      : ` If you can call tools, give your reply by calling ${name} with these fields instead of writing the lines.`;
   // the sentence said before looking something up. The small model sometimes narrates instead ("ldt is talking about macOS and
   // wants the release date"): a sentence that never says I/me/let me/you is dropped, and the plain default is used instead.
   const cleanSay = (t) => {
@@ -9774,6 +10729,10 @@
       "By",
       "Published",
       "Updated",
+      "Site",
+      "Summary",
+      "Where it sits",
+      "Kind of page",
     ]);
     const labels = [...new Set(cols.flatMap((c) => c.lines.map(([l]) => l)))]
       .filter((l) => !skip.has(l))
@@ -12133,6 +13092,7 @@
       toldAnswers = "";
     let translating = null; // the last thing translated in parts, for "carry on"
     let webDown = false; // this answer was meant to use the web, and the search didn't work
+    let onPageBefore = false; // this answer is about the page you came from: the one that's open now stays out of it
     let tableNote = "",
       compareNote = ""; // for this answer: a sum worked out from a table, and the comparison already shown above it
     const pagePills = new WeakMap(); // user message -> its page pill in the log (dimmed when the page was left out)
@@ -12323,13 +13283,22 @@
     }
 
     // ----- text selected on the page becomes a pill in the composer -----
-    const mm = src.linkedBrowser?.messageManager;
+    let mm = null;
     const onSelection = (m) => {
       if (panel && !panel.hidden && !closed && bool("attachselection", true)) {
         addRef(m.data?.text);
       }
     };
-    if (mm) {
+    // (a tab that was asleep, or came from another window, has a new one: listening to the old one, selections never arrived)
+    function watchSelection() {
+      const now = src.linkedBrowser?.messageManager;
+      if (!now || now === mm) {
+        return;
+      }
+      try {
+        mm?.removeMessageListener(SEL_MSG, onSelection);
+      } catch {}
+      mm = now;
       try {
         mm.loadFrameScript(
           "data:application/javascript;charset=utf-8," +
@@ -12343,6 +13312,7 @@
         console.warn("[Zia] AI sidebar: selection watcher failed", e);
       }
     }
+    watchSelection();
 
     const pageData = () => {
       const url = srcUrl();
@@ -12571,6 +13541,64 @@
       if (!sticky) {
         noteTimer = setTimeout(clearNote, 3200);
       }
+    }
+
+    // ----- the page as it is now -----
+    // A tab lives much longer than an answer, an essential most of all: it's left open for days while its site moves from one message,
+    // document or board to the next, often without a new address, and sometimes without this chat hearing of it (tabs are handed between
+    // windows, put to sleep and woken). So nothing about the page is taken on trust: it's read again before every answer, and everything
+    // known about it is replaced together. Only the words used to be, and only when the address was the same, so the model was given a new
+    // page under the old one's name, or the old page altogether.
+    const pageMoved = () => !!(page && !page.none && srcUrl() && srcKey() !== (ytId(page.url || "") || String(page.url || "").split("#")[0]));
+    // "same", "changed" (read again) or "failed"
+    async function rereadPage() {
+      const was = page,
+        moved = pageMoved();
+      if (!moved && (was.youtube || was.pdf)) {
+        return "same";
+      } // a video's captions and a PDF don't change
+      let fresh = null;
+      for (let n = 0; n < 2 && !fresh?.text; n++) {
+        if (n) {
+          await new Promise((r) => setTimeout(r, 700));
+        } // a tab that has only just woken up
+        fresh = await getPageText(src.linkedBrowser).catch(() => null);
+      }
+      if (closed || page !== was) {
+        return "same";
+      } // a new chat was started meanwhile
+      if (!fresh?.text) {
+        return "failed";
+      }
+      const text = fresh.text.slice(0, PAGE_MAX),
+        lines = (t) => new Set(bodyText(t).split("\n").filter((l) => l.length > 20));
+      const before = lines(was.text),
+        after = lines(text);
+      const kept = [...after].filter((l) => before.has(l)).length;
+      // another page under the same chat: what was said before was about something else
+      const another = moved || (fresh.title !== was.title && kept < after.size * 0.5) || (after.size > 2 && kept < after.size * 0.3);
+      page = {
+        ...fresh,
+        text,
+        ctx: {},
+        notes: text === was.text ? was.notes : null,
+        changedAt: another ? convo.length : was.changedAt || 0,
+      };
+      page.context = pageCtx();
+      if (another) {
+        trail = [];
+        toldAnswers = "";
+        lastKey = srcKey();
+      }
+      for (const m of [{ refs }, ...convo.slice(-1)]) {
+        for (const r of m.refs || []) {
+          if (r.pageSource) {
+            Object.assign(r, { text, label: page.title || r.label, url: page.url || r.url, image: src.image || r.image });
+          }
+        }
+      }
+      renderPills();
+      return "changed";
     }
 
     // ----- extra context sources: clipboard, other tabs, tab groups, files -----
@@ -14135,6 +15163,7 @@
       const apple = provider() === "apple";
       // (on Apple the page has its own block with every message: follow-ups used to get a quarter of the room the first one had)
       const includePage = !!(
+        !onPageBefore &&
         page &&
         !page.none &&
         !lastU?.pageSkipped &&
@@ -14148,6 +15177,10 @@
       const noWebNote =
         "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. " +
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
+      // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
+      // capital of Peru is)
+      const noWebShort =
+        "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
       const webDownNote =
         "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
       // when a sentence was already said before researching, the answer carries on from it
@@ -14165,6 +15198,7 @@
       const ctx = includePage && !apple ? unstamp(pageCtx(whole ? "" : look)) : "";
       const pageOn = !!(
         page &&
+        !onPageBefore &&
         !page.none &&
         !lastU?.pageSkipped &&
         (includePage || (lastU?.refs || []).some((r) => r.pageSource))
@@ -14173,7 +15207,8 @@
         puzzle = kind === "puzzle";
       const writing = isWriting(lastU);
       // a game board on the page, worked out in code (letters placed, ruled out, still possible)
-      const game = !resuming && pageOn ? gameHints(page.text) : "";
+      // (only on a puzzle: any page with "Game 85" or "#1204" on it was said to show a puzzle by that number)
+      const game = !resuming && puzzle ? gameHints(page.text) : "";
       // and which game it is (the Midi, not the Mini), said next to the page: the on-device model has it in its instructions instead
       const which = !resuming && puzzle && !apple ? gameLine(page) : "";
       const gameNote = game || which || puzzleFacts ? `(${[which, game, puzzleFacts].filter(Boolean).join(" ")})` : "";
@@ -14188,14 +15223,23 @@
         !(
           apple &&
           (writing ||
-            ["puzzle", "mail", "product", "recipe", "job", "pdf", "album", "terms", "pr", "gdoc", "gsheet"].includes(
+            (["puzzle", "mail", "product", "recipe", "job", "pdf", "album", "terms", "pr", "gdoc", "gsheet"].includes(
               kind
-            ))
+            ) && !(kind !== "puzzle" && FINDS_LINK.test(req))))
         )
       );
       const linkTxt = linksOn
-        ? linksPrompt(page.links, req, apple ? (webCtx ? 420 : 760) : 7000, apple ? 8 : 40, apple)
+        ? linksPrompt(
+            page.links,
+            req,
+            apple ? (webCtx ? 420 : FINDS_LINK.test(req) || linkIntent(req).wants ? 2000 : 620) : 9000,
+            apple ? (FINDS_LINK.test(req) || linkIntent(req).wants ? 26 : 6) : 60,
+            apple
+          )
         : "";
+      // the search or the page that led here
+      const came = pageOn && !resuming && !soft ? cameFrom(src, apple ? 260 : 600) : "",
+        cameLine = came ? `\nHow the user got here: they ${came}` : "";
       // sums from a table, a table of the pages being compared, the clauses of a long document: worked out or found in code (see generate)
       const workedOut = resuming
         ? ""
@@ -14208,8 +15252,8 @@
             .join("\n\n");
       const pageBlock =
         (includePage
-          ? `=== PAGE THE USER IS VIEWING ===\nTitle: ${page.title}\nURL: ${page.url}\n\n${ctx}${linkTxt}`
-          : linkTxt.trim()) +
+          ? `=== PAGE THE USER IS VIEWING ===\nTitle: ${page.title}\nURL: ${page.url}${cameLine}\n\n${ctx}${linkTxt}`
+          : (cameLine + linkTxt).trim()) +
         (gameNote ? "\n\n" + gameNote : "") +
         (!apple && kind === "terms" && page.text.length > chunkSize() ? "\n\n" + finePrint(page.text, 9000) : "") +
         (!apple && workedOut ? "\n\n" + workedOut : "");
@@ -14235,7 +15279,7 @@
           systemPrompt() +
           memNote(true) +
           leadNote +
-          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebNote + memWork()) +
+          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
           (soft
             ? "\n\nThis is an ordinary, harmless request about a web page the user is reading. If the page touches on sensitive subjects, stay factual and neutral and simply help with what was asked."
@@ -14296,7 +15340,10 @@
         const pageText = !includePage
           ? ""
           : unstamp(puzzle ? leanBoard(page.text) : kind === "album" ? voiceOf(page.text, req) : page.text);
-        const head = (what) => `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}\n\n`;
+        const head = (what) =>
+          `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}${tight ? "" : cameLine}\n\n`;
+        const outline = whole || puzzle ? "" : outlineOf(pageText);
+        const here = !includePage || answerIsHere(look || req, page.text);
         const make = () => {
           const transcript = tfull.length <= cap.chat ? tfull : "…" + tfull.slice(-cap.chat);
           const limit = Math.max(FLOOR.page, cap.page - linkTxt.length);
@@ -14319,7 +15366,9 @@
               head("") +
               fitPage(pageText, room, whole ? "" : look) +
               (pageText.length > room && !whole && !puzzle
-                ? "\n(It's a long page: these are the parts that match the question.)"
+                ? "\n(It's a long page: these are the parts that match the question." +
+                  (outline ? " Its sections: " + outline + "." : "") +
+                  ")"
                 : "") +
               notes;
           }
@@ -14352,13 +15401,18 @@
             (workedOut ? "\n\n" + workedOut : "") +
             (scaled ? `\n\n(${scaled})` : "") +
             (gameNote ? "\n\n" + gameNote : "") +
+            (transcript && pageOn && page.changedAt - 1 > Math.max(0, upto.length - 4) // some of what's quoted above was said before the page changed
+              ? "\n\n(The page is a different one now than for the conversation above, or has changed a lot since. Answer from the page as it is above, not from those earlier answers.)"
+              : "") +
             (transcript && !reworks
               ? "\n\n(Answer only this newest request, and start with the answer itself. The user has already read the conversation above: don't repeat or sum up any of it.)"
               : "") +
             (!resuming && effort() >= 2 && (pageContext || webContext)
               ? JUDGING.test(req)
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
-                : "\n\n(Any facts you state about the page or sources must come only from the material above: copy names and numbers exactly. If the answer isn't in it, say just that; if it is, don't add what else it leaves out.)"
+                : !webContext && !here && ASKS_ANYTHING.test(req.trim())
+                  ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
+                  : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
         };
@@ -14391,6 +15445,25 @@
           }
           built = make();
         }
+        // Room to spare goes to the page: it was held to one size however short the rest was, so a plain question left a quarter of the
+        // window empty while the page was cut to fit
+        if (includePage && !deep && !webCtx?.many && !soft) {
+          for (let i = 0; i < 3; i++) {
+            const n = estTokens(built.content),
+              spare = Math.floor((LIMIT - 60 - sysTokens - n) * (built.content.length / Math.max(1, n)) * 0.92);
+            if (spare < 300 || pageText.length <= cap.page - linkTxt.length - 140) {
+              break;
+            }
+            const was = cap.page;
+            cap.page += spare;
+            const more = make();
+            if (sysTokens + estTokens(more.content) > LIMIT) {
+              cap.page = was;
+              break;
+            }
+            built = more;
+          }
+        }
         return {
           system,
           pageBlock: "",
@@ -14404,7 +15477,8 @@
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
                     base: [
-                      pageOn ? (page.title || "") + "\n" + page.text : "",
+                      pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
+                      cameLine,
                       deep || "",
                       linkTxt,
                       built.ask,
@@ -15307,6 +16381,7 @@
         renderMd(answerEl, view(acc), seek, Infinity, cites);
       }
       const askedNow = [...convo].reverse().find((m) => m.role === "user");
+      const skippedNote = () => {
       if (!prior && askedNow?.pageSkipped && !block.querySelector(".zia-ai-pagenote")) {
         block.insertBefore(
           h(
@@ -15331,6 +16406,7 @@
           answerEl
         );
       }
+      };
       try {
         if (provider() === "apple") {
           let st = null;
@@ -15378,6 +16454,65 @@
           const askText = lastU?.label || lastU?.content || "";
           const canWeb = !!lastU?.web; // the globe is on for this message
           const firstU = convo.find((m) => m.role === "user");
+          // Pages change while you use them (a game board, a form, an essential that has gone on to something else), so the tab is read
+          // again first instead of answering from what it was at the last message.
+          const ownPage = page && !page.none && lastU?.pageContext !== false && (lastU?.refs || []).concat(refs).some((r) => r.pageSource);
+          if (page?.justRead) {
+            page.justRead = false;
+          } else if (!prior && ownPage && srcUrl() && (!page.saved || !pageMoved())) {
+            const rs = flow.begin("Reading the page again", { kind: "read", ico: "clip", done: "Read the page again" });
+            const how = await rereadPage();
+            if (signal.aborted || my !== gen) {
+              throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+            }
+            if (how === "changed") {
+              rs.done();
+              logPageRead(page, "again");
+              // whether the question is about the page was judged by how the page was before
+              if (lastU?.pageSkipped && aboutPage(askText, page, false).about) {
+                lastU.pageSkipped = false;
+                lastU.pageWhy = "";
+                pagePills.get(lastU)?.classList.remove("zia-ai-skipped");
+              }
+            } else {
+              rs.drop();
+            }
+            if (how === "failed") {
+              const gone = pageMoved(); // the tab is on another page now: the old one isn't what's being asked about
+              block.insertBefore(
+                h("div", {
+                  className: "zia-ai-note",
+                  textContent: gone
+                    ? "Couldn't read the page this tab is on now, so I'm answering without it."
+                    : "Couldn't read the page again just now, so this goes by how it was when I last read it.",
+                }),
+                answerEl
+              );
+              if (gone) {
+                page = { none: true, title: "", url: "", text: "" };
+              }
+            }
+          }
+          // The first question can be about something else too. The small model, given a page, says the page doesn't mention it.
+          if (
+            !prior &&
+            provider() === "apple" &&
+            lastU === firstU &&
+            lastU &&
+            lastU.pageSkipped === undefined &&
+            lastU.pageContext !== false &&
+            page &&
+            !page.none &&
+            !lastU.fromSkill &&
+            !lastU.manage &&
+            !(lastU.refs || []).some((r) => !r.pageSource)
+          ) {
+            const d = aboutPage(askText, page, false);
+            lastU.pageSkipped = !d.about;
+            lastU.pageWhy = d.about ? "" : d.why;
+            pagePills.get(lastU)?.classList.toggle("zia-ai-skipped", !d.about);
+          }
+          skippedNote();
           const searchPage = (lastU === firstU && lastU?.pageContext === false) || lastU?.pageSkipped ? null : page;
           const sameUrl = (a, b) =>
             a
@@ -15388,56 +16523,24 @@
               .replace(/[#?].*$/, "")
               .replace(/\/$/, "")
               .toLowerCase();
-          // Pages change while you use them (a game board, a form, a live score), so a follow-up re-reads the tab first instead of
-          // answering from what it looked like at the first message.
-          if (
-            !prior &&
-            page &&
-            !page.none &&
-            !page.youtube &&
-            !page.pdf &&
-            lastU !== firstU &&
-            !lastU?.pageSkipped &&
-            (lastU?.refs || []).some((r) => r.pageSource) &&
-            page.url &&
-            srcUrl() &&
-            sameUrl(srcUrl(), page.url)
-          ) {
-            const rs = flow.begin("Reading the page again", { kind: "read", ico: "clip", done: "Read the page again" });
-            try {
-              const fresh = await getPageText(src.linkedBrowser);
-              if (signal.aborted) {
-                throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-              }
-              if (fresh?.text) {
-                page.text = fresh.text.slice(0, PAGE_MAX);
-                page.ctx = {};
-                logPageRead({ ...page }, "follow-up");
-                if (fresh.links) {
-                  page.links = fresh.links;
-                }
-                for (const r of [...(lastU.refs || []), ...refs]) {
-                  if (r.pageSource) {
-                    r.text = page.text;
-                  }
-                }
-              }
-              rs.done();
-            } catch (e) {
-              if (signal.aborted) {
-                throw e;
-              }
-              rs.drop();
-            }
-          }
           const rawIntent = linkIntent(askText);
+          // "what did the page I came from say about it?": it's read again, from the tab's own history (you've been there: no globe needed)
+          const back = !prior && sharesTrail() && ASKS_BACK.test(askText) && !ASKS_ONLY_WHERE.test(askText) ? pagesBefore(src).at(-1) : null;
+          if (back) {
+            rawIntent.urls = [back.url];
+            rawIntent.textWants = false;
+          }
           // without the globe, only links that are on the page that is already loaded may be opened
-          const offPage = canWeb
+          const offPage = canWeb || back
             ? []
             : rawIntent.urls.filter((u) => !(searchPage?.links || []).some((l) => sameUrl(l.url, u)));
           const intent = canWeb
             ? rawIntent
             : { ...rawIntent, urls: rawIntent.urls.filter((u) => !offPage.includes(u)) };
+          const pointing = !intent.urls.length && FINDS_LINK.test(askText) && !READS_LINK.test(askText); // which link, not what it says
+          if (pointing) {
+            intent.textWants = false;
+          }
           intent.wants = !!(intent.textWants || intent.urls.length);
           if (offPage.length) {
             block.insertBefore(
@@ -15477,6 +16580,7 @@
           let direct = "",
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
+          onPageBefore = false;
           webDown = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
@@ -15706,9 +16810,16 @@
             intent.wants = intent.textWants = true;
           }
           const linkSearch = intent.wants;
+          // the page has what's being asked about: it's answered from there, without a look through its links or notes on all of it first
+          // (how you got to it is known too, see cameFrom)
+          const here = !!(
+            pageOn &&
+            !wholePageTask(lastU) &&
+            (back || (ASKS_ONLY_WHERE.test(askText) && cameFrom(src)) || answerIsHere(focusOf(lastU), page.text))
+          );
           // (on a puzzle without the globe, the page's links are only opened when you ask for them outright)
           const skipRouter =
-            !linkSearch && !canWeb && (fromPage || askText.trim().length < 6 || ABOUT_PAGE.test(askText));
+            !linkSearch && !canWeb && (here || pointing || fromPage || askText.trim().length < 6 || ABOUT_PAGE.test(askText));
           // "Research this album" with the web on: several searches at once (the reviews, the scores, the story behind it), then one page
           // per publication, so the answer weighs Pitchfork against the others instead of resting on whatever one search turned up.
           const album =
@@ -15974,7 +17085,12 @@
                       : `Read ${ok} linked pages`
                     : `Read ${ok} of ${results.length} linked pages`
                 );
-                const from = searchPage?.title || "the current page";
+                const from = back ? "the page the user was on before this one" : searchPage?.title || "the current page";
+                // both pages when the question is about the two of them
+                onPageBefore = !!(back && ok && !/\b(?:this|both|compar\w+|differ\w*|same|than|versus|vs|agree\w*|match\w*)\b/i.test(askText));
+                if (onPageBefore) {
+                  tableNote = `The page the user came from is “${tidyTitle(back.title || "").slice(0, 90)}” (${hostOf(back.url)}), and what's quoted above is from that page. Say what it says about its own subject`;
+                }
                 if (ok || !canWeb) {
                   webCtx = {
                     text: webBlock("from " + from, results, perLink, true),
@@ -16119,6 +17235,8 @@
               if (onApple && !canWeb && sums.say) {
                 direct = sums.say;
               }
+            } else if (!writing && pageOn && !others.length) {
+              tableNote = listFacts(askText, page.text);
             }
             // a recipe converted or scaled, when that's all that was asked
             if (onApple && pageOn && kind === "recipe" && !direct) {
@@ -16236,6 +17354,8 @@
             lastU?.pageContext !== false &&
             !puzzle &&
             !writing &&
+            !(here && effort() < 4) && // the passages themselves, word for word, beat notes on them
+            !(wholePageTask(lastU) && isListPage(toRead)) &&
             toRead.length > chunkSize() * 1.3;
           const readInParts = async (most) => {
             const ds = flow.begin("Reading the whole page in parts", {
@@ -17535,6 +18655,7 @@
         return;
       }
       page.text = page.text.slice(0, PAGE_MAX);
+      page.justRead = true; // for this very message: the answer doesn't read it a second time
       logPageRead(page, "first message");
       ctrl = new AbortController();
       try {
@@ -17814,7 +18935,8 @@
       chatId = c.id;
       chatTitle = c.title || "Chat";
       updateTitle();
-      page = c.page ? { ...c.page } : { none: true, title: "", url: "", text: "" };
+      // (saved: a chat from the history keeps the page it was about, unless that page is the one in front of you)
+      page = c.page ? { ...c.page, saved: true } : { none: true, title: "", url: "", text: "" };
       if (page.text) {
         page.context = condense(page.text, chunkSize());
       }
@@ -19888,6 +21010,7 @@
       if (!panel || closed) {
         return;
       }
+      watchSelection();
       const want = !userHidden && isMember(gBrowser.selectedTab) && tabHasPage(gBrowser.selectedTab);
       if (!want && userHidden && closingDock()) {
         updateDock();
@@ -20131,6 +21254,7 @@
   window.addEventListener("fullscreen", onResize);
   gBrowser.tabContainer.addEventListener("TabSelect", onSelect);
   gBrowser.tabContainer.addEventListener("TabClose", onTabClose);
+  gBrowser.tabContainer.addEventListener("TabOpen", onTabOpen);
   // settings take effect immediately (side, text size, colours, search mode, URL bar button…)
   const prefObserver = {
     observe(_s, _t, data) {
@@ -20566,6 +21690,7 @@
       window.removeEventListener("fullscreen", onResize);
       gBrowser.tabContainer.removeEventListener("TabSelect", onSelect);
       gBrowser.tabContainer.removeEventListener("TabClose", onTabClose);
+      gBrowser.tabContainer.removeEventListener("TabOpen", onTabOpen);
       gBrowser.tabContainer.removeEventListener("TabAttrModified", onTabAttr);
       gBrowser.removeTabsProgressListener(progressListener);
       delete window.ziaAiSidebar;

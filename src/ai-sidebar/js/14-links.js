@@ -74,6 +74,13 @@
     return { wants: textWants || urls.length > 0, textWants, urls, ord };
   }
 
+  // "Is there a link to the docs?", "where can I change my plan?", "take me to pricing": they want to be pointed at a link on this page. The
+  // list of links answers that. It used to be taken for "open the links and read them".
+  const FINDS_LINK =
+    /\b(?:what|which|list|show(?: me)?|give me|are there|is there|any|how many|find(?: me)?)\b[^.?!]{0,40}\blinks?\b|\blinks? (?:to|for)\b|\bwhere (?:can|do|would|should|could) (?:i|you|we) (?:find|get|go|see|download|buy|sign|log|contact|read|change|cancel|apply|register|watch|book|report)\b|\bwhere(?:'s| is| are) the\b.{0,40}\b(?:page|link|button|section|settings?|docs|documentation|menu|form)\b|\bhow (?:do|can) i (?:get to|find|contact|reach|navigate)\b|\btake me to\b|\bwhich page\b/i;
+  const READS_LINK =
+    /\b(?:say|says|said|open|summari[sz]e|follow|contents?|compare|go through|look (?:in|into|through)|read (?:the|these|those|that|this|each|all|it|them))\b/i;
+
   // ----- offering a web search (globe off) -----
   // Shown under an answer as a button, and only when two things agree: the model flagged it (or the answer admits the material
   // doesn't have it) AND there's a reason in the question or the answer, never for page tasks like summaries. The session adds
@@ -120,6 +127,9 @@
       "another again else similar instead okay yes yeah yep nope cool nice awesome perfect maybe actually basically something anything everything nothing someone anyone go going try trying show say said see"
     ).split(" ")
   );
+  // the way a general question starts: "what's the capital of Peru?", "how do you boil an egg?"
+  const ASKS_ANYTHING =
+    /^(?:(?:hey|hi|ok(?:ay)?|so|and|btw|by the way|quick question|also)[,:]?\s+)*(?:what(?:'s| is| are| was| were| does| do| did)\b|who(?:'s| is| was| were| invented| wrote| won| made| discovered| founded)\b|when (?:is|was|were|did|does|do)\b|where (?:is|are|was|were)\b|why (?:is|are|do|does|did)\b|how (?:many|much|old|tall|far|big|long|do you|do i|does|to)\b|define\b|write (?:me )?an?\b)/i;
   function aboutPage(msg, page, prevSkipped) {
     const t = String(msg || "").replace(/[’‘]/g, "'");
     if (!page || page.none || !page.text) {
@@ -146,6 +156,9 @@
     if (PAGE_NOUN.test(t) || PAGE_TASK.test(t) || ABOUT_PAGE.test(t)) {
       return { about: true, why: "points at the page" };
     }
+    if (ASKS_BACK.test(t) || ASKS_ONLY_WHERE.test(t) || /\b(?:i|we) (?:just )?(?:searched|was searching|googled|looked up)\b/i.test(t)) {
+      return { about: true, why: "asks how you got here" };
+    }
     if (linkIntent(t).wants) {
       return { about: true, why: "asks about links" };
     }
@@ -159,7 +172,23 @@
         .replace(/[^\p{L}\p{N}]+/gu, " ") +
       " ";
     const stem = (w) => w.replace(/(?:ing|ed|es|s)$/, "");
-    const hit = terms.find((w) => hay.includes(" " + w) || (stem(w).length >= 4 && hay.includes(" " + stem(w))));
+    const onIt = (w) => hay.includes(" " + w) || (stem(w).length >= 4 && hay.includes(" " + stem(w)));
+    const hit = terms.find(onIt);
+    // A long page has most ordinary words on it somewhere: "capital" is in Alan Turing's article, and that says nothing about "what's the
+    // capital of Peru?". There the name in the question settles it, when the page never mentions it and the rest is only a stray word.
+    const names = [...new Set((t.replace(/^\W*\S+/, "").match(/(?<![.!?]\s)\b\p{Lu}[\p{L}\p{N}]{2,}/gu) || []).map((w) => w.toLowerCase()))];
+    const stray =
+      hit &&
+      hay.length > 6000 &&
+      names.length &&
+      !names.some(onIt) &&
+      ASKS_ANYTHING.test(t.trim()) &&
+      !PRONOUN.test(t) &&
+      terms.filter(onIt).length <= terms.length / 2 &&
+      !terms.some((w) => onIt(w) && String(page.title || "").toLowerCase().includes(w));
+    if (stray) {
+      return { about: false, why: `never mentions “${names[0]}”` };
+    }
     if (hit) {
       return { about: true, why: `mentions “${hit}”, which is on the page` };
     } // a word from the page wins, whatever came before
@@ -179,7 +208,9 @@
 
   // relevance of every link to a request, from its text, the words around it, its heading and its address
   function rankLinks(links, query) {
-    const q = new Set(ltokens(query));
+    const pointing = FINDS_LINK.test(query || "");
+    const q = new Set(ltokens(query).map(wordStem)),
+      near = new Set([...q].flatMap(alikeOf).filter((w) => !q.has(w)));
     const wantsRefs =
       /\b(?:sources?|references?|cite[sd]?|citations?|footnotes?|stud(?:y|ies)|papers?|research|original|evidence|proof)\b/i.test(
         query || ""
@@ -187,14 +218,14 @@
     const ranked = (links || []).map((l, i) => {
       let s = 0;
       if (q.size) {
-        const tt = ltokens(l.title),
-          ct = ltokens(l.ctx),
-          st = ltokens(l.section);
+        const tt = ltokens(l.title).map(wordStem),
+          ct = ltokens(l.ctx).map(wordStem),
+          st = ltokens(l.section).map(wordStem);
         let path = "";
         try {
           path = decodeURIComponent(new URL(l.url).pathname);
         } catch {}
-        const ut = ltokens(path.replace(/[-_/.]+/g, " ")),
+        const ut = ltokens(path.replace(/[-_/.]+/g, " ")).map(wordStem),
           host = hostOf(l.url).toLowerCase();
         for (const w of q) {
           if (tt.includes(w)) {
@@ -213,12 +244,15 @@
             s += 2.5;
           } // "the nature link", "check the arxiv paper"
         }
+        if (pointing && (tt.some((w) => near.has(w)) || ut.some((w) => near.has(w)))) {
+          s += 1.5;
+        } // "how do I reach them?" and a link called Contact
         if (s && tt.length && tt.every((w) => q.has(w))) {
           s += 2;
         } // the whole title is in the request
       }
       if (l.kind === "nav") {
-        s -= 1.5;
+        s -= pointing ? 0 : 1.5; // the site's menu is just where "where do I find…" is answered
       } else if (l.kind === "ref" || l.kind === "out") {
         s += wantsRefs ? 1.5 : 0.3;
       }
@@ -307,46 +341,94 @@
     return { picks: cands.slice(0, max), candidates: cands, confident: false };
   }
 
+  // What a page's links are, in a line or two: how many, which other sites, and what's in the site's own menu. Cheap enough to go with every
+  // question, so "does it link to its sources?" or "can I change my address here?" has something to go on.
+  function linksOverview(links, room = 300) {
+    const list = links || [];
+    if (list.length < 3) {
+      return "";
+    }
+    const hosts = new Map();
+    for (const l of list) {
+      if (l.kind === "out" || l.kind === "ref") {
+        const hn = hostOf(l.url);
+        hosts.set(hn, (hosts.get(hn) || 0) + 1);
+      }
+    }
+    const fill = (names, n) => {
+      let out = "";
+      for (const x of names) {
+        if (out.length + x.length + 2 > n) {
+          return out + "…";
+        }
+        out += (out ? ", " : "") + x;
+      }
+      return out;
+    };
+    const others = [...hosts.values()].reduce((a, b) => a + b, 0);
+    const menu = [...new Set(list.filter((l) => l.kind === "nav" && l.title.length < 28).map((l) => l.title))];
+    return (
+      `The page has ${list.length}${list.length >= 240 ? " or more" : ""} links` +
+      (others ? `, ${others} of them to other sites (${fill([...hosts].sort((a, b) => b[1] - a[1]).map((x) => x[0]), room * 0.45)})` : ", all within this site") +
+      (menu.length > 1 ? `. In its menus: ${fill(menu, room * 0.45)}` : "") +
+      "."
+    );
+  }
   // the numbered link list that goes into a prompt: the links most relevant to the request first (kept in page order),
   // trimmed to a character budget. The model refers to a link by its label, e.g. [L3].
+  // compact (the on-device model): only links that have to do with the request, unless it's links that were asked for. The ones that merely
+  // came first on the page used to fill the list, and it would bring them up.
   function linksPrompt(links, query, budget, n, compact) {
     if (!links?.length || budget < 120) {
       return "";
     }
-    const chosen = rankLinks(links, query)
-      .slice(0, n)
-      .sort((a, b) => a.i - b.i);
+    const pointing = FINDS_LINK.test(query || "") || linkIntent(query).wants;
+    let ranked = rankLinks(links, query);
+    if (compact) {
+      const hits = ranked.filter((l) => l.s >= (pointing ? 1 : 2.5));
+      ranked = hits.length >= 3 || !pointing ? hits : [...hits, ...ranked.filter((l) => !hits.includes(l) && l.kind !== "nav")];
+    }
+    const here = hostOf(links.find((l) => l.kind === "in" || l.kind === "nav")?.url || "");
     const lines = [];
     let used = 0;
-    for (const l of chosen) {
+    for (const l of ranked.slice(0, n)) {
       let path = "";
       try {
         const u = new URL(l.url);
-        path = (u.pathname + u.search).replace(/\/$/, "");
+        path = decodeURIComponent(u.pathname + (compact ? "" : u.search)).replace(/\/$/, "");
       } catch {}
+      const host = hostOf(l.url);
+      const ctx = l.ctx && l.ctx !== l.title ? l.ctx : "";
       const line = compact
-        ? `L${l.i + 1} ${l.title.slice(0, 70)} (${hostOf(l.url)})`
-        : `L${l.i + 1}${l.kind === "ref" ? " [reference]" : l.kind === "nav" ? " [site menu]" : ""} ${l.title} — ${hostOf(l.url)}${path.slice(0, 60)}` +
-          (l.ctx && l.ctx !== l.title ? `\n    around it: “${l.ctx.slice(0, 150)}”` : "");
+        ? `L${l.i + 1} ${l.title.slice(0, 80)} (${host === here ? path.slice(0, 40) || "home page" : host}${l.kind === "nav" ? ", in the menu" : l.section && !l.title.includes(l.section) ? ", under “" + l.section.slice(0, 36) + "”" : ""})` +
+          (pointing && ctx && l.title.length < 24 && l.kind !== "nav" ? `: “${ctx.slice(0, 80)}”` : "")
+        : `L${l.i + 1}${l.kind === "ref" ? " [reference]" : l.kind === "nav" ? " [site menu]" : ""} ${l.title} — ${host}${path.slice(0, 60)}` +
+          (l.section && !l.title.includes(l.section) ? ` (under “${l.section}”)` : "") +
+          (ctx ? `\n    around it: “${ctx.slice(0, 150)}”` : "");
       if (used + line.length + 1 > budget) {
         break;
       }
-      lines.push(line);
+      lines.push({ i: l.i, line });
       used += line.length + 1;
     }
+    const over = linksOverview(links, compact ? 260 : 600);
     if (!lines.length) {
-      return "";
+      return over ? "\n\n" + over : "";
     }
-    return `\n\n=== LINKS ON THIS PAGE (to point the user to one, write its label in square brackets like [L3]; never type a URL yourself) ===\n${lines.join("\n")}`;
+    lines.sort((a, b) => a.i - b.i);
+    return `\n\n=== LINKS ON THIS PAGE (to point the user to one, write its label in square brackets like [L3]; never type a URL yourself) ===\n${over}${compact ? " The ones that fit the request:" : ""}\n${lines.map((x) => x.line).join("\n")}`;
   }
   // [L3] in an answer becomes a real link to the page's third link
   const expandLinkRefs = (text, links) =>
     !links?.length || !text.includes("[L")
       ? text
-      : text.replace(/\[L(\d{1,3})\]/g, (m, n) => {
+      : text
+        .replace(/\[L(\d{1,3})(?: [^\]\n]{1,90})?\](?:\([^)\s]*\))?/g, (m, n) => {
+          // (also when the model wrote the title or an address in with it: "[L46 Issues](https://…)")
           const l = links[+n - 1];
           return l ? `[${l.title.replace(/[\[\]()]/g, "").slice(0, 70)}](${l.url.replace(/\)/g, "%29")})` : m;
-        });
+        })
+        .replace(/(\[([^\]\n]{2,70})\]\(\S+?\)) \2(?![\p{L}\p{N}])/gu, "$1"); // "[L3] Downloads": its name was written out again
 
   // a linked page, reduced to what a reader needs: title, description and body lines (PDFs are read too)
   function readableFromHtml(html) {

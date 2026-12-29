@@ -192,7 +192,9 @@
     ["action"]
   );
   const TOOL_HINT = (name) =>
-    ` If you can call tools, give your reply by calling ${name} with these fields instead of writing the lines.`;
+    provider() !== "apple" || activeModel().via === "fm"
+      ? ""
+      : ` If you can call tools, give your reply by calling ${name} with these fields instead of writing the lines.`;
   // the sentence said before looking something up. The small model sometimes narrates instead ("ldt is talking about macOS and
   // wants the release date"): a sentence that never says I/me/let me/you is dropped, and the plain default is used instead.
   const cleanSay = (t) => {

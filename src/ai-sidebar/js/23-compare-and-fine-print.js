@@ -112,6 +112,10 @@
       "By",
       "Published",
       "Updated",
+      "Site",
+      "Summary",
+      "Where it sits",
+      "Kind of page",
     ]);
     const labels = [...new Set(cols.flatMap((c) => c.lines.map(([l]) => l)))]
       .filter((l) => !skip.has(l))

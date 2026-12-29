@@ -245,7 +245,8 @@
       chatId = c.id;
       chatTitle = c.title || "Chat";
       updateTitle();
-      page = c.page ? { ...c.page } : { none: true, title: "", url: "", text: "" };
+      // (saved: a chat from the history keeps the page it was about, unless that page is the one in front of you)
+      page = c.page ? { ...c.page, saved: true } : { none: true, title: "", url: "", text: "" };
       if (page.text) {
         page.context = condense(page.text, chunkSize());
       }

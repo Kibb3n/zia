@@ -24,7 +24,25 @@
       let order = 0,
         scanned = 0,
         section = "";
-      for (const el of doc.querySelectorAll("h1, h2, h3, a[href]")) {
+      const all = [...doc.querySelectorAll("h1, h2, h3, a[href]")];
+      try {
+        // links inside web components
+        let seen = 0;
+        const dig = (root) => {
+          for (const el of root.querySelectorAll("*")) {
+            if (++seen > 12000) {
+              return;
+            }
+            const sr = el.openOrClosedShadowRoot || el.shadowRoot;
+            if (sr) {
+              all.push(...sr.querySelectorAll("a[href]"));
+              dig(sr);
+            }
+          }
+        };
+        dig(doc);
+      } catch {}
+      for (const el of all) {
         if (++scanned > 5000) {
           break;
         }
@@ -76,7 +94,19 @@
           continue;
         }
 
-        const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        let text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        if (el.firstElementChild && text.length < 200) {
+          // words set apart only by the layout ("Issues" and its count, "Actions" and what it's for) ran together: "Issues891"
+          const w = doc.createTreeWalker(el, 4);
+          let last = "";
+          while (w.nextNode()) {
+            const t = w.currentNode.data.trim();
+            if (last && t && /(?:\p{L}\d|\p{Ll}\p{Lu})$/u.test(last.slice(-1) + t[0])) {
+              text = text.replace(last.slice(-20) + t.slice(0, 20), () => last.slice(-20) + " " + t.slice(0, 20));
+            }
+            last = t || last;
+          }
+        }
         let title =
           text ||
           (
@@ -98,7 +128,7 @@
             title = u.hostname.replace(/^www\./, "");
           }
         }
-        title = title.slice(0, 120);
+        title = title.replace(/(\b[\d.,]+[KkMm]?) \(\1\)/, "$1").slice(0, 120); // a count that's there twice, once for screen readers
         if (title.length < 2 || NOISE_TEXT.test(title)) {
           continue;
         }
@@ -122,10 +152,10 @@
           Math.min(title.length, 60) / 20;
         found.set(href, { title, url: href, kind, section, n: 1, order: order++, score, el, text });
       }
-      // keep the 120 most useful links, then restore page order so "the third link" means what it looks like
+      // keep the 240 most useful links, then restore page order so "the third link" means what it looks like
       const picked = [...found.values()]
         .sort((a, b) => b.score - a.score)
-        .slice(0, 120)
+        .slice(0, 240)
         .sort((a, b) => a.order - b.order);
       return picked.map((l) => {
         let ctx = "";
@@ -200,6 +230,297 @@
       }
       return out;
     };
+    // ----- reading what's laid out, whatever it's built from -----
+    // Text the way it looks: a new line wherever the page starts one, nothing that's hidden, and web components looked into. (textContent
+    // runs neighbours together, "Alan Turing23 June 1912Maida Vale", and includes hidden copies and <style> bodies.)
+    const view = doc.defaultView;
+    const looks = new Map();
+    const struck = new WeakSet(); // crossed out: a price from before the sale
+    const lookOf = (el) => {
+      let k = looks.get(el);
+      if (k === undefined) {
+        k = "block";
+        try {
+          const cs = view.getComputedStyle(el);
+          k =
+            cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse"
+              ? "none"
+              : cs.display === "contents"
+                ? "contents"
+                : cs.display === "inline" || cs.display === "ruby"
+                  ? "inline"
+                  : /^inline|^table-cell/.test(cs.display)
+                    ? "box"
+                    : "block";
+          if (/line-through/.test(cs.textDecorationLine)) {
+            struck.add(el);
+          }
+        } catch {}
+        looks.set(el, k);
+      }
+      return k;
+    };
+    const DEAD = /^(?:script|style|noscript|template|svg|iframe|object|canvas|video|audio|select|datalist|head|link|meta)$/i;
+    // what an element shows, web components included: a slot shows what was put in it
+    const inside = (el) => {
+      try {
+        if (el.localName === "slot") {
+          const put = el.assignedNodes({ flatten: true });
+          return put.length ? [...put] : [...el.childNodes];
+        }
+        const sr = el.openOrClosedShadowRoot || el.shadowRoot;
+        return [...(sr && sr.childNodes.length ? sr : el).childNodes];
+      } catch {
+        return [...(el.childNodes || [])];
+      }
+    };
+    let visited = 0;
+    const linesOf = (top) => {
+      const out = [""];
+      const nl = () => {
+        if (out[out.length - 1].trim()) {
+          out.push("");
+        }
+      };
+      const go = (n, depth) => {
+        if (n.nodeType === 3) {
+          out[out.length - 1] += n.data;
+          return;
+        }
+        if (n.nodeType !== 1 || depth > 60 || ++visited > 60000) {
+          return;
+        }
+        const tag = n.localName;
+        if (tag === "br") {
+          nl();
+          return;
+        }
+        if (tag === "img") {
+          const alt = n.getAttribute("alt") || "";
+          if (alt && alt.length <= 4) {
+            out[out.length - 1] += alt;
+          } // an emoji drawn as a picture
+          return;
+        }
+        const how = DEAD.test(tag) ? "none" : lookOf(n);
+        if (how === "none") {
+          // stars and gauges are drawn, with what they say in a label: "4.5 out of 5 stars"
+          return;
+        }
+        if (how === "block") {
+          nl();
+        } else if (how === "box") {
+          out[out.length - 1] += " ";
+        }
+        const before = out.length,
+          had = out[out.length - 1].length;
+        for (const c of inside(n)) {
+          go(c, depth + 1);
+        }
+        const said = out.length === before ? out[out.length - 1].slice(had) : "";
+        if (struck.has(n) && /^\s*[^\d\s]{0,4}\s?\d[\d.,\s]*[^\d\s]{0,4}\s*$/.test(said)) {
+          out[out.length - 1] = out[out.length - 1].slice(0, had) + " was " + said.trim() + " ";
+        }
+        if (out.length === before && !out[out.length - 1].slice(had).trim()) {
+          const label = n.getAttribute("aria-label") || "";
+          if (label.length < 80 && /\d/.test(label) && /\b(?:stars?|out of|rating|rated|score|%|percent)\b/i.test(label)) {
+            out[out.length - 1] += " " + label + " ";
+          }
+        }
+        if (how === "block") {
+          nl();
+        } else if (how === "box") {
+          out[out.length - 1] += " ";
+        }
+      };
+      go(top, 0);
+      return out.map(clean).filter(Boolean);
+    };
+    // one line of text for an element: the quick way when nothing inside could be hidden or run together
+    const textOf = (el, sep) => {
+      if (!el.firstElementChild) {
+        return clean(el.textContent);
+      }
+      const l = linesOf(el);
+      return l.length ? l.join(sep || " ") : "";
+    };
+    // buttons and counters that come with every card, post and comment
+    const BUTTONS =
+      /^(?:[·•|,/\\–—…&+-]+|\(?opens? in (?:a )?new (?:tab|window)\)?|reply|replies|share|shared?|save[ds]?|likes?|dislike|follow(?:ing)?|unfollow|more|less|report|award|(?:up|down)?vote[sd]?|copy link|embed|hide|edit|delete|options|menu|(?:show|see|read|view|load) (?:more|less|all|details?)|learn more|details|add to (?:cart|bag|basket|wish ?list|favou?rites|list)|buy now|quick (?:view|look|shop)|compare|next|previous|prev|close|play|pause|(?:photo|image|slide) \d+ of \d+|skip to .{3,40}|advertisement|loading\W*|translate(?: post)?|show translation)$/i;
+    const CONSENT =
+      /(?:^|[-_\s])(?:cookie[-_]?(?:banner|consent|notice|bar|popup|law|wall|dialog|modal|message|policy-banner)s?|consent(?:[-_]?(?:banner|popup|modal|manager|wall))?|onetrust|didomi|gdpr|truste|qc-cmp\d?|cmp(?:box)?|sp_message_container|usercentrics|cookiebot|cybot\w*)(?=$|[-_\s\d])/i;
+    const isConsent = (el) => {
+      const c = el.className;
+      return CONSENT.test((el.id || "") + " " + (typeof c === "string" ? c : (c && c.baseVal) || ""));
+    };
+    // One item of a list (a product, a post, a search result, a match) on one line, its parts separated by " · ". Said twice, for the eye
+    // and for a screen reader, counts once.
+    const asCard = (lines) => {
+      const have = new Set(),
+        out = [];
+      for (const l of lines) {
+        const k = l.toLowerCase();
+        if (have.has(k) || BUTTONS.test(l)) {
+          continue;
+        }
+        const last = out.length ? out[out.length - 1].toLowerCase() : "";
+        if (last && k.length > 3 && last.includes(k)) {
+          continue;
+        }
+        if (last.length > 3 && k.includes(last) && k.length < last.length + 60) {
+          out[out.length - 1] = l;
+          have.add(k);
+          continue;
+        }
+        have.add(k);
+        out.push(l);
+      }
+      return out;
+    };
+    const HEADS = { h1: "# ", h2: "## ", h3: "### ", h4: "### " };
+    function readLaidOut(top) {
+      const out = [],
+        t0 = Date.now();
+      let room = 160000;
+      const put = (t) => {
+        if (t && t !== out[out.length - 1] && room > 0) {
+          out.push(t);
+          room -= t.length + 1;
+        }
+      };
+      const kindOf = (el) => {
+        const c = typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] || "" : "";
+        return el.localName + "|" + (el.getAttribute("role") || "") + "|" + c;
+      };
+      const isPost = (el) =>
+        el.localName === "article" || /^(?:article|listitem|row|option|gridcell)$/.test(el.getAttribute("role") || "");
+      const walk = (el, depth) => {
+        if (room <= 0 || depth > 70 || visited > 60000 || Date.now() - t0 > 1500) {
+          return;
+        }
+        const tag = el.localName,
+          role = el.getAttribute("role") || "";
+        if (DEAD.test(tag) || lookOf(el) === "none") {
+          return;
+        }
+        if (el !== top) {
+          if (/^(?:nav|footer)$/.test(tag) || /^(?:navigation|contentinfo|search|banner|toolbar|menu|menubar|tablist)$/.test(role)) {
+            return;
+          }
+          if ((tag === "aside" || role === "complementary") && !el.closest("article")) {
+            return;
+          }
+          if (tag === "header" && !el.closest("article, main, [role=main]") && !el.querySelector("h1")) {
+            return;
+          }
+          if (isConsent(el) || el.matches(".navbox, .reflist, .references, .toc, #toc, .mw-editsection")) {
+            return;
+          }
+        }
+        if (tag === "pre") {
+          const code = String(el.textContent || "").replace(/^\n+|\s+$/g, "");
+          if (code.length > 1) {
+            put("```\n" + code.slice(0, 6000) + "\n```");
+          }
+          return;
+        }
+        if (HEADS[tag] || role === "heading") {
+          const t = linesOf(el).join(" ");
+          if (t) {
+            put((HEADS[tag] || "## ") + t.slice(0, 200));
+          }
+          return;
+        }
+        if (tag === "tr" && el.children.length > 1 && !el.querySelector("table, p, h1, h2, h3")) {
+          const cells = [...el.children].map((c) => textOf(c, ", ")).filter(Boolean);
+          if (cells.length > 1 && cells.every((c) => c.length <= 300)) {
+            put(cells.join(" | "));
+            return;
+          }
+        }
+        const nodes = inside(el),
+          kids = nodes.filter((n) => n.nodeType === 1);
+        if (tag === "button" || role === "button") {
+          const t = linesOf(el).join(" ");
+          if (t.length > 25) {
+            put(t);
+          } // a question that unfolds, a row that's pressed; not "Subscribe"
+          return;
+        }
+        // a post, or a row of an app's list: everything in it belongs together
+        if (isPost(el) && el !== top) {
+          const l = asCard(linesOf(el)),
+            n = l.reduce((a, x) => a + x.length + 3, 0);
+          if (l.length && n <= (tag === "article" || role === "article" ? 1800 : 900)) {
+            put((l.length > 1 ? "- " : "") + l.join(" · "));
+            return;
+          }
+        }
+        // the same kind of thing three times or more: a list of cards
+        const count = new Map();
+        for (const k of kids) {
+          if (lookOf(k) !== "none" && !DEAD.test(k.localName)) {
+            const s = kindOf(k);
+            count.set(s, (count.get(s) || 0) + 1);
+          }
+        }
+        let run = "";
+        const endRun = () => {
+          run = clean(run);
+          if (run.length > 1 && !BUTTONS.test(run)) {
+            put(run);
+          }
+          run = "";
+        };
+        for (const n of nodes) {
+          if (n.nodeType === 3) {
+            run += n.data;
+            continue;
+          }
+          if (n.nodeType !== 1 || DEAD.test(n.localName)) {
+            continue;
+          }
+          const how = lookOf(n);
+          if (how === "none") {
+            continue;
+          }
+          if (n.localName === "br") {
+            endRun();
+            continue;
+          }
+          const small = how === "inline" || how === "box";
+          if (small && !n.querySelector("p, div, ul, ol, table, article, h1, h2, h3, h4, pre") && n.localName !== "slot" && !n.openOrClosedShadowRoot) {
+            if (n.localName !== "button" && n.getAttribute("role") !== "button") {
+              run += (how === "box" ? " " : "") + linesOf(n).join(" ") + (/\s$/.test(n.textContent || "") || how === "box" ? " " : "");
+            }
+            continue;
+          }
+          endRun();
+          if (count.get(kindOf(n)) >= 3 && !/^(?:p|h[1-6]|section|main|pre|table|tbody|thead|tr|dl)$/.test(n.localName) && (n.textContent || "").length < 6000) {
+            const l = asCard(linesOf(n)),
+              len = l.reduce((a, x) => a + x.length + 3, 0);
+            if (!l.length) {
+              continue;
+            }
+            // (a card that's a list itself, "This week's top five", is read item by item)
+            const holdsList =
+              l.length >= 12 &&
+              [...n.querySelectorAll("ul, ol, div, section")].some((x) => {
+                const same = [...x.children].filter((c) => kindOf(c) === kindOf(x.children[0]) && (c.textContent || "").trim().length >= 40);
+                return same.length >= 3;
+              });
+            if (!holdsList && len <= 900 && (l.length > 1 || n.localName === "li")) {
+              put((l.length > 1 ? "- " : "") + l.join(" · "));
+              continue;
+            }
+          }
+          walk(n, depth + 1);
+        }
+        endRun();
+      };
+      walk(top, 0);
+      return out;
+    }
     // 1) the text
     // A discussion (a post and its replies) or a feed of posts is read whole: it used to stop at the first <article>, which on X is the
     // first post of the thread and on some forums the post without its replies. (Keep this list in step with THREAD_SITE.)
@@ -368,7 +689,7 @@
             ? [...el.querySelectorAll("[role=cell],[role=gridcell],[role=columnheader],[role=rowheader]")]
             : [...el.children].filter((c) => c.localName === "td" || c.localName === "th")
         ).map((c) =>
-          clean(c.textContent)
+          textOf(c, ", ")
             .replace(/\[\d+\]/g, "")
             .trim()
         );
@@ -406,12 +727,12 @@
           .replace(/\[\d+\]/g, "")
           .trim();
       } else {
-        t = clean(el.textContent)
+        t = (el.querySelector("style, script, br, [hidden], [aria-hidden=true]") ? textOf(el) : clean(el.textContent))
           .replace(/\[\d+\]/g, "")
           .trim();
       }
       if (t.length > 1) {
-        parts.push(t);
+        parts.push((HEADS[tag] || "") + t);
       }
     }
     // a file shown in a code viewer that keeps it in a read-only text box (GitHub's file view)
@@ -427,6 +748,96 @@
         .replace(/\s*\n\s*/g, "\n")
         .trim();
     let text = parts.join("\n");
+    // Many pages keep little of what they show in paragraphs, lists and headings: shops, feeds, dashboards, search results and most web
+    // apps are built from plain boxes, and all that came out of them was a few headings and stray numbers. There the page is read as it's
+    // laid out. An article, where paragraphs hold nearly everything, stays as read above.
+    let laidOut = [];
+    if (!notionBody && !onPitchfork) {
+      try {
+        const whole = doc.querySelector("main, [role=main]");
+        laidOut = readLaidOut(whole && String(whole.textContent || "").length > 400 ? whole : body);
+        let t = laidOut.join("\n");
+        if (t.length < 600 && whole) {
+          const b = readLaidOut(body);
+          if (b.join("\n").length > t.length * 1.5) {
+            laidOut = b;
+            t = b.join("\n");
+          }
+        }
+        const sum = (list) => list.reduce((a, l) => a + l.length + 1, 0);
+        const prose = sum(parts.filter((l) => l.length >= 80)); // paragraphs were found, and hold most of it: an article or a discussion
+        const written = prose > 3000 && prose > text.length * 0.6;
+        // cards count for more than their length: they keep each thing's parts together, where the other reading has them loose
+        const cards = laidOut.filter((l) => l.startsWith("- ") && l.includes(" · "));
+        // a feed of posts can be mostly paragraphs too, with every post's title, author and votes left out of them
+        const names = cards.map((l) => l.slice(2).split(" · ").find((x) => x.length >= 15)).filter(Boolean);
+        const lost = names.filter((x) => !text.includes(x.slice(0, 60))).length;
+        const feed = names.length >= 5 && lost > names.length * 0.6 && sum(cards) > t.length * 0.5;
+        if (
+          feed ||
+          t.length > text.length * (written ? 2 : 1.35) ||
+          (!written && cards.length >= 6 && sum(cards) > t.length * 0.3 && t.length > text.length * 0.5)
+        ) {
+          text = t;
+        } else {
+          // what stands near the top in plain boxes (who wrote it, when, its score) isn't in the paragraphs
+          const flat = clean(text).toLowerCase(),
+            missed = [];
+          for (const l of laidOut.slice(0, 30)) {
+            const bare = clean(l.replace(/^(?:#+|-) /, ""));
+            if (bare.length >= 12 && bare.length <= 400 && !/\b(?:donat\w+|cookies?|\d+ languages|subscribe|sign (?:in|up)|log ?in)\b/i.test(bare) && !flat.includes(bare.slice(0, 60).toLowerCase()) && missed.join(" ").length + bare.length < 800) {
+              missed.push(bare);
+            }
+          }
+          if (missed.length) {
+            text = "Near the top of the page:\n" + missed.join("\n") + "\n\n" + text;
+          }
+        }
+      } catch {}
+    }
+    // Something open on top of the page (a post, a job, a photo's comments) is what you're looking at, so it goes first; a cookie notice or
+    // a sign-in wall isn't.
+    try {
+      for (const d of deepAll('[role=dialog], [aria-modal="true"], dialog[open]')) {
+        if (!shown(d) || lookOf(d) === "none" || isConsent(d) || (d.parentElement && d.parentElement.closest("[role=dialog], dialog"))) {
+          continue;
+        }
+        const r = d.getBoundingClientRect();
+        if (r.width < 200 || r.height < 120) {
+          continue;
+        }
+        const t = readLaidOut(d).join("\n");
+        if (
+          t.length < 60 ||
+          /\b(?:cookies?|sign (?:in|up)|log ?in|create an account|subscribe|newsletter|your privacy|consent|turn on notifications|captcha|(?:complete|solve) (?:this|the) challenge|(?:you(?:'re| are)|not a) (?:human|robot))\b/i.test(t.slice(0, 300)) ||
+          text.slice(0, 4000).includes(t.slice(0, 80))
+        ) {
+          continue;
+        }
+        text = "## Open on top of the page\n" + t.slice(0, 20000) + "\n\n## The page behind it\n" + text;
+        break;
+      }
+    } catch {}
+    // a page inside the page, from the same site (course sites, older web apps, embedded viewers)
+    try {
+      for (const fr of doc.querySelectorAll("iframe, frame")) {
+        const fd = fr.contentDocument;
+        if (!fd || !fd.body || !shown(fr)) {
+          continue;
+        }
+        const r = fr.getBoundingClientRect();
+        if (r.width < 250 || r.height < 150) {
+          continue;
+        }
+        const t = String(fd.body.innerText || "")
+          .replace(/[ \t\u00a0]+/g, " ")
+          .replace(/\s*\n\s*/g, "\n")
+          .trim();
+        if (t.length > 200 && !text.includes(t.slice(0, 100))) {
+          text += "\n" + t.slice(0, 60000);
+        }
+      }
+    } catch {}
     if (text.length < 200) {
       const t = inner(root);
       if (t.length > text.length) {
@@ -488,7 +899,11 @@
         continue;
       }
       const tag = (el.localName || "").toLowerCase();
-      const own = clean(el.textContent).slice(0, 60);
+      const all = String(el.textContent || "");
+      if (all.length > 400) {
+        continue;
+      } // a label on a whole part of the page ("Main content"), not on a control
+      const own = clean(all).slice(0, 60);
       if (tag === "text") {
         // letters drawn in SVG (Spelling Bee's hive, crossword cells)
         if (own && own.length <= 30) {
@@ -504,6 +919,9 @@
         const name = clean(
           el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || type || tag
         );
+        if (/(?:url|token|csrf|nonce|captcha|session|^_|-id$|_id$)/i.test(name)) {
+          continue;
+        } // the page's own bookkeeping
         const val =
           type === "checkbox" || type === "radio" ? (el.checked ? "checked" : "") : clean(el.value).slice(0, 120);
         if (val) {
@@ -965,6 +1383,95 @@
             `Rating: ${clean(stars ? stars.getAttribute("title") : "") || q("#averageCustomerReviews .a-icon-alt")}${q("#acrCustomerReviewText") ? " (" + q("#acrCustomerReviewText") + ")" : ""}`,
           q("#availability") && `Availability: ${q("#availability")}`,
         ]);
+      }
+    } catch {}
+    // what kind of page the site says it is, and whether it's forum software: a discussion on any site, not only the well-known ones
+    const metaOf = (...names) => {
+      for (const n of names) {
+        const m = doc.querySelector(`meta[property="${n}"], meta[name="${n}"], meta[itemprop="${n}"]`),
+          v = clean(m ? m.getAttribute("content") : "");
+        if (v) {
+          return v;
+        }
+      }
+      return "";
+    };
+    try {
+      const made = metaOf("generator", "application-name");
+      if (
+        /\b(?:discourse|phpbb|vbulletin|xenforo|invision|flarum|nodebb|mybb|lemmy|vanilla|simple machines)\b/i.test(made) ||
+        doc.querySelector('meta[name="discourse_theme_id"], #phpbb, html#XF, html[data-app="public"][data-template^="thread"], [itemtype*="DiscussionForumPosting"], [itemtype*="QAPage"]') ||
+        /"@type"\s*:\s*"(?:DiscussionForumPosting|QAPage)"/.test(
+          [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join("\n").slice(0, 60000)
+        )
+      ) {
+        kinds.push("discussion");
+        data.push("Kind of page: a discussion, a post and its replies");
+      }
+      const about = [],
+        have = (l) => data.some((x) => x.startsWith(l + ": "));
+      const site = metaOf("og:site_name", "application-name"),
+        desc = metaOf("description", "og:description", "twitter:description");
+      if (site && site.length < 60) {
+        about.push("Site: " + site);
+      }
+      if (desc.length > 30 && !have("Description")) {
+        about.push("Summary: " + desc.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&(?:quot|#39);/g, "'").replace(/&amp;/g, "&").slice(0, 320));
+      }
+      const by = metaOf("author", "article:author", "parsely-author");
+      if (by && by.length < 80 && !/^https?:/.test(by) && !have("By")) {
+        about.push("By: " + by);
+      }
+      const out = metaOf("article:published_time", "datePublished", "date", "dc.date", "citation_publication_date", "citation_date");
+      // papers and journals list their authors one tag each
+      const authors = [...doc.querySelectorAll('meta[name="citation_author" i]')].map((m) => clean(m.getAttribute("content"))).filter(Boolean);
+      if (authors.length && !have("By") && !have("Authors")) {
+        about.push("Authors: " + authors.slice(0, 12).join("; ") + (authors.length > 12 ? ` and ${authors.length - 12} more` : ""));
+      }
+      const journal = metaOf("citation_journal_title", "citation_conference_title");
+      if (journal) {
+        about.push("Journal: " + journal.slice(0, 120));
+      }
+      if (/\d{4}/.test(out) && !have("Published")) {
+        about.push("Published: " + out.slice(0, 16).replace("T", " "));
+      }
+      const crumbs = doc.querySelector('[aria-label*="breadcrumb" i], [class*="breadcrumb" i], [itemtype*="BreadcrumbList"]');
+      if (crumbs && shown(crumbs) && !crumbs.querySelector("button, input, form") && clean(crumbs.textContent).length < 240) {
+        const c = asCard(linesOf(crumbs)).filter((x) => !/^[>›»/]+$/.test(x)).slice(0, 6).join(" > ");
+        if (c.length > 4 && c.length < 160) {
+          about.push("Where it sits: " + c);
+        }
+      }
+      // where you've scrolled to: "this section" and "what does this mean" are about what's in front of you
+      if (view && view.scrollY > view.innerHeight * 0.6) {
+        let at = "";
+        for (const el of doc.querySelectorAll("h1, h2, h3, h4")) {
+          const r = el.getBoundingClientRect();
+          if (r.height && r.top < view.innerHeight * 0.5) {
+            at = clean(el.textContent) || at;
+          } else if (r.height && r.top > view.innerHeight) {
+            break;
+          }
+        }
+        let near = "";
+        for (const y of [0.35, 0.5, 0.25, 0.65]) {
+          const el = doc.elementFromPoint(view.innerWidth * 0.45, view.innerHeight * y),
+            p = el && el.closest("p, li, blockquote, pre, td, dd, h2, h3");
+          near = p ? clean(p.textContent) : "";
+          if (near.length > 30) {
+            break;
+          }
+        }
+        if (at || near.length > 30) {
+          about.push(
+            "The user has scrolled to: " +
+              [at && `the section “${at.slice(0, 80)}”`, near.length > 30 && `the part that says “${near.slice(0, 220)}”`].filter(Boolean).join(", ")
+          );
+        }
+      }
+      if (about.length) {
+        kinds.push("page");
+        data.push(...about);
       }
     } catch {}
     let dataBlock = data.join("\n");

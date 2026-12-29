@@ -3,6 +3,7 @@
       if (!panel || closed) {
         return;
       }
+      watchSelection();
       const want = !userHidden && isMember(gBrowser.selectedTab) && tabHasPage(gBrowser.selectedTab);
       if (!want && userHidden && closingDock()) {
         updateDock();

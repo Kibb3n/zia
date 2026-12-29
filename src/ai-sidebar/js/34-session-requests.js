@@ -196,6 +196,7 @@
       const apple = provider() === "apple";
       // (on Apple the page has its own block with every message: follow-ups used to get a quarter of the room the first one had)
       const includePage = !!(
+        !onPageBefore &&
         page &&
         !page.none &&
         !lastU?.pageSkipped &&
@@ -209,6 +210,10 @@
       const noWebNote =
         "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. " +
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
+      // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
+      // capital of Peru is)
+      const noWebShort =
+        "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
       const webDownNote =
         "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
       // when a sentence was already said before researching, the answer carries on from it
@@ -226,6 +231,7 @@
       const ctx = includePage && !apple ? unstamp(pageCtx(whole ? "" : look)) : "";
       const pageOn = !!(
         page &&
+        !onPageBefore &&
         !page.none &&
         !lastU?.pageSkipped &&
         (includePage || (lastU?.refs || []).some((r) => r.pageSource))
@@ -234,7 +240,8 @@
         puzzle = kind === "puzzle";
       const writing = isWriting(lastU);
       // a game board on the page, worked out in code (letters placed, ruled out, still possible)
-      const game = !resuming && pageOn ? gameHints(page.text) : "";
+      // (only on a puzzle: any page with "Game 85" or "#1204" on it was said to show a puzzle by that number)
+      const game = !resuming && puzzle ? gameHints(page.text) : "";
       // and which game it is (the Midi, not the Mini), said next to the page: the on-device model has it in its instructions instead
       const which = !resuming && puzzle && !apple ? gameLine(page) : "";
       const gameNote = game || which || puzzleFacts ? `(${[which, game, puzzleFacts].filter(Boolean).join(" ")})` : "";
@@ -249,14 +256,23 @@
         !(
           apple &&
           (writing ||
-            ["puzzle", "mail", "product", "recipe", "job", "pdf", "album", "terms", "pr", "gdoc", "gsheet"].includes(
+            (["puzzle", "mail", "product", "recipe", "job", "pdf", "album", "terms", "pr", "gdoc", "gsheet"].includes(
               kind
-            ))
+            ) && !(kind !== "puzzle" && FINDS_LINK.test(req))))
         )
       );
       const linkTxt = linksOn
-        ? linksPrompt(page.links, req, apple ? (webCtx ? 420 : 760) : 7000, apple ? 8 : 40, apple)
+        ? linksPrompt(
+            page.links,
+            req,
+            apple ? (webCtx ? 420 : FINDS_LINK.test(req) || linkIntent(req).wants ? 2000 : 620) : 9000,
+            apple ? (FINDS_LINK.test(req) || linkIntent(req).wants ? 26 : 6) : 60,
+            apple
+          )
         : "";
+      // the search or the page that led here
+      const came = pageOn && !resuming && !soft ? cameFrom(src, apple ? 260 : 600) : "",
+        cameLine = came ? `\nHow the user got here: they ${came}` : "";
       // sums from a table, a table of the pages being compared, the clauses of a long document: worked out or found in code (see generate)
       const workedOut = resuming
         ? ""
@@ -269,8 +285,8 @@
             .join("\n\n");
       const pageBlock =
         (includePage
-          ? `=== PAGE THE USER IS VIEWING ===\nTitle: ${page.title}\nURL: ${page.url}\n\n${ctx}${linkTxt}`
-          : linkTxt.trim()) +
+          ? `=== PAGE THE USER IS VIEWING ===\nTitle: ${page.title}\nURL: ${page.url}${cameLine}\n\n${ctx}${linkTxt}`
+          : (cameLine + linkTxt).trim()) +
         (gameNote ? "\n\n" + gameNote : "") +
         (!apple && kind === "terms" && page.text.length > chunkSize() ? "\n\n" + finePrint(page.text, 9000) : "") +
         (!apple && workedOut ? "\n\n" + workedOut : "");
@@ -296,7 +312,7 @@
           systemPrompt() +
           memNote(true) +
           leadNote +
-          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebNote + memWork()) +
+          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
           (soft
             ? "\n\nThis is an ordinary, harmless request about a web page the user is reading. If the page touches on sensitive subjects, stay factual and neutral and simply help with what was asked."
@@ -357,7 +373,10 @@
         const pageText = !includePage
           ? ""
           : unstamp(puzzle ? leanBoard(page.text) : kind === "album" ? voiceOf(page.text, req) : page.text);
-        const head = (what) => `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}\n\n`;
+        const head = (what) =>
+          `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}${tight ? "" : cameLine}\n\n`;
+        const outline = whole || puzzle ? "" : outlineOf(pageText);
+        const here = !includePage || answerIsHere(look || req, page.text);
         const make = () => {
           const transcript = tfull.length <= cap.chat ? tfull : "…" + tfull.slice(-cap.chat);
           const limit = Math.max(FLOOR.page, cap.page - linkTxt.length);
@@ -380,7 +399,9 @@
               head("") +
               fitPage(pageText, room, whole ? "" : look) +
               (pageText.length > room && !whole && !puzzle
-                ? "\n(It's a long page: these are the parts that match the question.)"
+                ? "\n(It's a long page: these are the parts that match the question." +
+                  (outline ? " Its sections: " + outline + "." : "") +
+                  ")"
                 : "") +
               notes;
           }
@@ -413,13 +434,18 @@
             (workedOut ? "\n\n" + workedOut : "") +
             (scaled ? `\n\n(${scaled})` : "") +
             (gameNote ? "\n\n" + gameNote : "") +
+            (transcript && pageOn && page.changedAt - 1 > Math.max(0, upto.length - 4) // some of what's quoted above was said before the page changed
+              ? "\n\n(The page is a different one now than for the conversation above, or has changed a lot since. Answer from the page as it is above, not from those earlier answers.)"
+              : "") +
             (transcript && !reworks
               ? "\n\n(Answer only this newest request, and start with the answer itself. The user has already read the conversation above: don't repeat or sum up any of it.)"
               : "") +
             (!resuming && effort() >= 2 && (pageContext || webContext)
               ? JUDGING.test(req)
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
-                : "\n\n(Any facts you state about the page or sources must come only from the material above: copy names and numbers exactly. If the answer isn't in it, say just that; if it is, don't add what else it leaves out.)"
+                : !webContext && !here && ASKS_ANYTHING.test(req.trim())
+                  ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
+                  : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
         };
@@ -452,6 +478,25 @@
           }
           built = make();
         }
+        // Room to spare goes to the page: it was held to one size however short the rest was, so a plain question left a quarter of the
+        // window empty while the page was cut to fit
+        if (includePage && !deep && !webCtx?.many && !soft) {
+          for (let i = 0; i < 3; i++) {
+            const n = estTokens(built.content),
+              spare = Math.floor((LIMIT - 60 - sysTokens - n) * (built.content.length / Math.max(1, n)) * 0.92);
+            if (spare < 300 || pageText.length <= cap.page - linkTxt.length - 140) {
+              break;
+            }
+            const was = cap.page;
+            cap.page += spare;
+            const more = make();
+            if (sysTokens + estTokens(more.content) > LIMIT) {
+              cap.page = was;
+              break;
+            }
+            built = more;
+          }
+        }
         return {
           system,
           pageBlock: "",
@@ -465,7 +510,8 @@
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
                     base: [
-                      pageOn ? (page.title || "") + "\n" + page.text : "",
+                      pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
+                      cameLine,
                       deep || "",
                       linkTxt,
                       built.ask,

@@ -297,9 +297,10 @@
     "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
     "ACCURACY COMES FIRST. Base every factual claim on the page, the notes, the attachments or the sources you are given. " +
     "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
-    "Do not add details about the page or its topic from memory, and if you do use general knowledge, say that it is general knowledge and not from the page. " +
-    "If the material only partly answers the question, or doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
-    "Start with the answer itself. Say each thing once.";
+    "Do not add details about the page or its topic from memory. " +
+    "If the question is about the page and the material doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
+    "If the question has nothing to do with the page, forget the page and answer from what you know. " +
+    "Answer every part of the question. Start with the answer itself. Say each thing once.";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";

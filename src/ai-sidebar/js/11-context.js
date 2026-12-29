@@ -93,7 +93,7 @@
     }
     // without a question to focus on (a summary, key moments), the text is shortened evenly, so it still covers the start, the middle and the end
     const shorten = (t, n) =>
-      n < 200 ? t.slice(0, Math.max(0, n)) : query ? focusText(t, query, n) : condense(t, n, true);
+      n < 200 ? t.slice(0, Math.max(0, n)) : query ? focusText(t, query, n) : isListPage(t) ? fromTheTop(t, n) : condense(t, n, true);
     // what comes before the text proper always stays: the page's data and what's on screen, or a video's title, length and chapters
     // (shortening a long transcript used to drop them like any other line)
     let i = pageHeadEnd(text),
@@ -113,6 +113,13 @@
       return shorten(text, size);
     }
     let head = text.slice(0, i);
+    // on a game what's on screen is the page; anywhere else it's a few settings (a filter that's on, a box that's filled in), and the text
+    // needs the room more
+    const scr = video ? -1 : head.indexOf("=== WHAT'S ON SCREEN");
+    if (scr >= 0 && head.length - scr > 500 && !boardish(head.slice(scr))) {
+      const cut = head.lastIndexOf("\n", scr + 500);
+      head = head.slice(0, cut > scr ? cut : scr + 500);
+    }
     const room = Math.floor(size * (video ? 0.35 : 0.5)) - tail.length;
     if (head.length > room) {
       head = head.slice(0, head.lastIndexOf("\n", room) > 0 ? head.lastIndexOf("\n", room) : Math.max(0, room));

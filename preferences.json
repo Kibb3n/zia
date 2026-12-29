@@ -986,6 +986,34 @@
     ]
   },
   {
+    "type": "dropdown",
+    "label": "Tell the AI how you got to the page",
+    "property": "mod.dia-sidebar.camefrom",
+    "defaultValue": "local",
+    "options": [
+      {
+        "label": "Only models on this computer",
+        "value": "local"
+      },
+      {
+        "label": "Any model",
+        "value": "all"
+      },
+      {
+        "label": "Off",
+        "value": "off"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
     "type": "checkbox",
     "label": "Attach text selected on the page",
     "property": "mod.dia-sidebar.attachselection",

@@ -148,6 +148,7 @@
   window.addEventListener("fullscreen", onResize);
   gBrowser.tabContainer.addEventListener("TabSelect", onSelect);
   gBrowser.tabContainer.addEventListener("TabClose", onTabClose);
+  gBrowser.tabContainer.addEventListener("TabOpen", onTabOpen);
   // settings take effect immediately (side, text size, colours, search mode, URL bar button…)
   const prefObserver = {
     observe(_s, _t, data) {

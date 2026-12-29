@@ -1,3 +1,61 @@
+    // ----- the page as it is now -----
+    // A tab lives much longer than an answer, an essential most of all: it's left open for days while its site moves from one message,
+    // document or board to the next, often without a new address, and sometimes without this chat hearing of it (tabs are handed between
+    // windows, put to sleep and woken). So nothing about the page is taken on trust: it's read again before every answer, and everything
+    // known about it is replaced together. Only the words used to be, and only when the address was the same, so the model was given a new
+    // page under the old one's name, or the old page altogether.
+    const pageMoved = () => !!(page && !page.none && srcUrl() && srcKey() !== (ytId(page.url || "") || String(page.url || "").split("#")[0]));
+    // "same", "changed" (read again) or "failed"
+    async function rereadPage() {
+      const was = page,
+        moved = pageMoved();
+      if (!moved && (was.youtube || was.pdf)) {
+        return "same";
+      } // a video's captions and a PDF don't change
+      let fresh = null;
+      for (let n = 0; n < 2 && !fresh?.text; n++) {
+        if (n) {
+          await new Promise((r) => setTimeout(r, 700));
+        } // a tab that has only just woken up
+        fresh = await getPageText(src.linkedBrowser).catch(() => null);
+      }
+      if (closed || page !== was) {
+        return "same";
+      } // a new chat was started meanwhile
+      if (!fresh?.text) {
+        return "failed";
+      }
+      const text = fresh.text.slice(0, PAGE_MAX),
+        lines = (t) => new Set(bodyText(t).split("\n").filter((l) => l.length > 20));
+      const before = lines(was.text),
+        after = lines(text);
+      const kept = [...after].filter((l) => before.has(l)).length;
+      // another page under the same chat: what was said before was about something else
+      const another = moved || (fresh.title !== was.title && kept < after.size * 0.5) || (after.size > 2 && kept < after.size * 0.3);
+      page = {
+        ...fresh,
+        text,
+        ctx: {},
+        notes: text === was.text ? was.notes : null,
+        changedAt: another ? convo.length : was.changedAt || 0,
+      };
+      page.context = pageCtx();
+      if (another) {
+        trail = [];
+        toldAnswers = "";
+        lastKey = srcKey();
+      }
+      for (const m of [{ refs }, ...convo.slice(-1)]) {
+        for (const r of m.refs || []) {
+          if (r.pageSource) {
+            Object.assign(r, { text, label: page.title || r.label, url: page.url || r.url, image: src.image || r.image });
+          }
+        }
+      }
+      renderPills();
+      return "changed";
+    }
+
     // ----- extra context sources: clipboard, other tabs, tab groups, files -----
     function readClipboard() {
       try {

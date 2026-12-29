@@ -817,6 +817,7 @@
         return;
       }
       page.text = page.text.slice(0, PAGE_MAX);
+      page.justRead = true; // for this very message: the answer doesn't read it a second time
       logPageRead(page, "first message");
       ctrl = new AbortController();
       try {

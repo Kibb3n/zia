@@ -55,6 +55,10 @@ Every release of Zia, newest first. The format follows
   screen. One that's muted or paused stays put, as does one you've closed the player of.
   "Picture-in-picture when minimised" and "Picture-in-picture when you swipe away" in Zia Settings
   turn them off.
+- The AI sidebar knows how you got to a page: the search you made, the page before it, or the tab it
+  was opened from. "Does this match what I searched for?" and "What did the page I came from say?"
+  work. Only names and search words are used, and only by a model on your computer, unless you
+  change "How you got here" in Zia's settings.
 - The site panel's extensions fold away: press the "Extensions" heading. They stay hidden, in every
   window and after a restart, till you press it again.
 
@@ -69,11 +73,28 @@ Every release of Zia, newest first. The format follows
 - The chat button in the address bar is an outline, as the paperclip and site settings beside it
   are, in their colour, size and spacing. It moves as Zia's other buttons do: three dots come in as
   you point at it, and the bubble pops as the chat opens.
+- The AI sidebar reads many more kinds of site: shops, feeds, dashboards, boards and web apps, where
+  it used to get a few headings and stray numbers. Each product or post is read as one thing, with its
+  title, price and rating together. It also reads what's open on top of the page.
+- It's smarter with Apple Intelligence: it's sent the parts of a long page that answer the question,
+  with their headings, and looks up the cheapest or best rated in a list by itself.
+- It sees more of a page's links, with where on the page each one is, so it can point you to the
+  right one.
 
 ### Removed
 
 - Picture-in-picture no longer tucks into the bottom of the screen or its corners, where it hid
   behind the Dock. If you'd chosen one of those, it tucks into the nearest side.
+
+### Fixed
+
+- The AI sidebar answered about an older version of the page, most often on an Essential: a tab that
+  stays open and changes without loading again. It reads the page again before each answer.
+- With Apple Intelligence on macOS 27, many answers in the AI sidebar took over a minute and a half.
+  Deciding whether to open a link or what to search for was asked in a way Apple's server never
+  answered. It takes a couple of seconds now.
+- The AI sidebar answers general questions ("what's the capital of Peru?") on the first message too,
+  where it said the page didn't mention it.
 
 ## [2.126.0] — 2026-12-29
 

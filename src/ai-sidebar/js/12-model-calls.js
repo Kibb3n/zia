@@ -284,12 +284,9 @@
         // SAFETY: AFM Server runs its own built-in tools (bash, write/delete file, in ~/Documents) whenever a request carries
         // no client tools. The model reads untrusted web pages, so a page could talk it into running a command on this Mac.
         // Always sending client tools turns the built-in ones off; the placeholder below is never executed by the mod.
-        // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed, and a
-        // structured reply is asked for as a JSON schema, which Apple's guided generation keeps to.
+        // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed.
         if (activeModel().via !== "fm") {
           body.tools = req.tools?.length ? req.tools : [NO_TOOLS];
-        } else if (req.schema) {
-          body.response_format = { type: "json_schema", json_schema: req.schema };
         }
       }
     }
@@ -548,11 +545,11 @@
   // answer can't come back half in the wrong format. Other models (and an AFM that replies in text anyway) fall back to the
   // line format the prompt also describes: { args } when the tool was called, { text } otherwise.
   async function askStructured(system, text, tool, signal) {
-    if (provider() !== "apple") {
+    // Apple's own server takes a JSON schema, but with a page's excerpt and links in the request it never answered (macOS 27.3): each of
+    // these calls sat there until it was given up on after 100 seconds, with whatever came next waiting behind it. In plain lines the
+    // same request takes about two seconds.
+    if (provider() !== "apple" || activeModel().via === "fm") {
       return { args: null, text: await askOnce(system, text, signal, true) };
-    }
-    if (activeModel().via === "fm") {
-      return askSchema(system, text, tool, signal);
     }
     let acc = "",
       args = null;
@@ -574,45 +571,6 @@
       return { args: null, text: await askOnce(system, text, signal, true) }; // the server refused tools: plain text instead
     }
     return { args, text: acc };
-  }
-
-  // the same through Apple's own server: the tool's fields as a JSON schema, and the reply is the JSON itself
-  async function askSchema(system, text, tool, signal) {
-    const f = tool.function,
-      p = f.parameters;
-    const schema = {
-      name: f.name,
-      strict: true,
-      schema: {
-        title: f.name,
-        type: "object",
-        description: f.description,
-        properties: p.properties,
-        required: Object.keys(p.properties),
-        additionalProperties: false,
-      },
-    };
-    let acc = "";
-    try {
-      for await (const ev of streamLLM(
-        { system, pageBlock: "", messages: [{ role: "user", content: text }], web: false, quick: true, schema },
-        signal
-      )) {
-        if (ev.t === "text") {
-          acc += ev.d;
-        }
-      }
-      const m = acc.match(/\{[\s\S]*\}/);
-      const args = m ? JSON.parse(m[0]) : null;
-      if (args && typeof args === "object") {
-        return { args, text: "" };
-      }
-    } catch (e) {
-      if (signal?.aborted || e.name === "AbortError" || e.afmStandIn) {
-        throw e;
-      }
-    }
-    return { args: null, text: acc && !acc.includes("{") ? acc : await askOnce(system, text, signal, true) };
   }
 
   // user turn → API content: plain string, or parts when images / PDFs are attached

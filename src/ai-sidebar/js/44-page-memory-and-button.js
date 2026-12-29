@@ -368,6 +368,7 @@
       window.removeEventListener("fullscreen", onResize);
       gBrowser.tabContainer.removeEventListener("TabSelect", onSelect);
       gBrowser.tabContainer.removeEventListener("TabClose", onTabClose);
+      gBrowser.tabContainer.removeEventListener("TabOpen", onTabOpen);
       gBrowser.tabContainer.removeEventListener("TabAttrModified", onTabAttr);
       gBrowser.removeTabsProgressListener(progressListener);
       delete window.ziaAiSidebar;

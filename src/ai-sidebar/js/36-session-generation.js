@@ -228,6 +228,7 @@
         renderMd(answerEl, view(acc), seek, Infinity, cites);
       }
       const askedNow = [...convo].reverse().find((m) => m.role === "user");
+      const skippedNote = () => {
       if (!prior && askedNow?.pageSkipped && !block.querySelector(".zia-ai-pagenote")) {
         block.insertBefore(
           h(
@@ -252,6 +253,7 @@
           answerEl
         );
       }
+      };
       try {
         if (provider() === "apple") {
           let st = null;
@@ -299,6 +301,65 @@
           const askText = lastU?.label || lastU?.content || "";
           const canWeb = !!lastU?.web; // the globe is on for this message
           const firstU = convo.find((m) => m.role === "user");
+          // Pages change while you use them (a game board, a form, an essential that has gone on to something else), so the tab is read
+          // again first instead of answering from what it was at the last message.
+          const ownPage = page && !page.none && lastU?.pageContext !== false && (lastU?.refs || []).concat(refs).some((r) => r.pageSource);
+          if (page?.justRead) {
+            page.justRead = false;
+          } else if (!prior && ownPage && srcUrl() && (!page.saved || !pageMoved())) {
+            const rs = flow.begin("Reading the page again", { kind: "read", ico: "clip", done: "Read the page again" });
+            const how = await rereadPage();
+            if (signal.aborted || my !== gen) {
+              throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+            }
+            if (how === "changed") {
+              rs.done();
+              logPageRead(page, "again");
+              // whether the question is about the page was judged by how the page was before
+              if (lastU?.pageSkipped && aboutPage(askText, page, false).about) {
+                lastU.pageSkipped = false;
+                lastU.pageWhy = "";
+                pagePills.get(lastU)?.classList.remove("zia-ai-skipped");
+              }
+            } else {
+              rs.drop();
+            }
+            if (how === "failed") {
+              const gone = pageMoved(); // the tab is on another page now: the old one isn't what's being asked about
+              block.insertBefore(
+                h("div", {
+                  className: "zia-ai-note",
+                  textContent: gone
+                    ? "Couldn't read the page this tab is on now, so I'm answering without it."
+                    : "Couldn't read the page again just now, so this goes by how it was when I last read it.",
+                }),
+                answerEl
+              );
+              if (gone) {
+                page = { none: true, title: "", url: "", text: "" };
+              }
+            }
+          }
+          // The first question can be about something else too. The small model, given a page, says the page doesn't mention it.
+          if (
+            !prior &&
+            provider() === "apple" &&
+            lastU === firstU &&
+            lastU &&
+            lastU.pageSkipped === undefined &&
+            lastU.pageContext !== false &&
+            page &&
+            !page.none &&
+            !lastU.fromSkill &&
+            !lastU.manage &&
+            !(lastU.refs || []).some((r) => !r.pageSource)
+          ) {
+            const d = aboutPage(askText, page, false);
+            lastU.pageSkipped = !d.about;
+            lastU.pageWhy = d.about ? "" : d.why;
+            pagePills.get(lastU)?.classList.toggle("zia-ai-skipped", !d.about);
+          }
+          skippedNote();
           const searchPage = (lastU === firstU && lastU?.pageContext === false) || lastU?.pageSkipped ? null : page;
           const sameUrl = (a, b) =>
             a
@@ -309,56 +370,24 @@
               .replace(/[#?].*$/, "")
               .replace(/\/$/, "")
               .toLowerCase();
-          // Pages change while you use them (a game board, a form, a live score), so a follow-up re-reads the tab first instead of
-          // answering from what it looked like at the first message.
-          if (
-            !prior &&
-            page &&
-            !page.none &&
-            !page.youtube &&
-            !page.pdf &&
-            lastU !== firstU &&
-            !lastU?.pageSkipped &&
-            (lastU?.refs || []).some((r) => r.pageSource) &&
-            page.url &&
-            srcUrl() &&
-            sameUrl(srcUrl(), page.url)
-          ) {
-            const rs = flow.begin("Reading the page again", { kind: "read", ico: "clip", done: "Read the page again" });
-            try {
-              const fresh = await getPageText(src.linkedBrowser);
-              if (signal.aborted) {
-                throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-              }
-              if (fresh?.text) {
-                page.text = fresh.text.slice(0, PAGE_MAX);
-                page.ctx = {};
-                logPageRead({ ...page }, "follow-up");
-                if (fresh.links) {
-                  page.links = fresh.links;
-                }
-                for (const r of [...(lastU.refs || []), ...refs]) {
-                  if (r.pageSource) {
-                    r.text = page.text;
-                  }
-                }
-              }
-              rs.done();
-            } catch (e) {
-              if (signal.aborted) {
-                throw e;
-              }
-              rs.drop();
-            }
-          }
           const rawIntent = linkIntent(askText);
+          // "what did the page I came from say about it?": it's read again, from the tab's own history (you've been there: no globe needed)
+          const back = !prior && sharesTrail() && ASKS_BACK.test(askText) && !ASKS_ONLY_WHERE.test(askText) ? pagesBefore(src).at(-1) : null;
+          if (back) {
+            rawIntent.urls = [back.url];
+            rawIntent.textWants = false;
+          }
           // without the globe, only links that are on the page that is already loaded may be opened
-          const offPage = canWeb
+          const offPage = canWeb || back
             ? []
             : rawIntent.urls.filter((u) => !(searchPage?.links || []).some((l) => sameUrl(l.url, u)));
           const intent = canWeb
             ? rawIntent
             : { ...rawIntent, urls: rawIntent.urls.filter((u) => !offPage.includes(u)) };
+          const pointing = !intent.urls.length && FINDS_LINK.test(askText) && !READS_LINK.test(askText); // which link, not what it says
+          if (pointing) {
+            intent.textWants = false;
+          }
           intent.wants = !!(intent.textWants || intent.urls.length);
           if (offPage.length) {
             block.insertBefore(
@@ -398,6 +427,7 @@
           let direct = "",
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
+          onPageBefore = false;
           webDown = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
@@ -627,9 +657,16 @@
             intent.wants = intent.textWants = true;
           }
           const linkSearch = intent.wants;
+          // the page has what's being asked about: it's answered from there, without a look through its links or notes on all of it first
+          // (how you got to it is known too, see cameFrom)
+          const here = !!(
+            pageOn &&
+            !wholePageTask(lastU) &&
+            (back || (ASKS_ONLY_WHERE.test(askText) && cameFrom(src)) || answerIsHere(focusOf(lastU), page.text))
+          );
           // (on a puzzle without the globe, the page's links are only opened when you ask for them outright)
           const skipRouter =
-            !linkSearch && !canWeb && (fromPage || askText.trim().length < 6 || ABOUT_PAGE.test(askText));
+            !linkSearch && !canWeb && (here || pointing || fromPage || askText.trim().length < 6 || ABOUT_PAGE.test(askText));
           // "Research this album" with the web on: several searches at once (the reviews, the scores, the story behind it), then one page
           // per publication, so the answer weighs Pitchfork against the others instead of resting on whatever one search turned up.
           const album =
@@ -895,7 +932,12 @@
                       : `Read ${ok} linked pages`
                     : `Read ${ok} of ${results.length} linked pages`
                 );
-                const from = searchPage?.title || "the current page";
+                const from = back ? "the page the user was on before this one" : searchPage?.title || "the current page";
+                // both pages when the question is about the two of them
+                onPageBefore = !!(back && ok && !/\b(?:this|both|compar\w+|differ\w*|same|than|versus|vs|agree\w*|match\w*)\b/i.test(askText));
+                if (onPageBefore) {
+                  tableNote = `The page the user came from is “${tidyTitle(back.title || "").slice(0, 90)}” (${hostOf(back.url)}), and what's quoted above is from that page. Say what it says about its own subject`;
+                }
                 if (ok || !canWeb) {
                   webCtx = {
                     text: webBlock("from " + from, results, perLink, true),
@@ -1040,6 +1082,8 @@
               if (onApple && !canWeb && sums.say) {
                 direct = sums.say;
               }
+            } else if (!writing && pageOn && !others.length) {
+              tableNote = listFacts(askText, page.text);
             }
             // a recipe converted or scaled, when that's all that was asked
             if (onApple && pageOn && kind === "recipe" && !direct) {
@@ -1157,6 +1201,8 @@
             lastU?.pageContext !== false &&
             !puzzle &&
             !writing &&
+            !(here && effort() < 4) && // the passages themselves, word for word, beat notes on them
+            !(wholePageTask(lastU) && isListPage(toRead)) &&
             toRead.length > chunkSize() * 1.3;
           const readInParts = async (most) => {
             const ds = flow.begin("Reading the whole page in parts", {

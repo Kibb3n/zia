@@ -37,6 +37,7 @@
       toldAnswers = "";
     let translating = null; // the last thing translated in parts, for "carry on"
     let webDown = false; // this answer was meant to use the web, and the search didn't work
+    let onPageBefore = false; // this answer is about the page you came from: the one that's open now stays out of it
     let tableNote = "",
       compareNote = ""; // for this answer: a sum worked out from a table, and the comparison already shown above it
     const pagePills = new WeakMap(); // user message -> its page pill in the log (dimmed when the page was left out)
@@ -227,13 +228,22 @@
     }
 
     // ----- text selected on the page becomes a pill in the composer -----
-    const mm = src.linkedBrowser?.messageManager;
+    let mm = null;
     const onSelection = (m) => {
       if (panel && !panel.hidden && !closed && bool("attachselection", true)) {
         addRef(m.data?.text);
       }
     };
-    if (mm) {
+    // (a tab that was asleep, or came from another window, has a new one: listening to the old one, selections never arrived)
+    function watchSelection() {
+      const now = src.linkedBrowser?.messageManager;
+      if (!now || now === mm) {
+        return;
+      }
+      try {
+        mm?.removeMessageListener(SEL_MSG, onSelection);
+      } catch {}
+      mm = now;
       try {
         mm.loadFrameScript(
           "data:application/javascript;charset=utf-8," +
@@ -247,6 +257,7 @@
         console.warn("[Zia] AI sidebar: selection watcher failed", e);
       }
     }
+    watchSelection();
 
     const pageData = () => {
       const url = srcUrl();
