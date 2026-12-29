@@ -254,6 +254,18 @@
       setTimeout(() => urlBtn?.removeAttribute("nudge"), 400);
     } catch {}
   }
+  // the button's movement as the chat is opened or closed with it or the shortcut (not as you switch tabs)
+  let popTimer = 0;
+  function popButton(how) {
+    if (!urlBtn) {
+      return;
+    }
+    clearTimeout(popTimer);
+    urlBtn.removeAttribute("zia-ai-pop");
+    void urlBtn.getBoundingClientRect(); // so it plays again when pressed twice in a row
+    urlBtn.setAttribute("zia-ai-pop", how);
+    popTimer = setTimeout(() => urlBtn?.removeAttribute("zia-ai-pop"), 700);
+  }
   function mountUrlbarButton() {
     if (urlBtn?.isConnected) {
       return true;
@@ -269,7 +281,16 @@
     urlBtn.setAttribute("tooltiptext", `Chat with this page (${SHORTCUT})`);
     const img = document.createXULElement("image");
     img.className = "urlbar-icon";
-    urlBtn.append(img);
+    // the bubble, and the three dots in it (15-url-bar-button.css)
+    const bubble = document.createXULElement("hbox");
+    bubble.className = "zia-ai-bubble";
+    const dots = [1, 2, 3].map(() => {
+      const dot = document.createXULElement("box");
+      dot.className = "zia-ai-dot";
+      return dot;
+    });
+    bubble.append(img, ...dots);
+    urlBtn.append(bubble);
     urlBtn.addEventListener("click", (e) => {
       if (e.button === 0) {
         e.preventDefault();

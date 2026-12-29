@@ -54,6 +54,12 @@ Every release of Zia, newest first. The format follows
   "Picture-in-picture when minimised" and "Picture-in-picture when you swipe away" in Zia Settings
   turn them off.
 
+### Changed
+
+- The chat button in the address bar is an outline, as the paperclip and site settings beside it
+  are, in their colour, size and spacing. It moves as Zia's other buttons do: three dots come in as
+  you point at it, and the bubble pops as the chat opens.
+
 ### Removed
 
 - Picture-in-picture no longer tucks into the bottom of the screen or its corners, where it hid

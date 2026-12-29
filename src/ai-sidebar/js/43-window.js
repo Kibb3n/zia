@@ -41,12 +41,14 @@
       const tab = gBrowser.selectedTab;
       const s = sessions.get(tab) || current();
       if (s && s.visible) {
+        popButton("close");
         return s.dismiss();
       }
       if (!tabHasPage(tab)) {
         nudgeButton();
         return;
       } // new tab, blank or internal page: nothing to chat about
+      popButton("open");
       if (s) {
         return s.restore();
       } // hidden chats come back as they were
