@@ -714,6 +714,7 @@
       drainAfter = sendNext;
       ctrl?.abort();
       panel?.classList.remove("zia-ai-working");
+      ring?.set(false); // at once, not when the answer has wound down
       logEl?.querySelectorAll(".zia-ai-ai").forEach((b) => b._flow?.end("stopped")); // the running step, its pill and its spinners settle at once
       updateSend(); // shows "Pausing…" right away
       if (!generating) {
@@ -766,7 +767,7 @@
       // the answer's block exists from the first moment, so "Reading this page" is already visible and the same
       // activity list simply carries on into searching / thinking / writing
       const block = h("div", { className: "zia-ai-msg zia-ai-ai zia-ai-pending" });
-      const flow = (block._flow = makeFlow(block, null, false, onFlowLive));
+      const flow = (block._flow = makeFlow(block, null));
       const video = !!ytId(url);
       const rd = flow.begin(video ? "Fetching the video captions" : "Reading 1 attachment", {
         kind: "read",

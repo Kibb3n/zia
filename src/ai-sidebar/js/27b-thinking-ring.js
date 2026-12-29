@@ -1,6 +1,6 @@
-  // ---------- the ring round the message box while the assistant thinks ----------
+  // ---------- the ring round the message box while the assistant thinks and writes ----------
   // The ring the open essential has, in the colours of the page's own icon, going round the box. It draws itself out of the send
-  // button both ways till its ends meet, and runs back into it once there's an answer to read (06b-thinking-ring.css).
+  // button both ways till its ends meet, and runs back into it once the answer is finished (06b-thinking-ring.css).
   const RING_IN_MS = 750;
   const RING_OUT_MS = 480;
   const ringPalettes = new Map(); // icon -> its colours as gradient stops, "grey", or "" when it can't be read

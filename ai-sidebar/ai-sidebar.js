@@ -11029,8 +11029,7 @@
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
   // line ("Read 1 attachment"). Click the pill or the line to maximise the whole process (every step, every page it
   // opened, how long it took); click again to minimise it.
-  // onLive(api, live): told as it starts thinking or working, and as it ends (the answer starting counts)
-  function makeFlow(block, before, atEnd, onLive) {
+  function makeFlow(block, before, atEnd) {
     const t0 = Date.now();
     const root = h("div", { className: "zia-ai-flow zia-ai-live", hidden: true });
     const sumIco = h("span", { className: "zia-ai-sum-ico" });
@@ -11278,7 +11277,6 @@
         timer = setInterval(tick, 1000);
         pillTime.textContent = "";
         repaint();
-        onLive?.(api, true);
         return s;
       },
       // the three dots: shown whenever nothing else is running, so something is always alive on screen
@@ -11325,15 +11323,14 @@
         total = Date.now() - t0;
         root.classList.remove("zia-ai-live");
         repaint();
-        onLive?.(api, false);
       },
     };
     return api;
   }
 
-  // ---------- the ring round the message box while the assistant thinks ----------
+  // ---------- the ring round the message box while the assistant thinks and writes ----------
   // The ring the open essential has, in the colours of the page's own icon, going round the box. It draws itself out of the send
-  // button both ways till its ends meet, and runs back into it once there's an answer to read (06b-thinking-ring.css).
+  // button both ways till its ends meet, and runs back into it once the answer is finished (06b-thinking-ring.css).
   const RING_IN_MS = 750;
   const RING_OUT_MS = 480;
   const ringPalettes = new Map(); // icon -> its colours as gradient stops, "grey", or "" when it can't be read
@@ -12107,8 +12104,7 @@
       cardsEl,
       webBtnEl,
       composerEl,
-      ring = null, // round the message box while the assistant thinks, and the activity list that has it out
-      thinkingFlow = null,
+      ring = null, // round the message box, from the question being sent till its answer is finished
       titleEl,
       modelBtnEl,
       sheetEl = null,
@@ -12291,20 +12287,8 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
-      if (!b) {
-        thinkingFlow = null;
-      }
-      ring?.set(!!thinkingFlow, src.image);
+      ring?.set(b, src.image);
     };
-    // The ring round the message box: out while the assistant thinks, reads or searches, gone once it writes. (An answer that was
-    // dropped for another can still end after that one has begun: only the one that has the ring can put it away.)
-    function onFlowLive(flow, live) {
-      if (live ? !busy : thinkingFlow !== flow) {
-        return;
-      }
-      thinkingFlow = live ? flow : null;
-      ring?.set(live, src.image);
-    }
     const updateTitle = () => {
       if (titleEl) {
         titleEl.textContent = chatTitle || (isVid() ? "Video chat" : "Chat");
@@ -15124,7 +15108,7 @@
         block.append(answerEl);
       }
       answerEl.classList.remove("zia-ai-seg-done");
-      let flow = block._flow || (block._flow = makeFlow(block, answerEl, false, onFlowLive));
+      let flow = block._flow || (block._flow = makeFlow(block, answerEl));
       let segStart = 0,
         lead = ""; // the text so far is split into pieces around each research pill; `lead` is the sentence said before researching
       flow.wait(); // from the first moment something is alive on screen
@@ -15287,7 +15271,7 @@
         answerEl.classList.add("zia-ai-seg-done");
         acc = acc.slice(0, segStart) + seg + "\n\n";
         segStart = shown = acc.length;
-        flow = makeFlow(block, null, true, onFlowLive);
+        flow = makeFlow(block, null, true);
         block._flow = flow;
         answerEl = h("div", { className: "zia-ai-answer" });
         block.append(answerEl);
@@ -17448,6 +17432,7 @@
       drainAfter = sendNext;
       ctrl?.abort();
       panel?.classList.remove("zia-ai-working");
+      ring?.set(false); // at once, not when the answer has wound down
       logEl?.querySelectorAll(".zia-ai-ai").forEach((b) => b._flow?.end("stopped")); // the running step, its pill and its spinners settle at once
       updateSend(); // shows "Pausing…" right away
       if (!generating) {
@@ -17500,7 +17485,7 @@
       // the answer's block exists from the first moment, so "Reading this page" is already visible and the same
       // activity list simply carries on into searching / thinking / writing
       const block = h("div", { className: "zia-ai-msg zia-ai-ai zia-ai-pending" });
-      const flow = (block._flow = makeFlow(block, null, false, onFlowLive));
+      const flow = (block._flow = makeFlow(block, null));
       const video = !!ytId(url);
       const rd = flow.begin(video ? "Fetching the video captions" : "Reading 1 attachment", {
         kind: "read",
