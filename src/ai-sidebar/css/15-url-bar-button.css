@@ -1,7 +1,8 @@
 /* the chat button inside the URL bar (in Zen, the URL bar sits at the top of the left sidebar).
-   Icon: Tabler's "message-circle" (MIT, icons/tabler-LICENSE), an outline of the same weight as the paperclip beside
-   it, in the bar's own ink. The three dots are drawn on top, one element each, so they can move on their own:
-   they come in one after another under the pointer, as someone typing, and stay while the chat is open.
+   Icon: Tabler's "message-circle" (MIT, icons/tabler-LICENSE), drawn closer in so it's as tall as the paperclip
+   beside it and as wide as the sliders, its line thinned to stay their weight, in the bar's own ink.
+   The three dots are drawn on top, one element each, so they can move on their own: they come in one after
+   another under the pointer, as someone typing, and stay while the chat is open.
    Hidden until you hover the URL bar. */
 #zia-ai-button {
   --zia-ai-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
@@ -55,14 +56,14 @@
     translate 0.12s ease-in;
 }
 #zia-ai-button .zia-ai-dot:nth-of-type(1) {
-  --x: -16%;
+  --x: -18%;
   --d: 0ms;
 }
 #zia-ai-button .zia-ai-dot:nth-of-type(2) {
   --d: 55ms;
 }
 #zia-ai-button .zia-ai-dot:nth-of-type(3) {
-  --x: 16%;
+  --x: 18%;
   --d: 110ms;
 }
 #zia-ai-button:not([disabled]):hover .zia-ai-bubble {
