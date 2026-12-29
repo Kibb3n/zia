@@ -12,19 +12,19 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    border: 0;
-    background-color: var(--pop);
+    border: 1px solid var(--line);
+    background: var(--pop);
     color: var(--fg);
     display: grid;
     place-items: center;
     cursor: pointer;
-    box-shadow: var(--edge), 0 6px 18px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
     opacity: 0;
     visibility: hidden;
     transform: translate(-50%, 8px) scale(0.9);
     transition:
       opacity 0.2s,
-      transform 0.32s var(--spring-icon),
+      transform 0.25s var(--ease),
       visibility 0s 0.25s,
       background-color 0.15s;
   }
@@ -34,7 +34,7 @@
     transform: translate(-50%, 0);
     transition:
       opacity 0.2s,
-      transform 0.32s var(--spring-icon),
+      transform 0.25s var(--ease),
       visibility 0s,
       background-color 0.15s;
   }
@@ -53,21 +53,13 @@
   .zia-ai-pill-text.zia-ai-swap-in {
     animation:
       zia-ai-shimmer 1.7s linear infinite,
-      zia-ai-swap 0.28s var(--spring) both;
+      zia-ai-swap 0.28s var(--ease) both;
   }
   /* the agent's activity: ONE compact pill for whatever it is doing right now (Reading 1
      attachment, Searching the web…, or three dots while it thinks). When a step is finished it settles into a muted line
      ("Read 1 attachment"). Click either to open the full list of steps; click again to minimise it. */
-  /* There is ONE loading indicator: the orb a loading tab shows, beside the shimmering words for whatever is running (the
-     words alone with Zia's Ultra effects off). No progress bar, no ring on the send button, no breathing caret. */
-  .zia-ai-orb {
-    flex: none;
-    pointer-events: none;
-  }
-  /* (not in the pill, which comes in itself, and keeps its orb from step to step) */
-  :is(.zia-ai-step, .zia-ai-card, .zia-ai-pk-empty) .zia-ai-orb {
-    animation: zia-ai-orb-in 0.34s var(--spring-icon) both;
-  }
+  /* There is exactly ONE loading indicator: the pulsing (shimmering) text of whatever is running. No progress bar, no ring
+     on the send button, no dots, no spinners, no breathing caret. */
   .zia-ai-flow {
     display: flex;
     flex-direction: column;
@@ -90,13 +82,13 @@
     gap: 7px;
     max-width: 100%;
     padding: 2px 6px 2px 0;
-    border-radius: var(--r-s);
+    border-radius: 8px;
     cursor: pointer;
     color: inherit;
     font: inherit;
     font-weight: 500;
     line-height: 18px;
-    animation: zia-ai-step-in 0.3s var(--spring) both;
+    animation: zia-ai-step-in 0.3s var(--ease) both;
   }
   .zia-ai-flow-sum[hidden] {
     display: none;
@@ -119,7 +111,7 @@
     opacity: 0.5;
     transform: rotate(-90deg);
     transition:
-      transform 0.32s var(--spring-icon),
+      transform 0.25s var(--ease),
       opacity 0.15s;
   }
   .zia-ai-flow-sum:hover .zia-ai-chev {
@@ -146,7 +138,6 @@
     padding: 8px 15px 8px 11px;
     border-radius: 999px;
     background: var(--fill);
-    box-shadow: var(--edge);
     color: var(--mute);
     cursor: pointer;
     font: inherit;
@@ -159,10 +150,10 @@
     display: none;
   }
   .zia-ai-flow-pill:hover {
-    background: var(--fill-hover);
+    background: color-mix(in srgb, var(--fg) 17%, transparent);
   }
   .zia-ai-flow-pill.zia-ai-pill-pop {
-    animation: zia-ai-pill-in 0.3s var(--spring) both;
+    animation: zia-ai-pill-in 0.3s var(--ease) both;
   }
   .zia-ai-pill-ico {
     display: flex;
@@ -227,7 +218,7 @@
     display: flex;
     align-items: flex-start;
     gap: 9px;
-    animation: zia-ai-step-in 0.34s var(--spring) both;
+    animation: zia-ai-step-in 0.34s var(--ease) both;
   }
   .zia-ai-step-ico {
     flex: none;
@@ -316,11 +307,11 @@
     gap: 6px;
     max-width: 100%;
     padding: 2px 8px 2px 6px;
-    border-radius: var(--r-s);
+    border-radius: 9px;
     background: var(--soft);
     font-size: 12px;
     color: var(--fg);
-    animation: zia-ai-step-in 0.3s var(--spring) both;
+    animation: zia-ai-step-in 0.3s var(--ease) both;
     transition: opacity 0.2s;
   }
   .zia-ai-chipsrc img {
@@ -382,7 +373,7 @@
     cursor: pointer;
     font-size: 12px;
     padding: 3px 8px;
-    border-radius: var(--r-s);
+    border-radius: 8px;
     color: var(--mute);
     display: inline-flex;
     align-items: center;
@@ -397,27 +388,25 @@
   }
   .zia-ai-mini:hover {
     color: var(--fg);
-    background: var(--hover);
+    background: var(--soft);
   }
   .zia-ai-btn {
     appearance: none;
     cursor: pointer;
-    border: 0;
-    min-height: 28px;
-    padding: 4px 13px;
-    border-radius: var(--r-s);
-    background-color: var(--fill);
-    box-shadow: var(--edge);
-    font-size: 12.5px;
-    font-weight: 500;
+    border-radius: 10px;
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    font-size: 13px;
     transition: background-color 0.15s;
   }
   .zia-ai-btn:hover {
-    background-color: var(--fill-hover);
+    background: var(--soft);
   }
   .zia-ai-btn.zia-ai-primary {
-    background-color: var(--accent);
+    background: var(--accent);
     color: var(--on-accent);
+    border-color: transparent;
   }
   .zia-ai-btn.zia-ai-primary:hover {
     opacity: 0.88;
@@ -430,9 +419,8 @@
   /* tab-management proposal */
   .zia-ai-act {
     margin-top: 12px;
-    box-shadow: var(--edge);
-    border-radius: calc(14px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border: 1px solid var(--line);
+    border-radius: 14px;
     padding: 12px 14px;
     background: var(--card);
   }
@@ -449,4 +437,3 @@
     align-items: center;
   }
 }
-

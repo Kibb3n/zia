@@ -46,14 +46,14 @@
   }
   .zia-ai-memx-head:hover,
   .zia-ai-memx.zia-ai-open .zia-ai-memx-head {
-    background: var(--hover);
+    background: var(--soft2);
     color: var(--fg);
   }
   .zia-ai-memx-head > .zia-ai-svg {
     width: 12px;
     height: 12px;
     flex: none;
-    transition: transform 0.32s var(--spring-icon);
+    transition: transform 0.2s var(--ease);
   }
   .zia-ai-memx.zia-ai-open .zia-ai-memx-head > .zia-ai-svg {
     transform: rotate(180deg);
@@ -133,14 +133,13 @@
     display: none;
     margin-top: 6px;
     padding: 4px;
-    border-radius: calc(14px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: 14px;
     background: var(--soft);
     font-size: 12.5px;
   }
   .zia-ai-memx.zia-ai-open .zia-ai-memx-list {
     display: block;
-    animation: zia-ai-pop-card 0.22s var(--spring) both;
+    animation: zia-ai-pop-card 0.22s var(--ease) both;
   }
   .zia-ai-memx-sec {
     font-size: 11px;
@@ -152,10 +151,10 @@
     align-items: center;
     gap: 8px;
     padding: 4px 4px 4px 8px;
-    border-radius: var(--r);
+    border-radius: 10px;
   }
   .zia-ai-memx-row:hover {
-    background: var(--hover);
+    background: var(--soft2);
   }
   .zia-ai-memx-row > .zia-ai-svg,
   .zia-ai-memx-row > img {
@@ -190,7 +189,7 @@
     padding: 2px 0 0;
   }
   .zia-ai-mem-intro {
-    padding: 0 var(--in) 2px calc(var(--in) + 24px);
+    padding: 0 2px 2px 26px;
     font-size: 12px;
     line-height: 1.45;
     color: var(--mute);
@@ -228,4 +227,3 @@
     padding-top: 12px;
   }
 }
-

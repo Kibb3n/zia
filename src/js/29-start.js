@@ -509,7 +509,6 @@
       attributeFilter: ["pageproxystate"],
     });
 
-    safely("setupPopUpGrowth", setupPopUpGrowth);
     urlbar.addEventListener("mouseenter", rememberClosedText);
     urlbar.addEventListener(
       "mousedown",

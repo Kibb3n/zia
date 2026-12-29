@@ -18,7 +18,7 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    border-radius: var(--r);
+    border-radius: 10px;
     background: var(--soft2);
     flex: none;
   }
@@ -28,7 +28,7 @@
     background: transparent;
     cursor: pointer;
     padding: 4px 11px;
-    border-radius: var(--r-s);
+    border-radius: 8px;
     font-size: 12.5px;
     color: var(--mute);
     transition:
@@ -79,7 +79,7 @@
     height: 13px;
   }
   .zia-ai-pk-chip:hover {
-    background: var(--hover);
+    background: var(--soft);
   }
   .zia-ai-pk-chip.on {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -110,14 +110,14 @@
     background: transparent;
     text-align: start;
     padding: 6px 8px;
-    border-radius: var(--r);
+    border-radius: 10px;
     cursor: pointer;
     color: inherit;
     font: inherit;
   }
   .zia-ai-pk-row:hover,
   .zia-ai-pk-row.zia-ai-active {
-    background: var(--hover);
+    background: var(--soft);
   }
   .zia-ai-pk-row > .zia-ai-svg {
     width: 16px;
@@ -165,7 +165,7 @@
     transition:
       background-color 0.15s,
       border-color 0.15s,
-      transform 0.22s var(--spring-icon);
+      transform 0.15s var(--ease);
   }
   .zia-ai-pk-check .zia-ai-svg {
     width: 11px;
@@ -219,10 +219,10 @@
     font-size: 12.5px;
     color: var(--mute);
     padding: 4px 9px;
-    border-radius: var(--r-s);
+    border-radius: 8px;
   }
   .zia-ai-pk-btn:hover {
-    background: var(--hover);
+    background: var(--soft);
     color: var(--fg);
   }
   .zia-ai-pk-btn[hidden] {
@@ -258,4 +258,3 @@
     animation: zia-ai-shimmer 1.7s linear infinite;
   }
 }
-

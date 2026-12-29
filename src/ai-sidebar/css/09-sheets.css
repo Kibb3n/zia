@@ -10,20 +10,19 @@
     overflow: hidden;
     background: transparent;
     border-radius: inherit;
-    animation: zia-ai-in 0.25s var(--spring) both;
+    animation: zia-ai-in 0.25s var(--ease) both;
   }
   &[data-accent="neutral"] .zia-ai-sheet,
   &.zia-ai-float .zia-ai-sheet {
     background: var(--panel);
+    background-attachment: fixed;
   }
   .zia-ai-sheet-head {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 4px;
-    height: var(--zia-toolbar-height, 40px);
-    box-sizing: border-box;
-    padding: 0 calc(var(--gut) + var(--in) - 6px) 0 calc(var(--gut) + var(--in));
+    gap: 6px;
+    padding: 12px 10px 6px 18px;
     font-weight: 600;
     font-size: 13px;
   }
@@ -51,10 +50,9 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scrollbar-width: thin;
-    padding: 4px var(--gut) 14px;
+    padding: 4px 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 }
-

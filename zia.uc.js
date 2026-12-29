@@ -1765,87 +1765,6 @@
 
   let clickedUrlbarAt = 0;
 
-  // In the sidebar (Zen's single toolbar) the bar opens to a pop-up about twice as wide and many
-  // times as tall. It grows out of the bar as it was: its background starts at the bar's own size
-  // and springs out to the pop-up's, the address glides from where it stood, and the results come
-  // in after it, one just behind the other (02-address-bar.css). Scaled up from its middle, as the
-  // toolbar's is, it appeared beside the bar rather than coming from it.
-  let closedBar = null;
-  const POP_GROW_MS = 340;
-  const POP_GROW_EASE = "cubic-bezier(0.2, 0.9, 0.3, 1.2)";
-  const POP_GROW_VARS = ["--zia-pop-grow-right", "--zia-pop-grow-bottom", "--zia-pop-grow-top", "--zia-pop-grow-left"];
-
-  function setupPopUpGrowth() {
-    // (told to Firefox as lengths, or it can't ease between two of them. A second window's
-    // script, or a restart of this one, finds them told already)
-    for (const name of POP_GROW_VARS) {
-      try {
-        CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" });
-      } catch (err) {
-        if (err.name !== "InvalidModificationError") {
-          throw err;
-        }
-      }
-    }
-  }
-
-  function growFromBar(urlbar) {
-    const background = urlbar.querySelector(":scope > .urlbar-background");
-    const from = closedBar;
-    if (
-      !from ||
-      !background ||
-      root.getAttribute("zen-single-toolbar") !== "true" ||
-      urlbar.getAttribute("zen-floating-urlbar") === "true" ||
-      urlbar.hasAttribute("zia-classic") ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-    // (marked before it's measured: that takes off the toolbar's scaling up, which would have it
-    // measured at four fifths of its size)
-    urlbar.setAttribute("zia-pop-growing", "true");
-    const to = background.getBoundingClientRect();
-    // (only from a bar that's where the pop-up opens: with the sidebar hidden, it isn't)
-    if (!to.width || from.left < to.left - 40 || from.right > to.right + 40 || Math.abs(from.top - to.top) > 40) {
-      urlbar.removeAttribute("zia-pop-growing");
-      return;
-    }
-    clearTimeout(urlbar.ziaGrowing);
-    // (kept, as "done", till it closes: without it the pop-up scales up as the toolbar's does, all over again)
-    urlbar.ziaGrowing = setTimeout(() => {
-      if (urlbar.hasAttribute("zia-pop-growing")) {
-        urlbar.setAttribute("zia-pop-growing", "done");
-      }
-    }, POP_GROW_MS + 220);
-    const px = (value) => `${value.toFixed(1)}px`;
-    background.animate(
-      [
-        {
-          "--zia-pop-grow-right": px(to.right - from.right),
-          "--zia-pop-grow-bottom": px(to.bottom - from.bottom),
-          "--zia-pop-grow-top": px(from.top - to.top),
-          "--zia-pop-grow-left": px(from.left - to.left),
-        },
-        Object.fromEntries(POP_GROW_VARS.map((name) => [name, "0px"])),
-      ],
-      { duration: POP_GROW_MS, easing: POP_GROW_EASE }
-    );
-    const input = urlbar.querySelector(".urlbar-input");
-    const line = input?.closest(".urlbar-input-container");
-    if (line && closedTextRect) {
-      const now = input.getBoundingClientRect();
-      const x = closedTextRect.left - now.left;
-      const y = closedTextRect.centerY - (now.top + now.height / 2);
-      if (Math.abs(x) < 60 && Math.abs(y) < 40) {
-        line.animate([{ transform: `translate(${px(x)}, ${px(y)})` }, { transform: "none" }], {
-          duration: POP_GROW_MS,
-          easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
-        });
-      }
-    }
-  }
-
   function rememberClosedText() {
     const urlbar = gURLBar.textbox || document.getElementById("urlbar");
     if (!urlbar || urlbar.hasAttribute("breakout-extend") || root.getAttribute("zia-split") === "true") {
@@ -1855,7 +1774,6 @@
     // the closed bar sits, so it grows upwards instead of off the screen.
     const bar = urlbar.getBoundingClientRect();
     if (bar.width) {
-      closedBar = bar;
       root.style.setProperty("--zia-url-left", `${Math.round(bar.left)}px`);
       root.style.setProperty("--zia-url-width", `${Math.round(bar.width)}px`);
       root.style.setProperty("--zia-url-bottom", `${Math.round(window.innerHeight - bar.bottom)}px`);
@@ -1981,16 +1899,7 @@
     setStyle(urlbar, "--zia-pop-reach-top", reach ? `${reach}px` : null);
   }
 
-  let urlbarWasOpen = false;
   function alignOpenedUrlbarSoon() {
-    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
-    const open = !!urlbar?.hasAttribute("breakout-extend");
-    if (open && !urlbarWasOpen) {
-      safely("growFromBar", () => growFromBar(urlbar));
-    } else if (!open) {
-      urlbar?.removeAttribute("zia-pop-growing");
-    }
-    urlbarWasOpen = open;
     // Straight away, before the opened bar is first drawn, so the text doesn't
     // visibly jump; the later passes only catch late layout changes.
     alignOpenedUrlbar();
@@ -19308,19 +19217,14 @@
     // essential or button, with where the press is inside the box
     // that lights up.
     const PRESSABLE = [
-      // (not on a tab's own buttons, the cross and the speaker: it's they that are pressed)
-      [".tabbrowser-tab :is(.tab-close-button, .tab-reset-button, .tab-icon-overlay, .tab-audio-button)", () => null, () => null],
-      [".tabbrowser-tab", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
-      // (the address bar in the sidebar, which opens under the light: it carries on into the
-      // pop-up as that grows. Not the opened one, nor the bar's own buttons)
-      ["#urlbar :is(#identity-box, #page-action-buttons, .urlbar-page-action, .urlbar-icon, button, toolbarbutton)", () => null, () => null],
-      [":root[zen-single-toolbar='true'] #urlbar:not([breakout-extend], [zen-floating-urlbar='true'])", (hit) => hit, (owner) => owner.querySelector(":scope > .urlbar-background")],
+      // (essentials, not the plain tabs, which have no glass)
+      [".tabbrowser-tab[zen-essential]", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
+      // (not Clear, whose icon is its background picture)
+      ["zen-library :is(.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip):not(.zia-library-clear)", (hit) => hit, (owner) => owner],
       // (the chosen Library section lights the tile that slides behind it,
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)
       ["zen-library .zen-library-tab", (hit) => (hit.hasAttribute("active") ? hit.parentNode.querySelector(":scope > .zia-library-rail") : hit), (owner, hit) => hit],
-      // (the AI sidebar's raised buttons)
-      ["#zia-ai-dock :is(.zia-ai-btn, .zia-ai-onb-card, .zia-ai-flow-pill, .zia-ai-send)", (hit) => hit, (owner) => owner],
     ];
     let pressed = null;
     let pressedBox = null;
@@ -23153,7 +23057,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.tabs.favicon-glow": ["Site-tinted glow", "The selected tab's glow and sound bars take the site's colours."],
     "zia.tabs.dim-asleep": ["Dim asleep tabs", "Also essentials and folders."],
     "zia.tabs.no-pin-slash": ["Hide pinned-tab slash", "In a pinned tab that's moved off its page. Its icon still takes it back."],
-    "zia.glass": ["Glass edges", "Essentials, the open tab, cards and menus edged like macOS 27's glass, lighting up where pressed. Off: Zia's fine shine."],
+    "zia.glass": ["Glass edges", "Essentials, cards and Library buttons edged like macOS Tahoe's glass, lighting up where pressed. Off: Zia's fine shine."],
     "zia.glass.blur-over-video": ["Blur over video", "See-through surfaces keep blurring a video behind them. The video comes out duller, and HDR video loses its HDR."],
     "zia.page.rounding": ["Zia page corners", "Off: Zen's."],
     "zia.page.edge-to-edge": ["Edge-to-edge page", "No gap or rounded corners around the page."],
@@ -23743,48 +23647,6 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     };
   }
 
-  // A loading tab's orb (28r-ultra-orb-engine.js) for the sidebar, which is a script of its own and
-  // can't see it. With Ultra's effects off there is none, and the sidebar's words shimmer alone.
-  // One taken out of the window is let go of by the engine itself.
-  function makeAiSidebarOrbs() {
-    const orbs = new Set();
-    const dark = () => !root.hasAttribute("zia-light");
-    const watcher = new MutationObserver(() => {
-      for (const orb of orbs) {
-        if (orb.canvas.isConnected) {
-          orb.setDark(dark());
-        } else {
-          orbs.delete(orb);
-        }
-      }
-    });
-    watcher.observe(root, { attributes: true, attributeFilter: ["zia-light"] });
-    return {
-      orb(state, size) {
-        if (!ultraOn()) {
-          return null;
-        }
-        for (const old of orbs) {
-          if (!old.canvas.isConnected) {
-            orbs.delete(old);
-          }
-        }
-        const canvas = document.createElementNS(XHTML_NS, "canvas");
-        canvas.className = "zia-ai-orb";
-        // (the words beside it say what's going on)
-        canvas.setAttribute("aria-hidden", "true");
-        const orb = ziaOrb(canvas, { state, size, dark: dark() });
-        orbs.add(orb);
-        return orb;
-      },
-      stop() {
-        watcher.disconnect();
-        orbs.forEach((orb) => orb.destroy());
-        orbs.clear();
-      },
-    };
-  }
-
   function watchAiSidebar() {
     let letModBack = null;
     const { AUTHOR_SHEET } = Ci.nsIDOMWindowUtils;
@@ -23796,14 +23658,11 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       if (!on) {
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
-        window.ziaAiMotion?.stop();
-        delete window.ziaAiMotion;
         letModBack();
         letModBack = null;
         return;
       }
       letModBack = replaceAiSidebarMod();
-      window.ziaAiMotion = makeAiSidebarOrbs();
       try {
         // (an author sheet, not the user sheet chrome.css is: its plain rules have to win over
         // the browser's own, as any part of the window's do)
@@ -24577,7 +24436,6 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       attributeFilter: ["pageproxystate"],
     });
 
-    safely("setupPopUpGrowth", setupPopUpGrowth);
     urlbar.addEventListener("mouseenter", rememberClosedText);
     urlbar.addEventListener(
       "mousedown",

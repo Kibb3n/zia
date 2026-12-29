@@ -10,8 +10,8 @@ come from [Page Summary](https://github.com/Adam62342/summary-2) by
 [Adam62342](https://github.com/Adam62342).
 
 - `ai-sidebar.js`: built from the parts in `src/ai-sidebar/js`.
-- `ai-sidebar.css`: built from the parts in `src/ai-sidebar/css`, drawn with
-  Zia's colours, corners and glass.
+- `ai-sidebar.css`: built from the parts in `src/ai-sidebar/css`, which look as
+  they do in Zen AI Sidebar.
 
 Don't edit either here: change the parts and run `scripts/build.sh`.
 

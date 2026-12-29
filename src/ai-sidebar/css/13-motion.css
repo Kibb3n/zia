@@ -1,15 +1,15 @@
 #zia-ai-dock {
   /* ---- polish: small, quick motions (transform and opacity only; all switched off for reduced motion) ---- */
   .zia-ai-sheet {
-    animation: zia-ai-sheet-in 0.26s var(--spring) both;
+    animation: zia-ai-sheet-in 0.26s var(--ease) both;
   }
   .zia-ai-menu {
     transform-origin: 50% 100%;
-    animation: zia-ai-menu-up 0.26s var(--spring) both;
+    animation: zia-ai-menu-up 0.16s var(--ease) both;
   }
   .zia-ai-hmenu {
     transform-origin: 100% 0;
-    animation: zia-ai-menu-down 0.26s var(--spring) both;
+    animation: zia-ai-menu-down 0.16s var(--ease) both;
   }
   .zia-ai-hmenu.zia-ai-mmenu {
     transform-origin: 0 0;
@@ -19,7 +19,7 @@
   .zia-ai-row-item {
     transition:
       background-color 0.12s,
-      transform 0.22s var(--spring-icon);
+      transform 0.12s var(--ease);
   }
   .zia-ai-menu-item:active,
   .zia-ai-menu-choice:active,
@@ -29,7 +29,7 @@
   .zia-ai-btn {
     transition:
       background-color 0.15s,
-      transform 0.22s var(--spring-icon),
+      transform 0.12s var(--ease),
       opacity 0.15s;
   }
   .zia-ai-btn:active {
@@ -40,36 +40,44 @@
   }
   .zia-ai-ubub {
     transform-origin: 100% 100%;
-    animation: zia-ai-bubble-in 0.3s var(--spring) both;
+    animation: zia-ai-bubble-in 0.3s var(--ease) both;
   }
   .zia-ai-addnote {
-    animation: zia-ai-in 0.25s var(--spring) both;
+    animation: zia-ai-in 0.25s var(--ease) both;
   }
   .zia-ai-webbtn {
     transition:
       background-color 0.2s,
       color 0.2s,
-      transform 0.22s var(--spring-icon);
+      transform 0.12s var(--ease);
   }
   .zia-ai-webbtn.on .zia-ai-svg {
     animation: zia-ai-globe 0.55s var(--ease);
   }
   .zia-ai-modelbtn .zia-ai-svg {
-    transition: transform 0.32s var(--spring-icon);
+    transition: transform 0.2s var(--ease);
   }
   .zia-ai-modelbtn.zia-ai-open .zia-ai-svg {
     transform: rotate(180deg);
   }
-  .zia-ai-layout .zia-ai-svg {
-    transition: transform 0.32s var(--spring-icon);
+  .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
+    transition: transform 0.2s var(--ease);
   }
-  .zia-ai-layout.zia-ai-open .zia-ai-svg {
-    transform: rotate(90deg);
+  .zia-ai-head .zia-ai-layout.zia-ai-open .zia-ai-svg:last-child {
+    transform: rotate(180deg);
   }
-  /* opening: the prompt bar rises into place as the sidebar arrives (28-dock.js), and the starting
-     screen's rows after it */
+  .zia-ai-composer {
+    transition:
+      border-color 0.2s,
+      box-shadow 0.25s;
+  }
+  .zia-ai-composer:focus-within {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
+      0 6px 22px color-mix(in srgb, var(--tint) 14%, transparent);
+  }
+  /* opening: the prompt box rises into place as the sidebar arrives (28-dock.js) */
   &.zia-ai-dock-in .zia-ai-foot {
-    animation: zia-ai-rise 0.44s var(--spring) 0.06s both;
+    animation: zia-ai-rise 0.24s var(--ease) both;
   }
 }
-

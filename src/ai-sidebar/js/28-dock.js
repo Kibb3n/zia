@@ -142,7 +142,7 @@
         (b) => late && b.close(),
         () => {}
       );
-      const bitmap = await Promise.race([drawing, new Promise((done) => setTimeout(done, 140))]);
+      const bitmap = await Promise.race([drawing, new Promise((done) => setTimeout(done, 90))]);
       if (!bitmap) {
         late = true;
         return null;
@@ -171,13 +171,13 @@
     } // closed again, or another tab's chat is showing
     dock.classList.remove("zia-ai-dock-out");
     const room = Math.max(0, was - (box?.getBoundingClientRect().width || was)) || 44;
-    const timing = { duration: 380, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)", fill: "both" };
+    const timing = { duration: 220, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)", fill: "both" };
     if (shot) {
       const cut = pageCut(box, left);
       a.shot = shot;
       box.parentNode.append(shot);
       a.page = shot.animate([{ clipPath: cut(0) }, { clipPath: cut(room) }], timing);
-      a.fade = shot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, delay: 240, easing: "ease-in-out", fill: "both" });
+      a.fade = shot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, delay: 140, easing: "ease-in-out", fill: "both" });
     }
     a.anim.cancel();
     const anim = panelsEl.animate(
@@ -200,7 +200,7 @@
       if (!dockAnim) {
         dock.classList.remove("zia-ai-dock-in");
       }
-    }, 640);
+    }, 340);
   }
   // The real chat slides out (no copy of it is made), then `hide` hides it. Reopening the same chat half-way turns the slide around;
   // switching to a tab whose own chat is open finishes it at once. wanted: whether the chat sliding out should be showing again.
@@ -227,7 +227,7 @@
     dock.classList.add("zia-ai-dock-anim", "zia-ai-dock-out");
     revealPageArea();
     const room = Math.max(0, (box?.getBoundingClientRect().width || 0) - was);
-    const timing = { duration: 320, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
+    const timing = { duration: 180, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
     const cut = pageCut(box, left);
     const page = room ? box.animate([{ clipPath: cut(Math.max(0, room - at)) }, { clipPath: cut(0) }], timing) : null;
     const anim = panelsEl.animate(
@@ -261,7 +261,7 @@
     }
     box.classList.add("zia-ai-revealing");
     clearTimeout(revealPageArea.t);
-    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 420);
+    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 280);
   }
   const closingDock = () => !!dockAnim?.out;
   // shows/hides the dock and applies the look settings (side, text size, colours, width)

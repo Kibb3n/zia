@@ -5,6 +5,7 @@
       openSheet("", body);
       sheetEl.dataset.onb = "1";
       sheetEl.classList.add("zia-ai-onb-sheet");
+      sheetEl.prepend(h("div", { className: "zia-ai-onb-aura" }));
       const dotsEl = h("div", { className: "zia-ai-onb-steps" }, ...[0, 1, 2, 3].map(() => h("i")));
       body.before(dotsEl); // outside the body, so the active dot can stretch smoothly from step to step
       let stage = 0;
@@ -484,7 +485,8 @@
                 openHeaderMenu();
               },
             },
-            icon("more")
+            icon("sidebar"),
+            icon("chevs")
           ),
           h(
             "button",
@@ -501,7 +503,7 @@
       logEl = h("div", { className: "zia-ai-log" });
       cardsEl = h("div", { className: "zia-ai-cards" });
       pillsEl = h("div", { className: "zia-ai-pills" });
-      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask about this page…" });
+      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask a question about this page..." });
       input.addEventListener("input", () => {
         autosize();
         updatePop();

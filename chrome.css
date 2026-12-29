@@ -619,20 +619,6 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
-  /* ...with Zia's glass on, a pane of it, as the essentials under it are: their fill and their
-     edge, the light under the pointer as it's pressed (27-liquid-glass.css) */
-  @media -moz-pref("zia.glass") {
-    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
-      background-color: var(--zia-essential-bg) !important;
-      box-shadow: var(--zia-glass-edge) !important;
-      transition: background-color 0.15s ease !important;
-    }
-
-    :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:is(:hover, [focused]):not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
-      background-color: color-mix(in srgb, currentColor 5%, var(--zia-essential-bg)) !important;
-    }
-  }
-
   /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
      under it) */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
@@ -644,9 +630,8 @@
     /* (Zen's 1px all round, and the fill's own inset, left it 2px shorter than a tab) */
     padding: 0 !important;
 
-    /* (a pixel in at each end, as the essentials under it are) */
     & > .urlbar-background {
-      inset: 0 1px !important;
+      inset: 0 !important;
       margin: 0 !important;
       border-width: 0 !important;
     }
@@ -712,35 +697,6 @@
       transform-origin: 50% 0 !important;
       animation: zia-urlbar-open 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
     }
-  }
-
-  /* ...in the sidebar, it grows out of the bar itself instead (growFromBar, zia.uc.js), the
-     results following it in from the top one */
-  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing]:not([zia-classic], [zen-floating-urlbar="true"]) > .urlbar-background {
-    animation: none !important;
-  }
-
-  :root[zen-single-toolbar="true"] #urlbar[breakout-extend][zia-pop-growing="true"]:not([zia-classic], [zen-floating-urlbar="true"]) {
-    & > .urlbar-background {
-      inset: var(--zia-pop-grow-top) var(--zia-pop-grow-right) calc(var(--zia-pop-grow-bottom) - var(--zia-pop-reach-bottom, 0px)) var(--zia-pop-grow-left) !important;
-    }
-
-    & .urlbarView-row,
-    & .search-one-offs {
-      animation: zia-pop-row-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-      animation-delay: calc(50ms + 22ms * var(--zia-pop-row, 0));
-    }
-
-    & .urlbarView-row:nth-child(2) { --zia-pop-row: 1; }
-    & .urlbarView-row:nth-child(3) { --zia-pop-row: 2; }
-    & .urlbarView-row:nth-child(4) { --zia-pop-row: 3; }
-    & .urlbarView-row:nth-child(5) { --zia-pop-row: 4; }
-    & .urlbarView-row:nth-child(n + 6) { --zia-pop-row: 5; }
-  }
-
-  @keyframes zia-pop-row-in {
-    from { opacity: 0; translate: 0 -8px; }
-    to { opacity: 1; translate: 0 0; }
   }
 
   @keyframes zia-urlbar-open {
@@ -2976,11 +2932,6 @@ zen-split-fake-tab {
   .tabbrowser-tab:not([zen-essential]) .tab-reset-pin-button::after {
     display: none !important;
   }
-
-  /* (nor the room it took, which left the name 7px right of the other tabs' names) */
-  .tabbrowser-tab:not([zen-essential]) .tab-reset-pin-button {
-    margin-inline-end: 1px !important;
-  }
 }
 
 .tabbrowser-tab:not([zen-essential]) > .tab-stack > .tab-background,
@@ -3211,8 +3162,6 @@ zen-split-fake-tab {
 :is(#tabs-newtab-button, #vertical-tabs-newtab-button) > .toolbarbutton-text {
   font-size: var(--zia-text-size) !important;
   font-weight: var(--zia-tab-weight) !important;
-  /* (its words in line with the tabs' names above it: Zen's 7.5px left them 2.5px short) */
-  padding-inline-start: 10px !important;
 }
 
 /* Zen 1.24's pill when the open tab is scrolled out of sight (it takes you back to it): one of
@@ -3300,27 +3249,6 @@ zen-split-fake-tab {
 
 #zen-sidebar-foot-buttons {
   margin-block: var(--zia-bottom-row-space) calc(var(--zia-bottom-row-space) - 4.5px) !important;
-}
-
-/* The sidebar's columns: the buttons at its foot under the tabs' icons and the top row's last
-   button (the Library's sat 5.5px left of the icons above it), and the space's icon and name
-   in line with the folders' and tabs' under them (1.5px left of theirs) */
-:root[zen-sidebar-expanded="true"]:not([zen-right-side="true"]) #zen-sidebar-foot-buttons {
-  padding-inline: 5.5px 1.5px !important;
-}
-
-:root[zen-sidebar-expanded="true"] zen-workspace .zen-current-workspace-indicator-stack:not(:has(> .zen-current-workspace-indicator-icon[no-icon])) {
-  translate: 0.5px 0;
-
-  & + .zen-current-workspace-indicator-name {
-    translate: 1.5px 0;
-  }
-}
-
-/* (with the address bar in the sidebar, the essentials as far under it as they are from each
-   other: 7px, where Zen's padding made it 11) */
-:root[zen-single-toolbar="true"][zen-sidebar-expanded="true"] .zen-essentials-container:not(:empty) {
-  padding-top: 2px !important;
 }
 
 /* (Zia's folder look; off: Zen's own, zia.folders.zia-look) */
@@ -9322,9 +9250,6 @@ zen-folder .tab-reset-button {
     --zia-lib-tile: var(--zia-essential-bg);
     --zia-lib-tile-hover: color-mix(in srgb, var(--zia-lib-ink) 8%, var(--zia-essential-bg));
     --zia-lib-field: rgba(0, 0, 0, 0.16);
-    /* (chips and small buttons with words: flat, as only what's raised is glass) */
-    --zia-lib-soft: color-mix(in srgb, var(--zia-lib-ink) 8%, transparent);
-    --zia-lib-soft-hover: color-mix(in srgb, var(--zia-lib-ink) 13%, transparent);
     --zia-dia-blue: rgb(10, 132, 255);
     --zen-library-pill-bg: var(--zia-lib-tile) !important;
     --zen-library-pill-hover-bg: var(--zia-lib-tile-hover) !important;
@@ -9482,43 +9407,22 @@ zen-folder .tab-reset-button {
       }
     }
 
-    & .zen-library-filter-done {
+    & :is(.zen-library-filter-button, .zen-library-filter-done) {
       position: relative;
-      border-radius: var(--zia-tab-radius) !important;
-      corner-shape: round !important;
-      background: var(--zia-lib-soft) !important;
+      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
+      corner-shape: var(--zia-squircle) !important;
+      /* (the glass edge, as on an essential) */
+      box-shadow: var(--zia-glass-edge) !important;
+      background: var(--zia-lib-tile) !important;
       font-weight: 500 !important;
 
       &:hover {
-        background: var(--zia-lib-soft-hover) !important;
+        background: var(--zia-lib-tile-hover) !important;
       }
     }
 
-    /* the buttons beside the search (New, Filter, Clear): only an icon each, so plain icon
-       buttons, as at the top of the sidebar. As glass tiles they stood out more than the field
-       they belong to. */
     & .zen-library-filter-button {
       height: 34px !important;
-      border-radius: var(--zia-tab-radius) !important;
-      corner-shape: round !important;
-      background-color: transparent !important;
-      box-shadow: none !important;
-
-      & img {
-        opacity: 0.7 !important;
-      }
-
-      &:hover {
-        background-color: var(--zia-tab-hover-bg) !important;
-      }
-
-      &:hover img {
-        opacity: 1 !important;
-      }
-
-      &:active img {
-        scale: 0.9;
-      }
     }
 
     /* "No boosts yet" and the other empty lists' notes at the tabs' text
@@ -9534,13 +9438,13 @@ zen-folder .tab-reset-button {
 
     & .zen-library-filter-chip {
       padding: 7px 12px !important;
-      border-radius: var(--zia-tab-radius) !important;
-      corner-shape: round !important;
-      box-shadow: none !important;
-      background: var(--zia-lib-soft) !important;
+      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
+      corner-shape: var(--zia-squircle) !important;
+      box-shadow: var(--zia-glass-edge) !important;
+      background: var(--zia-lib-tile) !important;
 
       &:hover {
-        background: var(--zia-lib-soft-hover) !important;
+        background: var(--zia-lib-tile-hover) !important;
       }
 
       &[active] {
@@ -9585,13 +9489,13 @@ zen-folder .tab-reset-button {
       padding: 7px 14px !important;
       font-size: var(--zia-text-size) !important;
       font-weight: 500 !important;
-      border-radius: var(--zia-tab-radius) !important;
-      corner-shape: round !important;
-      box-shadow: none !important;
-      background: var(--zia-lib-soft) !important;
+      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
+      corner-shape: var(--zia-squircle) !important;
+      box-shadow: var(--zia-glass-edge) !important;
+      background: var(--zia-lib-tile) !important;
 
       &:hover {
-        background: var(--zia-lib-soft-hover) !important;
+        background: var(--zia-lib-tile-hover) !important;
       }
 
       &.zen-library-routing-save {
@@ -10065,11 +9969,13 @@ zen-folder .tab-reset-button {
      placeholder was cut off: both are square icon buttons, named on hover */
   zen-library .zen-library-search-header :is(.zen-library-filter-button, .zia-library-clear) {
     flex: none !important;
-    /* (fixed, as the row stretched them and their borders added on) */
+    /* (square to the eye: a pixel wider than tall, as the glass edge's
+       light top and bottom and dark sides made a true square look taller;
+       and fixed, as the row stretched them and their borders added on) */
     box-sizing: border-box !important;
-    width: 34px !important;
-    min-width: 34px !important;
-    max-width: 34px !important;
+    width: 35px !important;
+    min-width: 35px !important;
+    max-width: 35px !important;
     height: 34px !important;
     min-height: 34px !important;
     max-height: 34px !important;
@@ -10756,68 +10662,82 @@ zen-workspace-creation {
     background-color: rgba(255, 255, 255, 0.2);
   }
 }
-/* Zia's glass, as macOS 27's and the Ardia browser's: its edge on essentials, the open tab,
-   the address bar in the sidebar, the hover cards, the split cards, the address pop-up, the sidebar flying out in
-   compact mode, the AI sidebar's prompt bar and the Library's chosen section (each in its own part, with
-   var(--zia-glass-edge)); and a light where they're pressed (zia.uc.js). Only what's raised has it:
-   rows, and buttons that are only an icon, are flat, and nothing glass sits on other glass.
+/* Zia's glass, as macOS Tahoe's: its edge on essentials, the hover
+   cards, the split cards, the address pop-up, the sidebar flying out in
+   compact mode and the Library's buttons (each in its own part, with
+   var(--zia-glass-edge)); and a light where they're pressed (zia.uc.js).
 
-   The edge, fitted to pictures of the two, pixel by pixel: a bright hairline along the top and
-   bottom (Tahoe's was half as bright), its light falling away into the fill over five pixels
-   (Tahoe's went in three); the faintest light down the sides, where Tahoe had a dark line; and
-   one thin dark line all the way round the outside, which sets it off from what's behind. The
-   lights are shadows nudged along one axis, so they follow the corner and thin out round it, and
-   are pulled back half a pixel (their negative spread) so none of them creeps down the sides. The
-   fill is thinner too, as the edge says where the glass is. */
+   The edge, measured pixel by pixel off Tahoe's toolbar buttons: a light
+   grey hairline along the top and bottom (the top a touch brighter), with
+   a soft glow under it fading into the fill over a few pixels; a dark
+   hairline down the sides; no shadow under it. Each is a shadow nudged
+   along one axis, which follows the corner and thins out round it; the
+   inset ones are pulled back half a pixel (their negative spread) so none
+   of their light creeps down the sides; and a faint line all the way
+   round carries the light and dark ones on round the corners, where they
+   would otherwise stop short. */
 :root {
   --zia-glass-edge-dark:
-    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.36),
-    inset 0 5px 5px -4px rgba(255, 255, 255, 0.12),
-    inset 0 -5px 5px -4px rgba(255, 255, 255, 0.1),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.05),
-    0 0 0.5px 0.5px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.29),
+    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.27),
+    inset 0 3px 2px -2px rgba(255, 255, 255, 0.11),
+    inset 0 -3px 2px -2px rgba(255, 255, 255, 0.085),
+    -0.5px 0 0.5px rgba(0, 0, 0, 0.5),
+    0.5px 0 0.5px rgba(0, 0, 0, 0.5),
+    0 0 0.5px 0.25px rgba(0, 0, 0, 0.25);
   --zia-glass-edge-light:
-    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.8),
-    inset 0 5px 5px -4px rgba(255, 255, 255, 0.4),
-    inset 0 -5px 5px -4px rgba(255, 255, 255, 0.3),
-    0 0 0.5px 0.5px rgba(0, 0, 0, 0.1);
+    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.7),
+    inset 0 3px 2px -2px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 2px -2px rgba(255, 255, 255, 0.22),
+    -0.5px 0 0.5px rgba(0, 0, 0, 0.14),
+    0.5px 0 0.5px rgba(0, 0, 0, 0.14),
+    0 0 0.5px 0.25px rgba(0, 0, 0, 0.06);
   --zia-glass-edge: var(--zia-glass-edge-dark);
-  /* the same with more light down the sides, for the find bar and the hover cards, which float
-     over anything and need their whole outline (light mode: a softer dark line) */
+  /* the same with a faint light line down the sides in place of the dark
+     ones (on the sides only, as they were, so the top and bottom stay as
+     bright as everywhere else), for the find bar and the hover cards,
+     whose dark sides went nowhere against a dark sidebar or page (light
+     mode: just softer dark sides) */
   --zia-glass-edge-lit-dark:
-    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.32),
-    inset 0 5px 5px -4px rgba(255, 255, 255, 0.1),
-    inset 0 -5px 5px -4px rgba(255, 255, 255, 0.08),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
-    0 0 0.5px 0.5px rgba(0, 0, 0, 0.3);
+    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.29),
+    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.27),
+    inset 0 3px 2px -2px rgba(255, 255, 255, 0.11),
+    inset 0 -3px 2px -2px rgba(255, 255, 255, 0.085),
+    -0.5px 0 0.5px rgba(255, 255, 255, 0.16),
+    0.5px 0 0.5px rgba(255, 255, 255, 0.16);
   --zia-glass-edge-soft-light:
-    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.8),
-    inset 0 5px 5px -4px rgba(255, 255, 255, 0.4),
-    inset 0 -5px 5px -4px rgba(255, 255, 255, 0.3),
-    0 0 0.5px 0.5px rgba(0, 0, 0, 0.07);
+    inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.7),
+    inset 0 3px 2px -2px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 2px -2px rgba(255, 255, 255, 0.22),
+    -0.5px 0 0.5px rgba(0, 0, 0, 0.08),
+    0.5px 0 0.5px rgba(0, 0, 0, 0.08),
+    0 0 0.5px 0.25px rgba(0, 0, 0, 0.04);
   --zia-glass-edge-lit: var(--zia-glass-edge-lit-dark);
-  /* a touch thicker (and softer), for the glass tile inside a selected essential, whose thin
-     edge got lost against its colour, and the glance card on an essential */
+  /* a touch thicker (and softer: dimmer lights, lighter dark sides), for
+     the glass tile inside a selected essential, whose thin edge got lost
+     against its colour, and the glance card on an essential */
   --zia-glass-edge-thick-dark:
-    inset 0 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.28),
-    inset 0 -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.24),
-    inset 0 6px 6px -5px rgba(255, 255, 255, 0.1),
-    inset 0 -6px 6px -5px rgba(255, 255, 255, 0.08),
-    0 0 0.5px 0.75px rgba(0, 0, 0, 0.24);
+    inset 0 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.21),
+    inset 0 -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.19),
+    inset 0 4px 2.5px -2.5px rgba(255, 255, 255, 0.075),
+    inset 0 -4px 2.5px -2.5px rgba(255, 255, 255, 0.06),
+    -1px 0 0.5px rgba(0, 0, 0, 0.4),
+    1px 0 0.5px rgba(0, 0, 0, 0.4),
+    0 0 0.5px 0.5px rgba(0, 0, 0, 0.2);
   --zia-glass-edge-thick-light:
-    inset 0 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.75),
-    inset 0 -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.6),
-    inset 0 6px 6px -5px rgba(255, 255, 255, 0.3),
-    inset 0 -6px 6px -5px rgba(255, 255, 255, 0.22),
-    0 0 0.5px 0.75px rgba(0, 0, 0, 0.09);
+    inset 0 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.66),
+    inset 0 -1.5px 0.5px -0.5px rgba(255, 255, 255, 0.52),
+    inset 0 4px 2.5px -2.5px rgba(255, 255, 255, 0.22),
+    inset 0 -4px 2.5px -2.5px rgba(255, 255, 255, 0.16),
+    -1px 0 0.5px rgba(0, 0, 0, 0.11),
+    1px 0 0.5px rgba(0, 0, 0, 0.11),
+    0 0 0.5px 0.5px rgba(0, 0, 0, 0.05);
   --zia-glass-edge-thick: var(--zia-glass-edge-thick-dark);
   --zia-glass-pop-lift: 0 16px 48px rgba(0, 0, 0, 0.5);
 
-  /* Pressed, light under the pointer, as on macOS's buttons: about a
+  /* Pressed, light under the pointer, as on Tahoe's buttons: about a
      seventh white right under it, falling away fast from there (the 30%
      midpoint) and then softly across the button to a faint wash, so it's
      clear where it's pressed even on a small tile; on in a couple of
@@ -10837,33 +10757,10 @@ zen-workspace-creation {
   --zia-glass-press-wash: rgba(255, 255, 255, 0.12);
 }
 
-/* The open tab, the one tab that's raised, is a pane of the glass too (its glow stays). The
-   other tabs, and the folders round them, have none: they're the sidebar's own surface, and an
-   edge on each would only be lines to read past. All light up where they're pressed. */
-@media -moz-pref("zia.glass") {
-  :root:not([zia-light]) {
-    --zia-essential-bg: rgba(255, 255, 255, 0.1);
-  }
-
-  :root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zen-glance-tab])[visuallyselected] > .tab-stack > .tab-background {
-    box-shadow:
-      var(--zia-glass-edge),
-      0 0 var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
-      0 calc(-1 * var(--zia-active-glow-reach)) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color),
-      0 var(--zia-active-glow-reach) var(--zia-active-glow-blur) var(--zia-active-glow-spread) var(--zia-active-glow-color) !important;
-
-    &::after {
-      display: none !important;
-    }
-  }
-}
-
-/* The press light (on a
+/* The press light (not on Clear, whose icon is its background picture; on a
    Library section not yet chosen, its hover tile) */
 :root:not(#zia-none) .tabbrowser-tab[zen-essential][zia-glass-press] > .tab-stack > .tab-background,
-:root:not(#zia-none) .tabbrowser-tab:not([zen-essential], [zia-into-empty])[zia-glass-press] > .tab-stack > .tab-background,
-:root:not(#zia-none) #urlbar[zia-glass-press] > .urlbar-background,
-:root:not(#zia-none) zen-library [zia-glass-press].zia-library-rail,
+:root:not(#zia-none) zen-library [zia-glass-press]:is(.zen-library-filter-button, .zen-library-filter-done, .zen-library-filter-chip, .zia-library-rail):not(.zia-library-clear),
 :root:not(#zia-none) zen-library .zen-library-tab[zia-glass-press]::before {
   background-image: radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;
 }
@@ -10888,18 +10785,26 @@ zen-workspace-creation {
     --zia-glass-edge-thick: 0 0 transparent;
   }
 
-  /* the fine shine round each essential (not the chosen one), as it was: a hairline
+  /* the fine shine round each essential (not the chosen one), the
+     Library's sliding tile and its Filter, Clear and Done, as it was: a hairline
      ring, brightest along the middle of each side, fading into the
      corners. Its outside is the squircle itself; its inside is cut by a
      mask of the same squircle a hairline in (each corner exact, two bars
      between, a pixel into the corners so no seam shows), as a plain
      content-box cut left the inside square, thick at each corner. */
-  .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background {
+  .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
+  zen-library .zia-library-rail {
     --zia-sq-r: calc(var(--zia-essential-radius) * var(--zia-squircle-grow));
   }
 
+  zen-library :is(.zen-library-filter-button, .zen-library-filter-done) {
+    --zia-sq-r: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow));
+  }
+
   :root:not(#zia-none) :is(
-    .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background
+    .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
+    zen-library .zia-library-rail,
+    zen-library :is(.zen-library-filter-button, .zen-library-filter-done)
   )::after {
     --zia-sq-hole: calc(var(--zia-sq-r) - var(--zia-shine-width));
     content: "" !important;
@@ -10924,12 +10829,6 @@ zen-workspace-creation {
 
   .tabbrowser-tab[zen-essential]:not([visuallyselected]) > .tab-stack > .tab-background {
     position: relative;
-  }
-
-  /* (the Library's sliding tile has a plain hairline: a ring drawn over it could come out a
-     different shape from the tile, which showed as two outlines) */
-  :root:not(#zia-none) zen-library .zia-library-rail {
-    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--zia-lib-ink) 16%, transparent);
   }
 
   /* the chosen essential's tile, with its icon's colour round it */
@@ -11738,17 +11637,4 @@ zen-workspace-creation {
   & tab-group[split-view-group] > .tab-group-container {
     --zia-active-glow-color: transparent !important;
   }
-}
-/* The AI sidebar's corners. Its own sheet (src/ai-sidebar/css) draws the
-   rest; this one rule is here because every corner in the window is set by
-   an !important one (00-variables.css), which only Zia's sheet can beat.
-   Each part of the sidebar with a squircle names it in --zia-ai-corner. */
-:root #zia-ai-dock,
-:root:not(#zia-none) #zia-ai-dock * {
-  corner-shape: var(--zia-ai-corner, round) !important;
-}
-
-/* its light where it's pressed (27-liquid-glass.css) */
-:root:not(#zia-none) #zia-ai-dock [zia-glass-press] {
-  background-image: radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;
 }

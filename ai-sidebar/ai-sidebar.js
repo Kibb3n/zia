@@ -175,7 +175,7 @@
     check: "M3.5 8.5l3 3 6-6.5",
     sidebar:
       "M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3zM9.5 3v10M11.4 6.2v3.6",
-    more: "M4.4 8a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0zM9.15 8a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0zM13.9 8a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0z",
+    chevs: "M5.5 6.3L8 3.8l2.5 2.5M5.5 9.7L8 12.2l2.5-2.5",
     camera:
       "M2 6.4A1.4 1.4 0 0 1 3.4 5h1.5l.9-1.5h4.4l.9 1.5h1.5A1.4 1.4 0 0 1 14 6.4v5.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 11.6zM8 10.6a2.1 2.1 0 1 0 0-4.2 2.1 2.1 0 0 0 0 4.2z",
     globe:
@@ -188,7 +188,7 @@
       "M8 3.6C7.2 2.8 5.4 2.9 5 4.3 3.8 4.4 3.1 5.7 3.6 6.8 2.7 7.6 2.9 9.2 4 9.7 4 11 5.3 11.8 6.4 11.3 6.9 12.2 7.6 12.5 8 12.4M8 3.6c.8-.8 2.6-.7 3 .7 1.2.1 1.9 1.4 1.4 2.5.9.8.7 2.4-.4 2.9 0 1.3-1.3 2.1-2.4 1.6-.5.9-1.2 1.2-1.6 1.1M8 3.6v8.8",
     block: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.1 4.1l7.8 7.8",
   };
-  const FILLED = new Set(["stop", "play", "pause", "more"]);
+  const FILLED = new Set(["stop", "play", "pause"]);
 
   // Provider logos in the setup guide: MIT-licensed artwork from LobeHub Icons (github.com/lobehub/lobe-icons). The marks belong to their owners.
   const LOGOS = {
@@ -1177,15 +1177,6 @@
       return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {
       return true;
-    }
-  };
-  // The orb a loading tab shows (28w-ai-sidebar.js), in the states it has there: "connecting", dots joining up, while it waits on the
-  // model, and "searching", the dotted globe, while it fetches or reads. null with Zia's Ultra effects off: the words shimmer alone.
-  const newOrb = (state, size) => {
-    try {
-      return window.ziaAiMotion?.orb(state, size) || null;
-    } catch {
-      return null;
     }
   };
   // a <details> that opens and closes smoothly instead of snapping (the thinking section)
@@ -11072,7 +11063,6 @@
       mode = "done",
       total = 0,
       pillKey = "",
-      pillOrb = null,
       sumKey = "";
     const fmt = (ms) => (ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) + "s";
     // after a few seconds the running step shows how long it has been going, so a slow model never looks hung
@@ -11084,17 +11074,9 @@
       active.time.textContent = ms >= 3000 ? fmt(ms) : "";
       pillTime.textContent = ms >= 4000 ? fmt(ms) : "";
     };
-    const orbState = (s) => {
-      if (s.quiet || s.dots || s.kind === "misc") {
-        return "connecting";
-      }
-      return s.ico === "memory" ? "weaving" : "searching";
-    };
     const paintPill = () => {
       const s = active;
       if (!s || s.state !== "active") {
-        pillOrb = null; // (out of the window, it stops by itself)
-        pill.replaceChildren();
         pill.hidden = true;
         pillKey = "";
         pillTime.textContent = "";
@@ -11117,20 +11099,11 @@
       const words = h("span", {
         className: "zia-ai-pill-text" + (first ? "" : " zia-ai-swap-in"),
         textContent: dots ? "Thinking" : s.pillText || s.label,
-      });
-      // One orb for as long as anything runs: it turns from one shape into the next with the step, rather than starting again.
-      // The words shimmer beside it, and the pages being read show their icons.
-      if (pillOrb?.canvas.isConnected) {
-        pillOrb.setState(orbState(s));
-      } else {
-        pillOrb = newOrb(orbState(s), 20);
-      }
-      const orb = pillOrb ? [pillOrb.canvas] : [];
-      if (dots || (orb.length && !favs.length)) {
-        pill.replaceChildren(...orb, words, pillTime);
+      }); // the one indicator: pulsing text
+      if (dots) {
+        pill.replaceChildren(words, pillTime);
       } else {
         pill.replaceChildren(
-          ...orb,
           favs.length
             ? h(
                 "span",
@@ -11182,11 +11155,7 @@
       refresh();
     };
     function mk(label, o) {
-      const ico = h(
-        "span",
-        { className: "zia-ai-step-ico" },
-        newOrb(orbState({ kind: "", ...o }), 16)?.canvas || h("i", { className: "zia-ai-spin" })
-      );
+      const ico = h("span", { className: "zia-ai-step-ico" }, h("i", { className: "zia-ai-spin" }));
       const text = h("span", { className: "zia-ai-step-text", textContent: label });
       const time = h("span", { className: "zia-ai-step-time" });
       const chips = h("div", { className: "zia-ai-step-chips" });
@@ -11503,7 +11472,7 @@
         (b) => late && b.close(),
         () => {}
       );
-      const bitmap = await Promise.race([drawing, new Promise((done) => setTimeout(done, 140))]);
+      const bitmap = await Promise.race([drawing, new Promise((done) => setTimeout(done, 90))]);
       if (!bitmap) {
         late = true;
         return null;
@@ -11532,13 +11501,13 @@
     } // closed again, or another tab's chat is showing
     dock.classList.remove("zia-ai-dock-out");
     const room = Math.max(0, was - (box?.getBoundingClientRect().width || was)) || 44;
-    const timing = { duration: 380, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)", fill: "both" };
+    const timing = { duration: 220, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)", fill: "both" };
     if (shot) {
       const cut = pageCut(box, left);
       a.shot = shot;
       box.parentNode.append(shot);
       a.page = shot.animate([{ clipPath: cut(0) }, { clipPath: cut(room) }], timing);
-      a.fade = shot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, delay: 240, easing: "ease-in-out", fill: "both" });
+      a.fade = shot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, delay: 140, easing: "ease-in-out", fill: "both" });
     }
     a.anim.cancel();
     const anim = panelsEl.animate(
@@ -11561,7 +11530,7 @@
       if (!dockAnim) {
         dock.classList.remove("zia-ai-dock-in");
       }
-    }, 640);
+    }, 340);
   }
   // The real chat slides out (no copy of it is made), then `hide` hides it. Reopening the same chat half-way turns the slide around;
   // switching to a tab whose own chat is open finishes it at once. wanted: whether the chat sliding out should be showing again.
@@ -11588,7 +11557,7 @@
     dock.classList.add("zia-ai-dock-anim", "zia-ai-dock-out");
     revealPageArea();
     const room = Math.max(0, (box?.getBoundingClientRect().width || 0) - was);
-    const timing = { duration: 320, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
+    const timing = { duration: 180, easing: "cubic-bezier(0.45, 0, 0.1, 1)", fill: "forwards" };
     const cut = pageCut(box, left);
     const page = room ? box.animate([{ clipPath: cut(Math.max(0, room - at)) }, { clipPath: cut(0) }], timing) : null;
     const anim = panelsEl.animate(
@@ -11622,7 +11591,7 @@
     }
     box.classList.add("zia-ai-revealing");
     clearTimeout(revealPageArea.t);
-    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 420);
+    revealPageArea.t = setTimeout(() => box.classList.remove("zia-ai-revealing"), 280);
   }
   const closingDock = () => !!dockAnim?.out;
   // shows/hides the dock and applies the look settings (side, text size, colours, width)
@@ -11772,9 +11741,7 @@
       thumb.append(icon(d.ico || "page"));
     }
     if (d.loading) {
-      const orb = newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin" });
-      orb.classList.add("zia-ai-card-spin");
-      thumb.append(orb);
+      thumb.append(h("i", { className: "zia-ai-spin zia-ai-card-spin" }));
     }
     el.append(
       thumb,
@@ -12113,33 +12080,17 @@
       }
       const pauseMode = busy && !hasNewContent();
       const mode = pauseMode ? "pause" : "send";
-      if (mode !== lastSendMode || !sendBtn.firstChild) {
-        const old = lastSendMode && motionOK() ? sendBtn.querySelector(".zia-ai-svg:not(.zia-ai-leaving)") : null;
+      sendBtn.replaceChildren(icon(mode));
+      if (mode !== lastSendMode) {
         lastSendMode = mode;
-        const now = icon(mode);
-        // As Zia's reload and stop turn into each other: one spins away to nothing, the other springs round into its place
-        if (old) {
-          const turn = mode === "pause" ? 1 : -1;
-          old.classList.add("zia-ai-leaving");
-          old.animate(
-            [
-              { rotate: "0deg", scale: 1, opacity: 1 },
-              { rotate: `${90 * turn}deg`, scale: 0, opacity: 0 },
-            ],
-            { duration: 120, easing: "ease-in", fill: "forwards" }
-          ).onfinish = () => old.remove();
-          now.animate(
-            [
-              { rotate: `${-90 * turn}deg`, scale: 0, opacity: 0, easing: "ease-out" },
-              { rotate: `${-60 * turn}deg`, scale: 0.35, opacity: 1, offset: 0.2, easing: "cubic-bezier(0.3, 1.35, 0.5, 1)" },
-              { rotate: "0deg", scale: 1, opacity: 1 },
-            ],
-            { duration: 240, delay: 90, fill: "backwards" }
-          );
-          sendBtn.append(now);
-        } else {
-          sendBtn.replaceChildren(now);
-        }
+        bump(
+          sendBtn.firstChild,
+          [
+            { opacity: 0, transform: "scale(0.6)" },
+            { opacity: 1, transform: "none" },
+          ],
+          200
+        );
       }
       const pausing = busy && stopped; // clicked, waiting for the answer to wind down
       sendBtn.classList.toggle("zia-ai-pausing", pausing);
@@ -12374,9 +12325,9 @@
       if (input) {
         input.placeholder =
           isVid() && hasPageContext
-            ? "Ask about this video…"
+            ? "Ask a question about this video..."
             : hasPageContext && pd
-              ? "Ask about this page…"
+              ? "Ask a question about this page..."
               : "Ask anything...";
       }
       updateSend();
@@ -12977,7 +12928,7 @@
           h(
             "div",
             { className: "zia-ai-pk-empty" },
-            newOrb("searching", 20)?.canvas || h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
+            h("i", { className: "zia-ai-spin zia-ai-pk-spin" }),
             "Looking through the page…"
           )
         );
@@ -18970,6 +18921,7 @@
       openSheet("", body);
       sheetEl.dataset.onb = "1";
       sheetEl.classList.add("zia-ai-onb-sheet");
+      sheetEl.prepend(h("div", { className: "zia-ai-onb-aura" }));
       const dotsEl = h("div", { className: "zia-ai-onb-steps" }, ...[0, 1, 2, 3].map(() => h("i")));
       body.before(dotsEl); // outside the body, so the active dot can stretch smoothly from step to step
       let stage = 0;
@@ -19449,7 +19401,8 @@
                 openHeaderMenu();
               },
             },
-            icon("more")
+            icon("sidebar"),
+            icon("chevs")
           ),
           h(
             "button",
@@ -19466,7 +19419,7 @@
       logEl = h("div", { className: "zia-ai-log" });
       cardsEl = h("div", { className: "zia-ai-cards" });
       pillsEl = h("div", { className: "zia-ai-pills" });
-      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask about this page…" });
+      input = h("textarea", { className: "zia-ai-input", rows: 1, placeholder: "Ask a question about this page..." });
       input.addEventListener("input", () => {
         autosize();
         updatePop();

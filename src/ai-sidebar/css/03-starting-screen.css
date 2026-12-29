@@ -29,46 +29,49 @@
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+    padding: 4px 2px 2px;
   }
   .zia-ai-empty-title {
-    font-size: calc(var(--zia-ai-fs, 14px) + 1px);
+    font-size: calc(var(--zia-ai-fs, 14px) + 3px);
     font-weight: 600;
-    animation: zia-ai-in 0.4s var(--spring) both;
+    letter-spacing: -0.01em;
+    animation: zia-ai-in 0.4s var(--ease) both;
   }
   .zia-ai-suggest {
     display: flex;
     flex-direction: column;
-    gap: var(--zia-tab-gap, 2px);
-    margin-inline: calc(-1 * var(--in));
+    align-items: flex-start;
+    gap: 6px;
   }
-  /* a row each, just as a tab is: its icon where a tab's is, no fill till the pointer's on it */
   .zia-ai-sugg {
     appearance: none;
     border: 0;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    height: var(--zia-tab-height, 34px);
-    padding: 0 var(--in);
-    border-radius: var(--r);
-    background-color: transparent;
+    gap: 8px;
+    max-width: 100%;
+    padding: 8px 14px 8px 11px;
+    border-radius: 999px;
+    background: var(--fill);
     color: var(--fg);
     font: inherit;
-    font-size: 13px;
     cursor: pointer;
-    animation: zia-ai-in 0.4s var(--spring) both;
-    transition: transform 0.32s var(--spring-icon);
+    animation: zia-ai-in 0.4s var(--ease) both;
+    transition:
+      background-color 0.15s,
+      transform 0.2s var(--ease);
   }
   .zia-ai-sugg:hover {
-    background-color: var(--hover);
+    background: color-mix(in srgb, var(--fg) 17%, transparent);
+    transform: translateX(2px);
   }
   .zia-ai-sugg:active {
-    transform: scale(0.985);
+    transform: scale(0.97);
   }
   .zia-ai-sugg .zia-ai-svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     color: var(--accent);
     flex: none;
   }
@@ -84,14 +87,14 @@
     width: min(280px, calc(100% - 20px));
     box-sizing: border-box;
     padding: 10px 12px;
-    border-radius: calc(14px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
-    background-color: var(--pop);
-    box-shadow: var(--edge-pop);
+    border-radius: 14px;
+    background: var(--pop);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
     cursor: pointer;
     font-size: 12.5px;
     line-height: 1.45;
-    animation: zia-ai-pop-card 0.18s var(--spring) both;
+    animation: zia-ai-pop-card 0.18s var(--ease) both;
   }
   .zia-ai-citecard-site {
     display: flex;
@@ -134,7 +137,7 @@
   }
   /* sources arrive one after another */
   .zia-ai-sources .zia-ai-src {
-    animation: zia-ai-in 0.32s var(--spring) both;
+    animation: zia-ai-in 0.32s var(--ease) both;
   }
   /* a loaded chat fades in as one piece, its messages don't each animate again */
   .zia-ai-noanim,
@@ -149,12 +152,11 @@
     gap: 6px;
     margin-top: 10px;
     padding: 7px 8px 7px 11px;
-    border-radius: calc(14px * var(--zia-squircle-grow, 1));
-    --zia-ai-corner: var(--zia-squircle);
+    border-radius: 14px;
     background: var(--soft);
     font-size: 12.5px;
     color: var(--mute);
-    animation: zia-ai-in 0.32s var(--spring) both;
+    animation: zia-ai-in 0.32s var(--ease) both;
   }
   .zia-ai-weboffer > .zia-ai-svg {
     width: 14px;
@@ -190,4 +192,3 @@
     background: color-mix(in srgb, var(--accent) 32%, transparent);
   }
 }
-

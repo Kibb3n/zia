@@ -238,11 +238,6 @@
   .tabbrowser-tab:not([zen-essential]) .tab-reset-pin-button::after {
     display: none !important;
   }
-
-  /* (nor the room it took, which left the name 7px right of the other tabs' names) */
-  .tabbrowser-tab:not([zen-essential]) .tab-reset-pin-button {
-    margin-inline-end: 1px !important;
-  }
 }
 
 .tabbrowser-tab:not([zen-essential]) > .tab-stack > .tab-background,
@@ -473,8 +468,6 @@
 :is(#tabs-newtab-button, #vertical-tabs-newtab-button) > .toolbarbutton-text {
   font-size: var(--zia-text-size) !important;
   font-weight: var(--zia-tab-weight) !important;
-  /* (its words in line with the tabs' names above it: Zen's 7.5px left them 2.5px short) */
-  padding-inline-start: 10px !important;
 }
 
 /* Zen 1.24's pill when the open tab is scrolled out of sight (it takes you back to it): one of
@@ -562,27 +555,6 @@
 
 #zen-sidebar-foot-buttons {
   margin-block: var(--zia-bottom-row-space) calc(var(--zia-bottom-row-space) - 4.5px) !important;
-}
-
-/* The sidebar's columns: the buttons at its foot under the tabs' icons and the top row's last
-   button (the Library's sat 5.5px left of the icons above it), and the space's icon and name
-   in line with the folders' and tabs' under them (1.5px left of theirs) */
-:root[zen-sidebar-expanded="true"]:not([zen-right-side="true"]) #zen-sidebar-foot-buttons {
-  padding-inline: 5.5px 1.5px !important;
-}
-
-:root[zen-sidebar-expanded="true"] zen-workspace .zen-current-workspace-indicator-stack:not(:has(> .zen-current-workspace-indicator-icon[no-icon])) {
-  translate: 0.5px 0;
-
-  & + .zen-current-workspace-indicator-name {
-    translate: 1.5px 0;
-  }
-}
-
-/* (with the address bar in the sidebar, the essentials as far under it as they are from each
-   other: 7px, where Zen's padding made it 11) */
-:root[zen-single-toolbar="true"][zen-sidebar-expanded="true"] .zen-essentials-container:not(:empty) {
-  padding-top: 2px !important;
 }
 
 /* (Zia's folder look; off: Zen's own, zia.folders.zia-look) */

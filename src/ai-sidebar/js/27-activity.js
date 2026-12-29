@@ -37,7 +37,6 @@
       mode = "done",
       total = 0,
       pillKey = "",
-      pillOrb = null,
       sumKey = "";
     const fmt = (ms) => (ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) + "s";
     // after a few seconds the running step shows how long it has been going, so a slow model never looks hung
@@ -49,17 +48,9 @@
       active.time.textContent = ms >= 3000 ? fmt(ms) : "";
       pillTime.textContent = ms >= 4000 ? fmt(ms) : "";
     };
-    const orbState = (s) => {
-      if (s.quiet || s.dots || s.kind === "misc") {
-        return "connecting";
-      }
-      return s.ico === "memory" ? "weaving" : "searching";
-    };
     const paintPill = () => {
       const s = active;
       if (!s || s.state !== "active") {
-        pillOrb = null; // (out of the window, it stops by itself)
-        pill.replaceChildren();
         pill.hidden = true;
         pillKey = "";
         pillTime.textContent = "";
@@ -82,20 +73,11 @@
       const words = h("span", {
         className: "zia-ai-pill-text" + (first ? "" : " zia-ai-swap-in"),
         textContent: dots ? "Thinking" : s.pillText || s.label,
-      });
-      // One orb for as long as anything runs: it turns from one shape into the next with the step, rather than starting again.
-      // The words shimmer beside it, and the pages being read show their icons.
-      if (pillOrb?.canvas.isConnected) {
-        pillOrb.setState(orbState(s));
-      } else {
-        pillOrb = newOrb(orbState(s), 20);
-      }
-      const orb = pillOrb ? [pillOrb.canvas] : [];
-      if (dots || (orb.length && !favs.length)) {
-        pill.replaceChildren(...orb, words, pillTime);
+      }); // the one indicator: pulsing text
+      if (dots) {
+        pill.replaceChildren(words, pillTime);
       } else {
         pill.replaceChildren(
-          ...orb,
           favs.length
             ? h(
                 "span",
@@ -147,11 +129,7 @@
       refresh();
     };
     function mk(label, o) {
-      const ico = h(
-        "span",
-        { className: "zia-ai-step-ico" },
-        newOrb(orbState({ kind: "", ...o }), 16)?.canvas || h("i", { className: "zia-ai-spin" })
-      );
+      const ico = h("span", { className: "zia-ai-step-ico" }, h("i", { className: "zia-ai-spin" }));
       const text = h("span", { className: "zia-ai-step-text", textContent: label });
       const time = h("span", { className: "zia-ai-step-time" });
       const chips = h("div", { className: "zia-ai-step-chips" });

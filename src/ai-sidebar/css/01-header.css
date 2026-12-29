@@ -1,15 +1,11 @@
 #zia-ai-dock {
-  /* header: new chat on the left; layout menu and close on the right. No title. As tall as the page's toolbar beside it, so the
-     two rows of buttons are level. */
+  /* header: new chat on the left; layout menu and close on the right. No title. */
   .zia-ai-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex: none;
-    height: var(--zia-toolbar-height, 40px);
-    box-sizing: border-box;
-    /* (the buttons' icons are 6px in from their edges) */
-    padding: 0 calc(var(--gut) + var(--in) - 6px);
+    padding: 14px 14px 6px 16px;
   }
   .zia-ai-head-left {
     display: flex;
@@ -21,29 +17,30 @@
   .zia-ai-head-right {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     flex: none;
   }
   .zia-ai-modelbtn {
     appearance: none;
     border: 0;
     background: transparent;
-    color: var(--fg);
+    color: var(--mute);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    height: 28px;
+    gap: 5px;
+    height: 34px;
     min-width: 0;
-    padding: 0 7px 0 9px;
-    border-radius: var(--r-s);
+    padding: 0 8px 0 10px;
+    border-radius: 12px;
     font-size: 13px;
-    font-weight: 500;
-    transition: background-color 0.15s;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
   }
   .zia-ai-modelbtn:hover,
   .zia-ai-modelbtn.zia-ai-open {
-    background: var(--hover);
+    background: var(--soft);
     color: var(--fg);
   }
   .zia-ai-modelname {
@@ -53,30 +50,28 @@
     max-width: 170px;
   }
   .zia-ai-modelbtn .zia-ai-svg {
-    width: 11px;
-    height: 11px;
+    width: 13px;
+    height: 13px;
     flex: none;
-    opacity: 0.6;
   }
   .zia-ai-icon {
     appearance: none;
     background: transparent;
     border: 0;
-    padding: 0;
     cursor: pointer;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--r-s);
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
     display: grid;
     place-items: center;
-    color: color-mix(in srgb, var(--fg) 78%, transparent);
+    color: var(--mute);
     transition:
       background-color 0.15s,
       color 0.15s,
-      transform 0.22s var(--spring-icon);
+      transform 0.15s var(--ease);
   }
   .zia-ai-icon:hover {
-    background: var(--hover);
+    background: var(--soft);
     color: var(--fg);
   }
   .zia-ai-icon:active {
@@ -87,7 +82,34 @@
     color: var(--accent);
   }
   .zia-ai-webbtn {
+    width: 34px;
+    height: 34px;
     flex: none;
+    border-radius: 50%;
+  }
+  .zia-ai-webbtn .zia-ai-svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.8;
+  }
+  .zia-ai-head .zia-ai-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+  }
+  .zia-ai-head .zia-ai-icon .zia-ai-svg {
+    width: 20px;
+    height: 20px;
+  }
+  .zia-ai-head .zia-ai-layout {
+    width: auto;
+    padding: 0 6px 0 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+  }
+  .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
+    width: 13px;
+    height: 13px;
   }
 }
-

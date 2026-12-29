@@ -1,62 +1,25 @@
-/* ---------- AI sidebar: its colours, taken from Zia's, and the dock itself. These parts build ai-sidebar/ai-sidebar.css, a
-   sheet of its own that is only loaded while the sidebar is on (28w-ai-sidebar.js). ---------- */
+/* ---------- AI sidebar: its colours and the dock itself, as they are in Zen AI Sidebar. These parts build
+   ai-sidebar/ai-sidebar.css, a sheet of its own that is only loaded while the sidebar is on (28w-ai-sidebar.js). ---------- */
 #zia-ai-dock {
-  /* Zia's own inks and fills (00-variables.css), so the sidebar sits in the window as the tabs do and turns light with a
-     light space. The space's colour is only for what's on or live. */
-  color-scheme: dark;
-  --fg: var(--zia-sidebar-ink, var(--toolbar-color, #f2f2f4));
+  /* Colours come from Zen's own tokens, so the sidebar follows every space (--zen-primary-color) and Zen's own
+     light/dark setting (light-dark). The fallbacks keep it neutral in plain Firefox. */
+  --fg: var(--toolbar-color, light-dark(#18181b, #f2f2f4));
+  --panel: var(--zen-main-browser-background, var(--toolbar-bgcolor, light-dark(#f3f3f5, #1b1b1d)));
+  --card: color-mix(in srgb, var(--fg) 9%, transparent);
+  --fill: color-mix(in srgb, var(--fg) 12%, transparent);
+  --pop: light-dark(color-mix(in srgb, var(--tint) 12%, #ffffff), color-mix(in srgb, var(--tint) 16%, #18191b));
   --tint: var(--zen-primary-color, #6b7cff);
-  /* (its hue at one lightness, so a space nearly black or white still gives a colour that reads) */
-  --accent: light-dark(oklch(from var(--tint) 0.52 min(c, 0.17) h), oklch(from var(--tint) 0.78 min(c, 0.12) h));
+  --accent: light-dark(color-mix(in srgb, var(--tint) 80%, black), color-mix(in srgb, var(--tint) 70%, white));
   --on-accent: light-dark(#ffffff, #101010);
   --danger: light-dark(#d93036, #ff7a7f);
-  --fill: var(--zia-essential-bg);
-  --fill-hover: color-mix(in srgb, var(--fg) 7%, var(--fill));
-  --hover: var(--zia-tab-hover-bg);
-  --card: color-mix(in srgb, var(--fg) 7%, transparent);
-  --soft: color-mix(in srgb, var(--fg) 6%, transparent);
-  --soft2: color-mix(in srgb, var(--fg) 11%, transparent);
-  --mute: color-mix(in srgb, var(--fg) 58%, transparent);
-  /* (not --zia-separator, which follows the site's colour, not the space's) */
   --line: color-mix(in srgb, var(--fg) 10%, transparent);
-  /* menus and cards over the chat: the same card as Zia's hover cards, with a little of the
-     space's colour in it (plain grey, it looked like a piece of another window) */
-  --pop: light-dark(oklch(from var(--tint) 0.975 min(c, 0.012) h), oklch(from var(--tint) 0.265 min(c, 0.045) h));
-  --panel: var(--zia-tab-card-bg);
-  /* The columns, as the tabs have in their sidebar. Whatever has an edge (the prompt bar, a row
-     lit under the pointer) is --gut in, as far from the page and the window as a tab is; and
-     every icon and line of text is --in further, so they all start on one line. */
-  --gut: max(2px, 8px - var(--zia-card-gap, 6px));
-  --in: 10px;
-  /* corners: a tab's, on rows and the prompt bar's parts, and a smaller one on small buttons.
-     (Cards and menus have Zia's squircle, each its own.) */
-  --r: var(--zia-tab-radius, 9.5px);
-  --r-s: 7px;
-  /* the open tab's own fill (over a folder's), for the prompt bar */
-  --field: light-dark(var(--zia-active-tab-bg, rgba(255, 255, 255, 0.78)), rgba(0, 0, 0, 0.3));
+  --soft: color-mix(in srgb, var(--fg) 5%, transparent);
+  --soft2: color-mix(in srgb, var(--fg) 9%, transparent);
+  --mute: color-mix(in srgb, var(--fg) 52%, transparent);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  /* Zia's own motion: cards, menus and rows come in as its hover cards do, a touch past their place and back; icons, chevrons
-     and pressed buttons spring as its icons do. --ease is for what only fades or changes height. */
-  --spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  --spring-icon: cubic-bezier(0.3, 1.4, 0.5, 1);
-  /* Zia's glass: its edge on whatever is raised, and the lift under what floats. With the glass off the edges are empty
-     (27b-glass-off.css), and a hairline draws them instead. */
-  --edge: var(--zia-glass-edge), var(--hair);
-  --edge-pop: var(--zia-glass-edge-lit), var(--hair), var(--zia-glass-pop-lift);
-  --hair: inset 0 0 0 0.5px color-mix(in srgb, var(--fg) 16%, transparent);
-  @media -moz-pref("zia.glass") {
-    --hair: 0 0 transparent;
-  }
-  :root[zia-light] & {
-    color-scheme: light;
-  }
   &[data-accent="neutral"] {
     --tint: light-dark(#5b6b86, #b8c4d9);
-  }
-  /* Every corner is round unless its rule names Zia's squircle (applied by 32-ai-sidebar.css, as Zia's own sheet has the
-     last word on corners) */
-  & * {
-    --zia-ai-corner: initial;
+    --panel: light-dark(#f4f4f5, #1a1a1c);
   }
   /* a real sidebar: an in-flow flex item next to the tab box, styled like Zen's own page card */
   /* The dock's height comes only from its row (align-self: stretch), never from its content. Without "contain: size" the
@@ -70,7 +33,7 @@
   max-height: 100%;
   align-self: stretch;
   contain: size;
-  margin-inline-start: var(--zia-card-gap, 6px);
+  margin-inline-start: var(--zen-element-separation, 8px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -86,18 +49,20 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
   border-radius: calc(var(--zen-native-inner-radius, 12px) / var(--zen-squircle-value, 1));
+  corner-shape: round;
   box-shadow: none;
   &[data-accent="neutral"],
   &.zia-ai-float {
     background: var(--panel);
-    box-shadow: var(--edge);
+    background-attachment: fixed;
+    box-shadow: var(--zen-big-shadow, 0 2px 10px rgba(0, 0, 0, 0.14));
   }
   &[hidden] {
     display: none;
   }
   &[data-side="left"] {
     margin-inline-start: 0;
-    margin-inline-end: var(--zia-card-gap, 6px);
+    margin-inline-end: var(--zen-element-separation, 8px);
   }
   &.zia-ai-float {
     position: fixed;
@@ -124,16 +89,16 @@
 
   .zia-ai-grip {
     position: absolute;
-    left: calc(-1 * var(--zia-card-gap, 6px) - 2px);
+    left: calc(-1 * var(--zen-element-separation, 8px) - 2px);
     top: 10px;
     bottom: 10px;
-    width: calc(var(--zia-card-gap, 6px) + 6px);
+    width: calc(var(--zen-element-separation, 8px) + 6px);
     cursor: col-resize;
     z-index: 6;
   }
   &[data-side="left"] .zia-ai-grip {
     left: auto;
-    right: calc(-1 * var(--zia-card-gap, 6px) - 2px);
+    right: calc(-1 * var(--zen-element-separation, 8px) - 2px);
   }
   .zia-ai-grip::after {
     content: "";
@@ -175,17 +140,12 @@
     font: inherit;
     color: inherit;
   }
-  /* (keyboard only: a click shows its press, not a ring) */
-  :is(button, a, [tabindex]):focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
-    outline-offset: 1px;
-  }
   .zia-ai-svg {
     width: 16px;
     height: 16px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.25;
+    stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
     flex: none;
@@ -195,4 +155,3 @@
     stroke: none;
   }
 }
-
