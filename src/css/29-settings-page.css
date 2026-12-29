@@ -235,14 +235,8 @@
     border-radius: calc(10px * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle);
     background: color-mix(in srgb, var(--zia-set-ink) 5%, transparent);
-    box-shadow: var(--zia-glass-edge);
+    box-shadow: inset 0 0 0 1px var(--zia-set-line);
     overflow: clip;
-  }
-
-  @media not -moz-pref("zia.glass") {
-    & .zia-set-group {
-      box-shadow: inset 0 0 0 1px var(--zia-set-line);
-    }
   }
 
   & .zia-set-row {
@@ -387,12 +381,12 @@
     padding: 0 16px;
     border-radius: calc(8px * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle);
-    background: var(--zia-essential-bg);
-    box-shadow: var(--zia-glass-edge);
+    background: color-mix(in srgb, var(--zia-set-ink) 9%, transparent);
+    box-shadow: inset 0 0 0 1px var(--zia-set-line);
     cursor: pointer;
 
     &:hover {
-      background: color-mix(in srgb, var(--zia-set-ink) 7%, var(--zia-essential-bg));
+      background: color-mix(in srgb, var(--zia-set-ink) 15%, transparent);
     }
   }
 

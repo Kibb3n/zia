@@ -495,13 +495,6 @@
     ]
   },
   {
-    "type": "checkbox",
-    "label": "Compact mode: hold Cmd/Ctrl for a second to bring the hidden sidebar out, till you let go",
-    "property": "zia.compact.hold-to-peek",
-    "defaultValue": true,
-    "since": "2.123.0"
-  },
-  {
     "type": "separator",
     "label": "Address bar and new tabs",
     "id": "zia-section-address"

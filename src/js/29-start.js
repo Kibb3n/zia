@@ -394,7 +394,6 @@
     safely("watchDownloadDialog", watchDownloadDialog);
     ifOn("icon-picker", "addIconPicker", addIconPicker);
     safely("watchCompactTopRow", watchCompactTopRow);
-    safely("watchHoldToPeek", watchHoldToPeek);
     safely("watchOldIcons", watchOldIcons);
     safely("watchNewFolders", watchNewFolders);
     safely("watchReopenedFolders", watchReopenedFolders);
