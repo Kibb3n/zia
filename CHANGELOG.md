@@ -109,6 +109,8 @@ Every release of Zia, newest first. The format follows
 
 - AI sidebar: a prompt of several lines keeps its height when the sidebar is closed and opened, or
   made wider or narrower, rather than showing its first line only.
+- Music player: no more faint line across the sidebar just above the card when there are more tabs
+  than fit. The last of them fade out there instead.
 
 ## [2.124.0] — 2026-12-29
 

@@ -1,3 +1,27 @@
+@property --zia-list-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* With more tabs below, Zen rules a line across the foot of the tab list, the sidebar's whole
+   width. Just above the player it read as a stray edge of the card's, wider than it and out of
+   line: while the player shows, the last of the list fades out instead */
+@media -moz-pref("zia.features.media-player") {
+  :root:has(#zen-media-controls-toolbar:not([hidden])) zen-workspace > arrowscrollbox[overflowing] {
+    mask-image: linear-gradient(to top, transparent, #000 var(--zia-list-fade));
+    transition: --zia-list-fade 0.15s;
+
+    &:not([scrolledtoend]) {
+      --zia-list-fade: 20px;
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
 @media -moz-pref("zia.features.media-player") {
 #zen-media-controls-toolbar {
   --zia-media-ease: var(--zen-media-stack-easing, cubic-bezier(0.25, 1, 0.5, 1));
