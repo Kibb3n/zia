@@ -68,6 +68,19 @@
     s?.addRef(text.slice(0, 8000));
   }
 
+  // a question typed in the address bar (Zia's "Chat" row), asked beside the page in front
+  function ask(text) {
+    if (stale() || !text) {
+      return;
+    }
+    animateDock = true;
+    try {
+      ensureSession()?.ask(text);
+    } finally {
+      animateDock = false;
+    }
+  }
+
   const onKey = (e) => {
     if (stale()) {
       return;

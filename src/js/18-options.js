@@ -18,13 +18,13 @@
     watchPrefs(URLBAR_POSITION_PREF, apply);
   }
 
-  // "Simpler pop-up": the address bar's list as short and plain as Dia's (02-address-bar.css
+  // The address bar's list is as short and plain as Dia's unless "Longer pop-up list" is on (18b-simple-pop-up.css
   // has its look). Zia's pop-up only, never Zen's own.
-  const SIMPLE_POP_UP_PREF = "zia.urlbar.simple";
+  const LONGER_POP_UP_PREF = "zia.urlbar.longer-list";
   const SIMPLE_POP_UP_ROWS = 6;
   const FIREFOX_POP_UP_ROWS = 10;
   const simplePopUp = () =>
-    Services.prefs.getBoolPref(SIMPLE_POP_UP_PREF, false) &&
+    !Services.prefs.getBoolPref(LONGER_POP_UP_PREF, false) &&
     Services.prefs.getBoolPref("zia.urlbar.dia-style", true) &&
     Services.prefs.getBoolPref("zia.urlbar.zia-look", true);
 
@@ -38,7 +38,7 @@
     "zia.split.drop-cards",
     "zia.page.rounding",
   ];
-  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", SIMPLE_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
+  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", LONGER_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
 
   function watchOptions() {
     const urlbar = gURLBar?.textbox || document.getElementById("urlbar");

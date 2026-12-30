@@ -818,11 +818,11 @@
   }
 }
 
-/* "Simpler Library": History and Downloads by name alone, in rows a tab tall, as Dia's lists
+/* The lists, unless "Longer Library lists" is on: History and Downloads by name alone, in rows a tab tall, as Dia's lists
    are, with room between the days. What's left out is in the row's tooltip, and a long day's
    older pages are behind "Show more" (28k-library.js). A download under way keeps its second
    line, for its progress. */
-@media -moz-pref("zia.library.simple") and (not -moz-pref("zia.library.zen-look")) {
+@media (not -moz-pref("zia.library.longer-lists")) and (not -moz-pref("zia.library.zen-look")) {
   zen-library :is(zen-library-history-section, zen-library-downloads-section) {
     & .zen-library-row:not([pending]) {
       box-sizing: border-box !important;
@@ -850,6 +850,124 @@
       /* (the row's buttons take its place) */
       &:is(:hover, [menu-open]) .zen-library-row-subtitle {
         display: none !important;
+      }
+    }
+  }
+
+  /* the search as Dia's own line to type in: no field drawn round it, larger, its glass and
+     words over the rows' icons and names */
+  zen-library .zen-library-search-top {
+    padding-bottom: 10px !important;
+  }
+
+  zen-library .zen-library-search-box {
+    height: 38px !important;
+    padding-inline: var(--zia-lib-row-pad, 10px) 4px !important;
+    gap: var(--zia-lib-icon-gap, 8px) !important;
+    background: none !important;
+    box-shadow: none !important;
+
+    & input {
+      font-size: 16px !important;
+    }
+
+    & img {
+      opacity: 0.9 !important;
+    }
+  }
+
+  /* the one Return opens, lit as in the address bar, its address beside it */
+  zen-library .zen-library-row[zia-picked] {
+    background: color-mix(in srgb, var(--zia-lib-ink) 17%, transparent) !important;
+  }
+
+  zen-library zen-library-history-section .zen-library-row[zia-picked]:not(:hover, [menu-open]) {
+    & .zen-library-row-subtitle {
+      display: block !important;
+      flex: 1 1 0 !important;
+      max-width: none !important;
+      min-width: 0;
+      margin: 0 !important;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: var(--zia-text-size) !important;
+
+      &::before {
+        content: "— ";
+      }
+    }
+
+    & .zen-library-visit-date {
+      display: none !important;
+    }
+  }
+
+  /* Boosts: a line each, the site's own icon and name (28k-library.js), one that's off faint */
+  zen-library zen-library-boosts-section {
+    & .zen-library-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--zia-tab-gap);
+    }
+
+    & .zen-library-boost-row {
+      box-sizing: border-box !important;
+      flex: none;
+      height: var(--zia-tab-height) !important;
+      margin: 0 !important;
+      padding: 0 calc((var(--zia-tab-height) - var(--zia-close-size)) / 2) 0 var(--zia-lib-row-pad, 10px) !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+    }
+
+    & .zen-library-boost-icon {
+      width: 16px !important;
+      height: 16px !important;
+
+      &::before {
+        display: none !important;
+      }
+
+      & img {
+        width: 16px !important;
+        height: 16px !important;
+        border-radius: 4px;
+      }
+    }
+
+    & .zen-library-row-text[zia-site] {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 0.4em !important;
+
+      &::before {
+        content: attr(zia-site);
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: var(--zia-text-size);
+        font-weight: var(--zia-tab-weight);
+      }
+
+      & .zen-library-row-subtitle {
+        display: none !important;
+      }
+    }
+
+    & .zen-library-boost-row:not([zia-named]) .zen-library-row-title {
+      display: none !important;
+    }
+
+    & .zen-library-boost-row[zia-named] .zen-library-row-title {
+      flex: 0 1 auto;
+      min-width: 0;
+      opacity: 0.55;
+
+      &::before {
+        content: "— ";
       }
     }
   }

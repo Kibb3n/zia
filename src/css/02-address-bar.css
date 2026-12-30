@@ -803,30 +803,6 @@
   }
 }
 
-/* "Simpler pop-up": each page by its title alone, as in Dia, its address coming beside it on
-   the row pointed at or picked, so two pages of one name can still be told apart. (Six rows
-   at most: 18-options.js.) */
-@media -moz-pref("zia.urlbar.simple") {
-  #urlbar[breakout-extend]:not([zia-classic]) {
-    & .urlbarView-row[has-url]:not(:hover, [selected]) {
-      & .urlbarView-url,
-      &:not([has-action]) .urlbarView-title-separator {
-        display: none !important;
-      }
-    }
-
-    & .urlbarView-tags {
-      display: none !important;
-    }
-
-    /* the tag on an open tab, words only */
-    & .urlbarView-row[type="switchtab"] .urlbarView-row-inner::after {
-      background-color: transparent;
-      padding-inline: 0;
-    }
-  }
-}
-
 /* Zen's own address bar: Zia's parts of it put away, Zen's back */
 @media not -moz-pref("zia.urlbar.zia-look") {
   #urlbar :is(#zia-url-title, #zia-url-plain, #zia-copy-link-button) {

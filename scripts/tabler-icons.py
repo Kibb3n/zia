@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "icons"
 # Icons Zia's own buttons use, kept as loose files so they show from the start
-UI_ICONS = ["pin", "pinned-off", "layout-columns", "paperclip", "check", "plus", "minus", "x", "search", "volume", "volume-off"]
+UI_ICONS = ["pin", "pinned-off", "layout-columns", "paperclip", "check", "plus", "minus", "x", "search", "corner-down-left", "volume", "volume-off"]
 
 
 def clean(svg, style):

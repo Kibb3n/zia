@@ -1370,30 +1370,6 @@
   }
 }
 
-/* "Simpler pop-up": each page by its title alone, as in Dia, its address coming beside it on
-   the row pointed at or picked, so two pages of one name can still be told apart. (Six rows
-   at most: 18-options.js.) */
-@media -moz-pref("zia.urlbar.simple") {
-  #urlbar[breakout-extend]:not([zia-classic]) {
-    & .urlbarView-row[has-url]:not(:hover, [selected]) {
-      & .urlbarView-url,
-      &:not([has-action]) .urlbarView-title-separator {
-        display: none !important;
-      }
-    }
-
-    & .urlbarView-tags {
-      display: none !important;
-    }
-
-    /* the tag on an open tab, words only */
-    & .urlbarView-row[type="switchtab"] .urlbarView-row-inner::after {
-      background-color: transparent;
-      padding-inline: 0;
-    }
-  }
-}
-
 /* Zen's own address bar: Zia's parts of it put away, Zen's back */
 @media not -moz-pref("zia.urlbar.zia-look") {
   #urlbar :is(#zia-url-title, #zia-url-plain, #zia-copy-link-button) {
@@ -7912,6 +7888,240 @@ zen-folder .tab-reset-button {
   background-color: rgba(255, 255, 255, 0.2) !important;
   opacity: 1;
 }
+/* The pop-up after Dia's command bar (measured), unless "Longer pop-up list" is on: a roomy line to type in, up to six rows
+   40px apart, each a page by its title alone, the picked one well lit, and a foot under them
+   with what Return will do (14b-pop-up-foot.js). A page's address comes beside its title on the
+   row pointed at or picked, so two pages of one name can still be told apart. (Six rows at
+   most: 18-options.js.) */
+@media -moz-pref("zia.urlbar.longer-list") {
+  .zia-pop-foot {
+    display: none !important;
+  }
+}
+
+@media not -moz-pref("zia.urlbar.longer-list") {
+  :root:not(#zia-none):not(#zia-none-2) #urlbar#urlbar[breakout-extend]:not([zia-classic]) {
+    --zia-pop-row-gap: 8px;
+    --zia-pop-radius: 22px;
+    --zia-pop-list-pad: 0px;
+
+    &[zen-floating-urlbar="true"] {
+      width: min(652px, 100vw / 1.5) !important;
+      min-width: 0 !important;
+    }
+
+    & .urlbar-input {
+      font-size: 16px !important;
+    }
+
+    & .urlbarView-row > .urlbarView-row-inner {
+      padding-inline: 14px !important;
+    }
+
+    & .urlbarView-row[type="switchtab"] > .urlbarView-row-inner {
+      padding-inline-end: 110px !important;
+    }
+
+    & .urlbarView-favicon {
+      margin-inline-end: 10px !important;
+    }
+
+    & .urlbarView-row[selected] {
+      background-color: light-dark(rgba(28, 28, 30, 0.11), rgba(255, 255, 255, 0.2)) !important;
+    }
+
+    & .urlbarView-row[has-url]:not(:hover, [selected]) {
+      & .urlbarView-url,
+      &:not([has-action]) .urlbarView-title-separator {
+        display: none !important;
+      }
+    }
+
+    & .urlbarView-tags {
+      display: none !important;
+    }
+
+    /* (the foot's button names the search engine of the row that's picked) */
+    & .urlbarView-row[type="search"][selected] :is(.urlbarView-action, .urlbarView-title-separator) {
+      visibility: hidden !important;
+    }
+
+    /* a search suggestion's own part in bold, after what's typed */
+    & .urlbarView-row[type^="search"]:not([type="search_engine"]) .urlbarView-title strong {
+      font-weight: 600 !important;
+    }
+
+    /* the glass and the like quieter than the words */
+    & .urlbarView-row:is([type^="search"], [dynamicType="ziaChat"]) .urlbarView-favicon {
+      -moz-context-properties: fill, fill-opacity, stroke;
+      fill: light-dark(rgb(28, 28, 30), white) !important;
+      fill-opacity: 0.6 !important;
+    }
+
+    /* the tag on an open tab, words only */
+    & .urlbarView-row[type="switchtab"] .urlbarView-row-inner::after {
+      background-color: transparent;
+      padding-inline: 0;
+      inset-inline-end: 14px;
+    }
+
+    /* the Chat row: what's typed, where it goes, and its keys at the end */
+    & .urlbarView-row[dynamicType="ziaChat"] {
+      & .urlbarView-row-inner {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+      }
+
+      & .urlbarView-title {
+        flex: 0 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    & :is(.urlbarView-dynamic-ziaChat-where, .urlbarView-dynamic-ziaChat-keys) {
+      flex: none;
+      font-size: var(--zia-text-size);
+      color: color-mix(in srgb, currentColor 58%, transparent);
+      margin-inline-start: 0.4em;
+    }
+
+    & .urlbarView-dynamic-ziaChat-keys {
+      margin-inline-start: auto;
+      padding-inline-start: 12px;
+      color: color-mix(in srgb, currentColor 34%, transparent);
+    }
+  }
+
+  .zia-pop-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 12px 14px 0 13.5px;
+    font-size: var(--zia-text-size);
+    color: inherit;
+
+    & button {
+      appearance: none;
+      box-sizing: border-box;
+      height: 32px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+      border-radius: 16px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: var(--zia-tab-weight);
+    }
+
+    & .zia-pop-add {
+      flex: none;
+      width: 32px;
+      background: url("chrome://sine/content/zia/icons/ui/plus.svg") center / 16px no-repeat;
+      -moz-context-properties: fill, fill-opacity;
+      fill: currentColor;
+      fill-opacity: 0.7;
+    }
+
+    & .zia-pop-folders {
+      display: flex;
+      flex: 1;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    & .zia-pop-folder {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 1 auto;
+      min-width: 64px;
+      max-width: 202px;
+      padding-inline: 9px;
+      border-style: dashed;
+      border-color: color-mix(in srgb, currentColor 24%, transparent);
+      color: color-mix(in srgb, currentColor 52%, transparent);
+    }
+
+    & .zia-pop-folder-name {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    & .zia-pop-stack {
+      display: flex;
+      flex: none;
+
+      & img {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        opacity: 0.75;
+        -moz-context-properties: fill;
+        fill: currentColor;
+      }
+
+      & img + img {
+        margin-inline-start: -7px;
+      }
+    }
+
+    & :is(.zia-pop-add, .zia-pop-folder):hover {
+      background-color: color-mix(in srgb, currentColor 8%, transparent);
+    }
+
+    & .zia-pop-folder:hover {
+      color: inherit;
+    }
+
+    & .zia-pop-go {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+      max-width: 180px;
+      margin-inline-start: auto;
+      padding-inline: 18px;
+      border: none;
+      background: color-mix(in srgb, var(--zen-primary-color, rgb(90, 160, 220)) 30%, white);
+      color: black;
+      font-weight: 500;
+
+      & > span:first-child {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      &:hover {
+        background: color-mix(in srgb, var(--zen-primary-color, rgb(90, 160, 220)) 40%, white);
+      }
+    }
+
+    & .zia-pop-return {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      background: url("chrome://sine/content/zia/icons/ui/corner-down-left.svg") center / contain no-repeat;
+      -moz-context-properties: fill, fill-opacity;
+      fill: currentColor;
+      fill-opacity: 0.55;
+    }
+  }
+
+  /* (at the bottom of the window the pop-up opens upwards, its line to type in under the
+     list already) */
+  :root[zia-urlbar-position="bottom"] .zia-pop-foot,
+  #urlbar[zia-classic] .zia-pop-foot {
+    display: none !important;
+  }
+}
 /* Back, forward and reload move like Dia's.
    Zen draws a toolbar button's hover square on the same element as its
    icon, so the icons here are left in place but see-through (keeping the
@@ -10104,11 +10314,11 @@ zen-folder .tab-reset-button {
   }
 }
 
-/* "Simpler Library": History and Downloads by name alone, in rows a tab tall, as Dia's lists
+/* The lists, unless "Longer Library lists" is on: History and Downloads by name alone, in rows a tab tall, as Dia's lists
    are, with room between the days. What's left out is in the row's tooltip, and a long day's
    older pages are behind "Show more" (28k-library.js). A download under way keeps its second
    line, for its progress. */
-@media -moz-pref("zia.library.simple") and (not -moz-pref("zia.library.zen-look")) {
+@media (not -moz-pref("zia.library.longer-lists")) and (not -moz-pref("zia.library.zen-look")) {
   zen-library :is(zen-library-history-section, zen-library-downloads-section) {
     & .zen-library-row:not([pending]) {
       box-sizing: border-box !important;
@@ -10136,6 +10346,124 @@ zen-folder .tab-reset-button {
       /* (the row's buttons take its place) */
       &:is(:hover, [menu-open]) .zen-library-row-subtitle {
         display: none !important;
+      }
+    }
+  }
+
+  /* the search as Dia's own line to type in: no field drawn round it, larger, its glass and
+     words over the rows' icons and names */
+  zen-library .zen-library-search-top {
+    padding-bottom: 10px !important;
+  }
+
+  zen-library .zen-library-search-box {
+    height: 38px !important;
+    padding-inline: var(--zia-lib-row-pad, 10px) 4px !important;
+    gap: var(--zia-lib-icon-gap, 8px) !important;
+    background: none !important;
+    box-shadow: none !important;
+
+    & input {
+      font-size: 16px !important;
+    }
+
+    & img {
+      opacity: 0.9 !important;
+    }
+  }
+
+  /* the one Return opens, lit as in the address bar, its address beside it */
+  zen-library .zen-library-row[zia-picked] {
+    background: color-mix(in srgb, var(--zia-lib-ink) 17%, transparent) !important;
+  }
+
+  zen-library zen-library-history-section .zen-library-row[zia-picked]:not(:hover, [menu-open]) {
+    & .zen-library-row-subtitle {
+      display: block !important;
+      flex: 1 1 0 !important;
+      max-width: none !important;
+      min-width: 0;
+      margin: 0 !important;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: var(--zia-text-size) !important;
+
+      &::before {
+        content: "— ";
+      }
+    }
+
+    & .zen-library-visit-date {
+      display: none !important;
+    }
+  }
+
+  /* Boosts: a line each, the site's own icon and name (28k-library.js), one that's off faint */
+  zen-library zen-library-boosts-section {
+    & .zen-library-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--zia-tab-gap);
+    }
+
+    & .zen-library-boost-row {
+      box-sizing: border-box !important;
+      flex: none;
+      height: var(--zia-tab-height) !important;
+      margin: 0 !important;
+      padding: 0 calc((var(--zia-tab-height) - var(--zia-close-size)) / 2) 0 var(--zia-lib-row-pad, 10px) !important;
+      border-radius: var(--zia-tab-radius) !important;
+      corner-shape: round !important;
+    }
+
+    & .zen-library-boost-icon {
+      width: 16px !important;
+      height: 16px !important;
+
+      &::before {
+        display: none !important;
+      }
+
+      & img {
+        width: 16px !important;
+        height: 16px !important;
+        border-radius: 4px;
+      }
+    }
+
+    & .zen-library-row-text[zia-site] {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 0.4em !important;
+
+      &::before {
+        content: attr(zia-site);
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: var(--zia-text-size);
+        font-weight: var(--zia-tab-weight);
+      }
+
+      & .zen-library-row-subtitle {
+        display: none !important;
+      }
+    }
+
+    & .zen-library-boost-row:not([zia-named]) .zen-library-row-title {
+      display: none !important;
+    }
+
+    & .zen-library-boost-row[zia-named] .zen-library-row-title {
+      flex: 0 1 auto;
+      min-width: 0;
+      opacity: 0.55;
+
+      &::before {
+        content: "— ";
       }
     }
   }

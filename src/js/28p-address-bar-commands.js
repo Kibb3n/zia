@@ -250,7 +250,7 @@
   // One window installs Zia's entries in the shared list (and the colour answer);
   // as it closes, another open window takes over, since functions made in a
   // closed window can't be run.
-  let colourProvider = null;
+  let ownProviders = null;
 
   function installAddressBarCommands(actions) {
     for (let i = actions.length - 1; i >= 0; i--) {
@@ -264,7 +264,7 @@
     }
     actions.push(...ZIA_ACTIONS);
     actions.ziaOwner = window;
-    colourProvider = registerColourAnswer();
+    ownProviders = registerOwnRows();
     matchCommandsStrictly();
   }
 
@@ -316,7 +316,9 @@
       unmatchCommandsStrictly();
       actions.ziaOwner = null;
       try {
-        colourProvider?.manager.unregisterProvider(colourProvider.provider);
+        for (const provider of ownProviders?.providers || []) {
+          ownProviders.manager.unregisterProvider(provider);
+        }
       } catch (err) {}
       for (const other of Services.wm.getEnumerator("navigator:browser")) {
         if (other !== window && other.ZiaCommands) {
@@ -365,7 +367,8 @@
     };
   }
 
-  function registerColourAnswer() {
+  // (and with it the simpler pop-up's Chat row, 14b-pop-up-foot.js)
+  function registerOwnRows() {
     let manager;
     let UrlbarProvider;
     let UrlbarResult;
@@ -439,6 +442,7 @@
     }
     const provider = new ProviderZiaColour();
     manager.registerProvider(provider);
-    return { manager, provider };
+    const chat = registerChatRow({ manager, UrlbarProvider, UrlbarResult, UrlbarShared });
+    return { manager, providers: [provider, chat] };
   }
 

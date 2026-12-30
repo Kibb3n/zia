@@ -6776,6 +6776,7 @@
   }
 
   const POP_BOTTOM_WANT = 8;
+  const POP_FOOT_WANT = 13.5;
   const POP_SCROLL_TRIM = 10;
   let popBottomTrim = null;
 
@@ -6800,12 +6801,15 @@
     const rows = urlbar.querySelectorAll(".urlbarView-row");
     // (the last row that shows: Firefox keeps rows it isn't using, hidden, at the end, and
     // measured by one of those, at nowhere, the pop-up was shrunk up past the last rows)
-    const last = [...rows].reverse().find((row) => row.getBoundingClientRect().height > 0);
+    // (or the simpler pop-up's foot, under them)
+    const foot = popUpFoot(urlbar);
+    const last = foot || [...rows].reverse().find((row) => row.getBoundingClientRect().height > 0);
     if (!view || !background || !last) {
       return;
     }
     popBottomTrim ??= parseFloat(getComputedStyle(urlbar).getPropertyValue("--zia-pop-bottom-trim")) || 0;
-    const scroller = [view, ...view.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 1);
+    // (a list that scrolls over the foot ends there, not at the pop-up's edge)
+    const scroller = !foot && [view, ...view.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 1);
     if (scroller) {
       root.setAttribute("zia-pop-scrolls", "true");
       // A list that scrolls is cut off at the pop-up's edge, and how far down
@@ -6837,7 +6841,7 @@
       return;
     }
     root.removeAttribute("zia-pop-scrolls");
-    const error = popUpBottom(background) - last.getBoundingClientRect().bottom - POP_BOTTOM_WANT;
+    const error = popUpBottom(background) - last.getBoundingClientRect().bottom - (foot ? POP_FOOT_WANT : POP_BOTTOM_WANT);
     if (Math.abs(error) > 0.3 && passesLeft > 0) {
       popBottomTrim += error * POP_STEP;
       urlbar.style.setProperty("--zia-pop-bottom-trim", `${popBottomTrim}px`);
@@ -6894,6 +6898,235 @@
     }
   }
 
+  // ---------- The pop-up's foot and Chat row, as in Dia's command bar
+  // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new things), the
+  // folders last used in this space, and a button that says what Return will do with the row
+  // picked. What's typed can go to the AI sidebar too, from a row of its own under the first, or
+  // with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
+  const POP_FOOT_FOLDERS = 2;
+  const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
+  const POP_MAC = Services.appinfo.OS === "Darwin";
+
+  // the foot, when it's showing
+  function popUpFoot(urlbar) {
+    const foot = urlbar.querySelector(".zia-pop-foot");
+    return foot?.getBoundingClientRect().height ? foot : null;
+  }
+
+  // What Return does with a result, in a word
+  function returnWord(result) {
+    if (!result) {
+      return defaultEngineName() || "Search";
+    }
+    const { payload } = result;
+    if (payload.dynamicType === "ziaChat") {
+      return "Chat";
+    }
+    if (payload.dynamicType === "ziaColour" || payload.dynamicType === "calculator" || payload.dynamicType === "unitConversion") {
+      return "Copy";
+    }
+    if (payload.zenAction) {
+      return payload.prettyName === "Easel" ? "Open" : "Run";
+    }
+    if (payload.engine) {
+      return payload.engine;
+    }
+    const type = gURLBar.view.selectedElement?.closest(".urlbarView-row")?.getAttribute("type");
+    return type === "switchtab" ? "Switch" : "Open";
+  }
+
+  // The space's folders and tab groups, the one used last first
+  function recentFolders() {
+    const space = window.gZenWorkspaces?.activeWorkspaceElement;
+    return [...(space?.querySelectorAll("zen-folder, tab-group:not([split-view-group])") || [])]
+      .map((folder) => ({
+        name: folder.label || folder.name || "",
+        tabs: [...folder.querySelectorAll(".tabbrowser-tab:not([zen-empty-tab], [zen-glance-tab])")].sort((a, b) => b.lastAccessed - a.lastAccessed),
+      }))
+      .filter(({ name, tabs }) => name && tabs.length)
+      .sort((a, b) => b.tabs[0].lastAccessed - a.tabs[0].lastAccessed)
+      .slice(0, POP_FOOT_FOLDERS);
+  }
+
+  function closePopUp() {
+    gURLBar.view.close();
+    gURLBar.handleRevert?.();
+    gURLBar.blur();
+  }
+
+  function makePopUpFoot() {
+    const make = (tag, className, props = {}) => Object.assign(document.createElementNS(XHTML_NS, tag), { className, ...props });
+    const foot = make("div", "zia-pop-foot");
+
+    const add = make("button", "zia-pop-add", { title: "New…" });
+    add.setAttribute("aria-label", "New…");
+    add.addEventListener("click", (event) => {
+      const at = add.getBoundingClientRect();
+      const x = window.mozInnerScreenX + at.left;
+      const y = window.mozInnerScreenY + at.bottom + 6;
+      closePopUp();
+      document.getElementById("zenCreateNewPopup")?.openPopupAtScreen(x, y, false, event);
+    });
+
+    const folders = make("div", "zia-pop-folders");
+    const go = make("button", "zia-pop-go");
+    go.append(make("span", ""), make("span", "zia-pop-return"));
+    go.addEventListener("click", (event) => {
+      const picked = gURLBar.view.selectedElement;
+      if (picked) {
+        gURLBar.pickElement(picked, event);
+      } else {
+        gURLBar.handleCommand(event);
+      }
+    });
+
+    foot.append(add, folders, go);
+    for (const button of [add, go]) {
+      button.tabIndex = -1;
+    }
+    // (a press on the foot leaves the typing where it is: losing it closes the pop-up)
+    foot.addEventListener("mousedown", (event) => event.preventDefault());
+
+    foot.ziaFolders = () => {
+      folders.replaceChildren(
+        ...recentFolders().map(({ name, tabs }) => {
+          const chip = make("button", "zia-pop-folder", { title: name, tabIndex: -1 });
+          const icons = make("span", "zia-pop-stack");
+          for (const tab of tabs.slice(0, 3)) {
+            icons.append(make("img", "", { src: tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg", alt: "" }));
+          }
+          chip.append(icons, make("span", "zia-pop-folder-name", { textContent: name }));
+          chip.addEventListener("click", () => {
+            closePopUp();
+            if (tabs[0].isConnected) {
+              gBrowser.selectedTab = tabs[0];
+            }
+          });
+          return chip;
+        })
+      );
+    };
+    foot.ziaWord = () => {
+      const word = returnWord(gURLBar.view.selectedResult);
+      if (go.firstChild.textContent !== word) {
+        go.firstChild.textContent = word;
+      }
+    };
+    return foot;
+  }
+
+  function watchPopUpFoot() {
+    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
+    const results = document.getElementById("urlbar-results");
+    if (!urlbar || !results) {
+      return;
+    }
+    let foot = null;
+    const sync = () => {
+      if (!simplePopUp()) {
+        foot?.remove();
+        foot = null;
+        return;
+      }
+      if (!foot) {
+        foot = makePopUpFoot();
+        results.after(foot);
+      }
+    };
+    const refresh = () => foot && safely("pop-up foot", foot.ziaWord);
+    new MutationObserver(refresh).observe(results, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "type"] });
+    new MutationObserver(() => {
+      if (foot && urlbar.hasAttribute("breakout-extend")) {
+        safely("pop-up foot: folders", foot.ziaFolders);
+        refresh();
+      }
+    }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
+
+    // the Chat row's keys, whichever row is picked
+    urlbar.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Enter" || !event.ctrlKey || event.shiftKey || !(POP_MAC ? event.metaKey && !event.altKey : event.altKey && !event.metaKey)) {
+          return;
+        }
+        const row = results.querySelector('.urlbarView-row[dynamicType="ziaChat"]');
+        const chat = row?.getBoundingClientRect().height && (row.querySelector("[selectable]") || row);
+        if (chat) {
+          event.preventDefault();
+          event.stopPropagation();
+          gURLBar.pickElement(chat, event);
+        }
+      },
+      true
+    );
+    watchPrefs([LONGER_POP_UP_PREF, "zia.urlbar.dia-style", "zia.urlbar.zia-look"], sync);
+    sync();
+  }
+
+  // Something to ask rather than an address to go to
+  const looksLikeAddress = (text) => /^[a-z][a-z\d+.-]*:\S/i.test(text) || /^[^\s/]+\.[^\s/.]{2,}(?:[/:?#]\S*)?$/.test(text) || /^localhost\b/i.test(text);
+
+  // The Chat row: one shared by every window, like the colour answer (28p-address-bar-commands.js)
+  function registerChatRow({ manager, UrlbarProvider, UrlbarResult, UrlbarShared }) {
+    const existing = manager.getProvider("ProviderZiaChat");
+    if (existing) {
+      manager.unregisterProvider(existing);
+    }
+    class ProviderZiaChat extends UrlbarProvider {
+      get type() {
+        return UrlbarShared.PROVIDER_TYPE.PROFILE;
+      }
+
+      async isActive({ searchString, searchMode }) {
+        const text = (searchString || "").trim();
+        const win = Services.wm.getMostRecentWindow("navigator:browser");
+        return !!text && !searchMode && simplePopUp() && !looksLikeAddress(text) && !!win?.ziaAiSidebar?.canAsk?.();
+      }
+
+      getViewTemplate() {
+        return {
+          attributes: { selectable: true },
+          children: [
+            { name: "icon", tag: "img", classList: ["urlbarView-favicon"], attributes: { src: CHAT_ICON } },
+            { name: "asked", tag: "span", classList: ["urlbarView-title"] },
+            { name: "where", tag: "span" },
+            { name: "keys", tag: "span" },
+          ],
+        };
+      }
+
+      getViewUpdate(result) {
+        return {
+          asked: { textContent: result.payload.asked },
+          where: { textContent: "— Chat" },
+          keys: { textContent: POP_MAC ? "⌃⌘⏎" : "Ctrl+Alt+Enter" },
+        };
+      }
+
+      startQuery(queryContext, addCallback) {
+        addCallback(
+          this,
+          new UrlbarResult({
+            type: UrlbarShared.RESULT_TYPE.DYNAMIC,
+            source: UrlbarShared.RESULT_SOURCE.OTHER_LOCAL,
+            suggestedIndex: 1,
+            payload: { dynamicType: "ziaChat", asked: queryContext.searchString.trim() },
+          })
+        );
+      }
+
+      onEngagement(queryContext, controller, details) {
+        const win = details.element.documentGlobal || details.element.ownerGlobal;
+        const { asked } = details.result.payload;
+        // (once the pop-up has closed and handed the keyboard back)
+        win.setTimeout(() => win.ziaAiSidebar?.ask(asked));
+      }
+    }
+    const provider = new ProviderZiaChat();
+    manager.registerProvider(provider);
+    return provider;
+  }
   function applyZenDefaults() {
     const defaults = Services.prefs.getDefaultBranch("");
     const set = (name, value) => {
@@ -7014,6 +7247,9 @@
     } catch (err) {
       noteError("zen defaults: address bar look", err);
     }
+    // (2.128.0's "Simpler" settings: how Zia is now, with the longer lists the option)
+    Services.prefs.clearUserPref("zia.urlbar.simple");
+    Services.prefs.clearUserPref("zia.library.simple");
     // the ⋯ menu at the end of the toolbar, shown unless it's been switched off
     set("zia.toolbar.menu-button", true);
     set("zia.essentials.fill-row", false);
@@ -7573,13 +7809,13 @@
     watchPrefs(URLBAR_POSITION_PREF, apply);
   }
 
-  // "Simpler pop-up": the address bar's list as short and plain as Dia's (02-address-bar.css
+  // The address bar's list is as short and plain as Dia's unless "Longer pop-up list" is on (18b-simple-pop-up.css
   // has its look). Zia's pop-up only, never Zen's own.
-  const SIMPLE_POP_UP_PREF = "zia.urlbar.simple";
+  const LONGER_POP_UP_PREF = "zia.urlbar.longer-list";
   const SIMPLE_POP_UP_ROWS = 6;
   const FIREFOX_POP_UP_ROWS = 10;
   const simplePopUp = () =>
-    Services.prefs.getBoolPref(SIMPLE_POP_UP_PREF, false) &&
+    !Services.prefs.getBoolPref(LONGER_POP_UP_PREF, false) &&
     Services.prefs.getBoolPref("zia.urlbar.dia-style", true) &&
     Services.prefs.getBoolPref("zia.urlbar.zia-look", true);
 
@@ -7593,7 +7829,7 @@
     "zia.split.drop-cards",
     "zia.page.rounding",
   ];
-  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", SIMPLE_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
+  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", LONGER_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
 
   function watchOptions() {
     const urlbar = gURLBar?.textbox || document.getElementById("urlbar");
@@ -19263,11 +19499,11 @@
   }
 
   // ---------- The simpler Library: long days folded
-  // With "Simpler Library", a day's (or a site's) pages in History past the latest five wait
+  // Unless "Longer Library lists" is on, a day's (or a site's) pages in History past the latest five wait
   // behind "Show more" at its foot (24-library.css hides them while the group holds that
   // button and isn't unfolded). A search shows all it finds.
-  const LIBRARY_SIMPLE_PREF = "zia.library.simple";
-  const librarySimple = () => Services.prefs.getBoolPref(LIBRARY_SIMPLE_PREF, false) && !libraryZenLook();
+  const LONGER_LIBRARY_PREF = "zia.library.longer-lists";
+  const librarySimple = () => !Services.prefs.getBoolPref(LONGER_LIBRARY_PREF, false) && !libraryZenLook();
   const FOLDED_ROWS = 5;
 
   function foldLibraryDays(library) {
@@ -19332,6 +19568,96 @@
     const tip = parts.map((part) => row.querySelector(part)?.textContent.trim()).filter(Boolean).join("\n");
     if (row.getAttribute("title") !== tip) {
       row.setAttribute("title", tip);
+    }
+  }
+
+  // Boosts by their site, in one line each: Zen names every one "My Boost" till it's renamed, so
+  // the site leads and a name of your own follows it (both drawn by 24-library.css; the row's
+  // own words are Zen's to redraw), in the sites' order
+  function nameLibraryBoosts(library) {
+    const rows = [...library.querySelectorAll(".zen-library-boost-row")];
+    const on = librarySimple();
+    const sites = new Map();
+    for (const row of rows) {
+      const text = row.querySelector(".zen-library-row-text");
+      const site = row.querySelector(".zen-library-row-subtitle")?.textContent.trim().replace(/^www\./, "") || "";
+      const name = row.querySelector(".zen-library-row-title")?.textContent.trim() || "";
+      if (text && text.getAttribute("zia-site") !== (on ? site : null)) {
+        on ? text.setAttribute("zia-site", site) : text.removeAttribute("zia-site");
+      }
+      row.toggleAttribute("zia-named", on && !!name && name !== "My Boost");
+      sites.set(row, `${site} ${name}`);
+    }
+    rows.sort((a, b) => sites.get(a).localeCompare(sites.get(b))).forEach((row, i) => {
+      const order = on ? String(i) : "";
+      if (row.style.order !== order) {
+        row.style.order = order;
+      }
+    });
+  }
+
+  // While you search, the first thing found is picked, as in the address bar: the arrows move
+  // the pick, Return opens it
+  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section)";
+  const libraryRows = (section) =>
+    [...section.querySelectorAll(".zen-library-row")]
+      .filter((row) => row.getBoundingClientRect().height)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+
+  function pickLibraryRow(section, row) {
+    for (const old of section.querySelectorAll(".zen-library-row[zia-picked]")) {
+      if (old !== row) {
+        old.removeAttribute("zia-picked");
+      }
+    }
+    row?.setAttribute("zia-picked", "true");
+  }
+
+  function pickInLibrary(library) {
+    for (const section of library.querySelectorAll(LIBRARY_SEARCHED)) {
+      const query = librarySimple() ? section.searchQuery : "";
+      if (!query) {
+        pickLibraryRow(section, null);
+        section.ziaPickedFor = "";
+        continue;
+      }
+      // (a new search starts from the top again; more of the same one keeps the pick)
+      const picked = section.querySelector(".zen-library-row[zia-picked]");
+      if (!picked || section.ziaPickedFor !== query) {
+        pickLibraryRow(section, libraryRows(section)[0]);
+        section.ziaPickedFor = query;
+      }
+    }
+  }
+
+  function onLibraryKey(event) {
+    const box = event.target.closest?.(".zen-library-search-box");
+    const section = box?.closest(LIBRARY_SEARCHED);
+    if (!section || !librarySimple() || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+      return;
+    }
+    const picked = section.querySelector(".zen-library-row[zia-picked]");
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const rows = libraryRows(section);
+      const at = rows.indexOf(picked);
+      const next = rows[event.key === "ArrowDown" ? Math.min(at + 1, rows.length - 1) : Math.max(at - 1, 0)];
+      if (next) {
+        event.preventDefault();
+        pickLibraryRow(section, next);
+        next.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (event.key !== "Enter" || !picked) {
+      return;
+    }
+    event.preventDefault();
+    // (typed faster than Zen searches: the pick may still be the last search's, so one that
+    // doesn't have what's typed in it isn't opened)
+    const has = picked.textContent.toLowerCase();
+    const words = event.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.every((word) => has.includes(word))) {
+      picked.click();
     }
   }
 
@@ -19426,6 +19752,8 @@
       safely("library: space inks", () => inkLibrarySpaces(watched));
       safely("library: group icons", () => iconLibraryGroups(watched));
       safely("library: fold days", () => foldLibraryDays(watched));
+      safely("library: boosts", () => nameLibraryBoosts(watched));
+      safely("library: pick", () => pickInLibrary(watched));
       if (!records.every((record) => record.target.classList?.contains("zia-library-rail"))) {
         safely("library: rail", () => railLibrarySections(watched));
       }
@@ -19445,6 +19773,7 @@
       addButtons(library);
       safely("library: lift media", () => liftMediaUnderCursor(library));
       library.addEventListener("mouseover", tipLibraryRow);
+      library.addEventListener("keydown", onLibraryKey);
     };
     const toolbox = document.getElementById("navigator-toolbox");
     if (toolbox?.parentNode) {
@@ -19455,10 +19784,12 @@
     // (and before the downloads fan out above the Library button)
     document.getElementById("zen-library-button")?.addEventListener("mouseenter", () => safely("library: rows", matchLibraryRowsToTabs));
     safely("library: rows", matchLibraryRowsToTabs);
-    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LIBRARY_SIMPLE_PREF], () => {
+    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LONGER_LIBRARY_PREF], () => {
       if (watched) {
         addButtons(watched);
         safely("library: fold days", () => foldLibraryDays(watched));
+        safely("library: boosts", () => nameLibraryBoosts(watched));
+        safely("library: pick", () => pickInLibrary(watched));
         safely("library: rail", () => railLibrarySections(watched));
       }
     });
@@ -20364,7 +20695,7 @@
   // One window installs Zia's entries in the shared list (and the colour answer);
   // as it closes, another open window takes over, since functions made in a
   // closed window can't be run.
-  let colourProvider = null;
+  let ownProviders = null;
 
   function installAddressBarCommands(actions) {
     for (let i = actions.length - 1; i >= 0; i--) {
@@ -20378,7 +20709,7 @@
     }
     actions.push(...ZIA_ACTIONS);
     actions.ziaOwner = window;
-    colourProvider = registerColourAnswer();
+    ownProviders = registerOwnRows();
     matchCommandsStrictly();
   }
 
@@ -20430,7 +20761,9 @@
       unmatchCommandsStrictly();
       actions.ziaOwner = null;
       try {
-        colourProvider?.manager.unregisterProvider(colourProvider.provider);
+        for (const provider of ownProviders?.providers || []) {
+          ownProviders.manager.unregisterProvider(provider);
+        }
       } catch (err) {}
       for (const other of Services.wm.getEnumerator("navigator:browser")) {
         if (other !== window && other.ZiaCommands) {
@@ -20479,7 +20812,8 @@
     };
   }
 
-  function registerColourAnswer() {
+  // (and with it the simpler pop-up's Chat row, 14b-pop-up-foot.js)
+  function registerOwnRows() {
     let manager;
     let UrlbarProvider;
     let UrlbarResult;
@@ -20553,7 +20887,8 @@
     }
     const provider = new ProviderZiaColour();
     manager.registerProvider(provider);
-    return { manager, provider };
+    const chat = registerChatRow({ manager, UrlbarProvider, UrlbarResult, UrlbarShared });
+    return { manager, providers: [provider, chat] };
   }
 
   // The screenshot buttons as Zia's tiles: flat, a squircle, a hairline, lighter
@@ -23474,14 +23809,14 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.sidebar-panels.style": ["Zia-style panels", "Bookmarks, History and Synced Tabs."],
     "zia.sidebar-panels.beside": ["Panels beside the page", "Full height, as a second sidebar."],
     "zia.library.zen-look": ["Zen's Library look", "Off: Zia's."],
-    "zia.library.simple": ["Simpler Library", "History and Downloads in single lines. Each day shows its latest five pages, the rest a click away."],
+    "zia.library.longer-lists": ["Longer Library lists", "Every page of each day in History, with addresses, times and sizes under the names."],
     "zia.compact.sidebar-blur": ["See-through compact sidebar", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.compact.hide-toolbar": ["Hide toolbar with sidebar out", "In compact mode, while the sidebar is showing."],
     "zia.compact.toolbar-over-page": ["Toolbar over the page", "The hidden toolbar fades in over the page. Off: it opens in the gap above, as Zen's does."],
     "zia.compact.hold-to-peek": ["Hold Cmd/Ctrl for the sidebar", "In compact mode: held for half a second, the hidden sidebar comes out till you let go."],
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
-    "zia.urlbar.simple": ["Simpler pop-up", "Up to six suggestions, each just its title. The address shows as you point at one."],
+    "zia.urlbar.longer-list": ["Longer pop-up list", "Up to ten suggestions, each with its address, and no bar under them."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.urlbar.site-color": ["Site-coloured pop-up", "Takes the toolbar's colour as it opens."],
     "zia.urlbar.title-only": ["Title only", "Shows the page's title in the domain's colour until clicked."],
@@ -25410,6 +25745,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("watchTipCards", watchTipCards);
     safely("watchSidebarPanels", watchSidebarPanels);
     safely("watchTypedAddress", watchTypedAddress);
+    safely("watchPopUpFoot", watchPopUpFoot);
     safely("setupAddressBarCommands", setupAddressBarCommands);
     safely("guardAddressBarProviders", guardAddressBarProviders);
     safely("registerScrollActor", registerScrollActor);

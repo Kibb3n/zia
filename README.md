@@ -70,7 +70,9 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - As you type an address, the site's icon replaces the magnifying glass.
 - Open tabs are marked **Switch to tab**.
 - A paperclip copies the page's link.
-- **Simpler pop-up** in Settings cuts the list to six suggestions, each just its title, as Dia's is.
+- The list is short, as Dia's is: up to six suggestions, each just its title, with a bar under them. **Longer pop-up list** in Settings gives you up to ten, each with its address.
+- **Chat**, under what you type, asks the AI sidebar (⌃⌘⏎, or Ctrl+Alt+Enter).
+- The bar has + for new things, the folders you used last, and a button that says what Return will do.
 
 </details>
 
@@ -199,7 +201,7 @@ Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens 
 ### And more
 
 - **Bookmarks and History** as a second sidebar beside the page.
-- **The Library** drawn the way Zia draws the sidebar. **Simpler Library** in Settings puts History and Downloads in single lines, with long days folded.
+- **The Library** drawn the way Zia draws the sidebar. History, Downloads and Boosts are in single lines, with long days folded; **Longer Library lists** in Settings shows everything. In a search, the arrows and Return open what's found.
 - **The site panel** with reader view along its top. Press **Extensions** to fold them away.
 - **PDFs** in a cleaner viewer.
 - **Smart folders:** a model on your machine names new folders and picks their icons.
@@ -257,7 +259,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Zia-style panels | On |
 | Panels beside the page | On |
 | Zen's Library look | Off |
-| Simpler Library | Off |
+| Longer Library lists | Off |
 | See-through compact sidebar | On |
 | Hide toolbar with sidebar out | Off |
 | Toolbar over the page | Off |
@@ -265,7 +267,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | **Address bar and new tabs** | — |
 | Zia address bar | On |
 | Zia address pop-up | On |
-| Simpler pop-up | Off |
+| Longer pop-up list | Off |
 | See-through pop-up | On |
 | Site-coloured pop-up | Off |
 | Title only | Off |

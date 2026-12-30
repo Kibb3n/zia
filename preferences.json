@@ -477,8 +477,8 @@
   },
   {
     "type": "checkbox",
-    "label": "A simpler Library: History and Downloads in single lines, each day's latest five pages with the rest a click away",
-    "property": "zia.library.simple",
+    "label": "Longer lists in the Library: every page of each day, with addresses, times and sizes (off: single lines, as Dia's)",
+    "property": "zia.library.longer-lists",
     "defaultValue": false,
     "conditions": [
       {
@@ -488,7 +488,7 @@
         }
       }
     ],
-    "since": "2.128.0"
+    "since": "2.129.0"
   },
   {
     "type": "checkbox",
@@ -550,8 +550,8 @@
   },
   {
     "type": "checkbox",
-    "label": "A simpler pop-up, as Dia's: up to six suggestions, each just its title (its address shows as you point at it)",
-    "property": "zia.urlbar.simple",
+    "label": "A longer list in the pop-up: up to ten suggestions, each with its address (off: up to six, as Dia's)",
+    "property": "zia.urlbar.longer-list",
     "defaultValue": false,
     "conditions": [
       {
@@ -561,7 +561,7 @@
         }
       }
     ],
-    "since": "2.128.0"
+    "since": "2.129.0"
   },
   {
     "type": "checkbox",

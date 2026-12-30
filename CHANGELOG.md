@@ -11,6 +11,22 @@ Every release of Zia, newest first. The format follows
 - Zia's settings in Sine have a search: the button beside Close, or Cmd/Ctrl+F. It finds a setting by
   its name, what it does or its section, and shows one whose parent setting is off too, fainter. Esc
   leaves the search.
+- The address bar's list has a Chat row under what you've typed, which asks the AI sidebar beside the
+  page you're on. Ctrl+Cmd+Return (Ctrl+Alt+Enter elsewhere) does the same from any row.
+- A bar under the list, as in Dia: + for new things, the two folders you used last in the space, and a
+  button that says what Return will do.
+- In the Library, a search picks out the first thing it finds: the arrows move the pick and Return
+  opens it.
+
+### Changed
+
+- The simpler address bar list and Library are how Zia looks now, and the longer lists are the
+  options: "Longer pop-up list" and "Longer Library lists" in Zia Settings, both off. They take the
+  place of "Simpler pop-up" and "Simpler Library".
+- The simpler address bar list is much closer to Dia's: its width, its spacing, a larger line to type
+  in, and a brighter picked row.
+- The Library's search is an open line to type in, as Dia's is, over its lists.
+- Boosts are in single lines too, each by its site, with its name beside it once you've given it one.
 
 ## [2.128.0] — 2026-12-30
 

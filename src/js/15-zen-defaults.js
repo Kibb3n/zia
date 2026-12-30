@@ -118,6 +118,9 @@
     } catch (err) {
       noteError("zen defaults: address bar look", err);
     }
+    // (2.128.0's "Simpler" settings: how Zia is now, with the longer lists the option)
+    Services.prefs.clearUserPref("zia.urlbar.simple");
+    Services.prefs.clearUserPref("zia.library.simple");
     // the ⋯ menu at the end of the toolbar, shown unless it's been switched off
     set("zia.toolbar.menu-button", true);
     set("zia.essentials.fill-row", false);

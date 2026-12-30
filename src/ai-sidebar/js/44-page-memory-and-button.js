@@ -345,6 +345,8 @@
 
   window.ziaAiSidebar = {
     toggle,
+    ask,
+    canAsk: () => tabHasPage(gBrowser.selectedTab),
     destroy() {
       for (const s of [...sessions.values()]) {
         s.close(true);

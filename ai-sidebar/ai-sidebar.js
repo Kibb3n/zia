@@ -21080,6 +21080,18 @@
       animateDock = false;
     }
 
+    // a question from outside the panel (Zia's address bar). Before the chat is set up, it waits in the box
+    function ask(text) {
+      if (!bool("setupdone", false) || activeModel().noModel) {
+        if (!input.value.trim()) {
+          input.value = text;
+          autosize();
+        }
+        return;
+      }
+      submit({ text });
+    }
+
     self = {
       open,
       sync,
@@ -21092,6 +21104,7 @@
       refreshModel,
       refreshMemory,
       addRef,
+      ask,
       startOnboarding: () => openOnboarding(),
       has: (t) => isMember(t),
       get src() {
@@ -21172,6 +21185,19 @@
     }
     const s = ensureSession();
     s?.addRef(text.slice(0, 8000));
+  }
+
+  // a question typed in the address bar (Zia's "Chat" row), asked beside the page in front
+  function ask(text) {
+    if (stale() || !text) {
+      return;
+    }
+    animateDock = true;
+    try {
+      ensureSession()?.ask(text);
+    } finally {
+      animateDock = false;
+    }
   }
 
   const onKey = (e) => {
@@ -21667,6 +21693,8 @@
 
   window.ziaAiSidebar = {
     toggle,
+    ask,
+    canAsk: () => tabHasPage(gBrowser.selectedTab),
     destroy() {
       for (const s of [...sessions.values()]) {
         s.close(true);

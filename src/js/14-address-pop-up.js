@@ -221,6 +221,7 @@
   }
 
   const POP_BOTTOM_WANT = 8;
+  const POP_FOOT_WANT = 13.5;
   const POP_SCROLL_TRIM = 10;
   let popBottomTrim = null;
 
@@ -245,12 +246,15 @@
     const rows = urlbar.querySelectorAll(".urlbarView-row");
     // (the last row that shows: Firefox keeps rows it isn't using, hidden, at the end, and
     // measured by one of those, at nowhere, the pop-up was shrunk up past the last rows)
-    const last = [...rows].reverse().find((row) => row.getBoundingClientRect().height > 0);
+    // (or the simpler pop-up's foot, under them)
+    const foot = popUpFoot(urlbar);
+    const last = foot || [...rows].reverse().find((row) => row.getBoundingClientRect().height > 0);
     if (!view || !background || !last) {
       return;
     }
     popBottomTrim ??= parseFloat(getComputedStyle(urlbar).getPropertyValue("--zia-pop-bottom-trim")) || 0;
-    const scroller = [view, ...view.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 1);
+    // (a list that scrolls over the foot ends there, not at the pop-up's edge)
+    const scroller = !foot && [view, ...view.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 1);
     if (scroller) {
       root.setAttribute("zia-pop-scrolls", "true");
       // A list that scrolls is cut off at the pop-up's edge, and how far down
@@ -282,7 +286,7 @@
       return;
     }
     root.removeAttribute("zia-pop-scrolls");
-    const error = popUpBottom(background) - last.getBoundingClientRect().bottom - POP_BOTTOM_WANT;
+    const error = popUpBottom(background) - last.getBoundingClientRect().bottom - (foot ? POP_FOOT_WANT : POP_BOTTOM_WANT);
     if (Math.abs(error) > 0.3 && passesLeft > 0) {
       popBottomTrim += error * POP_STEP;
       urlbar.style.setProperty("--zia-pop-bottom-trim", `${popBottomTrim}px`);

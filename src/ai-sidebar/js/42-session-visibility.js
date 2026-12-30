@@ -73,6 +73,18 @@
       animateDock = false;
     }
 
+    // a question from outside the panel (Zia's address bar). Before the chat is set up, it waits in the box
+    function ask(text) {
+      if (!bool("setupdone", false) || activeModel().noModel) {
+        if (!input.value.trim()) {
+          input.value = text;
+          autosize();
+        }
+        return;
+      }
+      submit({ text });
+    }
+
     self = {
       open,
       sync,
@@ -85,6 +97,7 @@
       refreshModel,
       refreshMemory,
       addRef,
+      ask,
       startOnboarding: () => openOnboarding(),
       has: (t) => isMember(t),
       get src() {

@@ -174,11 +174,11 @@
   }
 
   // ---------- The simpler Library: long days folded
-  // With "Simpler Library", a day's (or a site's) pages in History past the latest five wait
+  // Unless "Longer Library lists" is on, a day's (or a site's) pages in History past the latest five wait
   // behind "Show more" at its foot (24-library.css hides them while the group holds that
   // button and isn't unfolded). A search shows all it finds.
-  const LIBRARY_SIMPLE_PREF = "zia.library.simple";
-  const librarySimple = () => Services.prefs.getBoolPref(LIBRARY_SIMPLE_PREF, false) && !libraryZenLook();
+  const LONGER_LIBRARY_PREF = "zia.library.longer-lists";
+  const librarySimple = () => !Services.prefs.getBoolPref(LONGER_LIBRARY_PREF, false) && !libraryZenLook();
   const FOLDED_ROWS = 5;
 
   function foldLibraryDays(library) {
@@ -243,6 +243,96 @@
     const tip = parts.map((part) => row.querySelector(part)?.textContent.trim()).filter(Boolean).join("\n");
     if (row.getAttribute("title") !== tip) {
       row.setAttribute("title", tip);
+    }
+  }
+
+  // Boosts by their site, in one line each: Zen names every one "My Boost" till it's renamed, so
+  // the site leads and a name of your own follows it (both drawn by 24-library.css; the row's
+  // own words are Zen's to redraw), in the sites' order
+  function nameLibraryBoosts(library) {
+    const rows = [...library.querySelectorAll(".zen-library-boost-row")];
+    const on = librarySimple();
+    const sites = new Map();
+    for (const row of rows) {
+      const text = row.querySelector(".zen-library-row-text");
+      const site = row.querySelector(".zen-library-row-subtitle")?.textContent.trim().replace(/^www\./, "") || "";
+      const name = row.querySelector(".zen-library-row-title")?.textContent.trim() || "";
+      if (text && text.getAttribute("zia-site") !== (on ? site : null)) {
+        on ? text.setAttribute("zia-site", site) : text.removeAttribute("zia-site");
+      }
+      row.toggleAttribute("zia-named", on && !!name && name !== "My Boost");
+      sites.set(row, `${site} ${name}`);
+    }
+    rows.sort((a, b) => sites.get(a).localeCompare(sites.get(b))).forEach((row, i) => {
+      const order = on ? String(i) : "";
+      if (row.style.order !== order) {
+        row.style.order = order;
+      }
+    });
+  }
+
+  // While you search, the first thing found is picked, as in the address bar: the arrows move
+  // the pick, Return opens it
+  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section)";
+  const libraryRows = (section) =>
+    [...section.querySelectorAll(".zen-library-row")]
+      .filter((row) => row.getBoundingClientRect().height)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+
+  function pickLibraryRow(section, row) {
+    for (const old of section.querySelectorAll(".zen-library-row[zia-picked]")) {
+      if (old !== row) {
+        old.removeAttribute("zia-picked");
+      }
+    }
+    row?.setAttribute("zia-picked", "true");
+  }
+
+  function pickInLibrary(library) {
+    for (const section of library.querySelectorAll(LIBRARY_SEARCHED)) {
+      const query = librarySimple() ? section.searchQuery : "";
+      if (!query) {
+        pickLibraryRow(section, null);
+        section.ziaPickedFor = "";
+        continue;
+      }
+      // (a new search starts from the top again; more of the same one keeps the pick)
+      const picked = section.querySelector(".zen-library-row[zia-picked]");
+      if (!picked || section.ziaPickedFor !== query) {
+        pickLibraryRow(section, libraryRows(section)[0]);
+        section.ziaPickedFor = query;
+      }
+    }
+  }
+
+  function onLibraryKey(event) {
+    const box = event.target.closest?.(".zen-library-search-box");
+    const section = box?.closest(LIBRARY_SEARCHED);
+    if (!section || !librarySimple() || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+      return;
+    }
+    const picked = section.querySelector(".zen-library-row[zia-picked]");
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const rows = libraryRows(section);
+      const at = rows.indexOf(picked);
+      const next = rows[event.key === "ArrowDown" ? Math.min(at + 1, rows.length - 1) : Math.max(at - 1, 0)];
+      if (next) {
+        event.preventDefault();
+        pickLibraryRow(section, next);
+        next.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (event.key !== "Enter" || !picked) {
+      return;
+    }
+    event.preventDefault();
+    // (typed faster than Zen searches: the pick may still be the last search's, so one that
+    // doesn't have what's typed in it isn't opened)
+    const has = picked.textContent.toLowerCase();
+    const words = event.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.every((word) => has.includes(word))) {
+      picked.click();
     }
   }
 
@@ -337,6 +427,8 @@
       safely("library: space inks", () => inkLibrarySpaces(watched));
       safely("library: group icons", () => iconLibraryGroups(watched));
       safely("library: fold days", () => foldLibraryDays(watched));
+      safely("library: boosts", () => nameLibraryBoosts(watched));
+      safely("library: pick", () => pickInLibrary(watched));
       if (!records.every((record) => record.target.classList?.contains("zia-library-rail"))) {
         safely("library: rail", () => railLibrarySections(watched));
       }
@@ -356,6 +448,7 @@
       addButtons(library);
       safely("library: lift media", () => liftMediaUnderCursor(library));
       library.addEventListener("mouseover", tipLibraryRow);
+      library.addEventListener("keydown", onLibraryKey);
     };
     const toolbox = document.getElementById("navigator-toolbox");
     if (toolbox?.parentNode) {
@@ -366,10 +459,12 @@
     // (and before the downloads fan out above the Library button)
     document.getElementById("zen-library-button")?.addEventListener("mouseenter", () => safely("library: rows", matchLibraryRowsToTabs));
     safely("library: rows", matchLibraryRowsToTabs);
-    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LIBRARY_SIMPLE_PREF], () => {
+    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LONGER_LIBRARY_PREF], () => {
       if (watched) {
         addButtons(watched);
         safely("library: fold days", () => foldLibraryDays(watched));
+        safely("library: boosts", () => nameLibraryBoosts(watched));
+        safely("library: pick", () => pickInLibrary(watched));
         safely("library: rail", () => railLibrarySections(watched));
       }
     });
