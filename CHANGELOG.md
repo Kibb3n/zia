@@ -6,15 +6,6 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Dragging a box on an easel picks everything it touches. It picked only what was wholly inside it, so
-  a box across a few things did nothing.
-- That box can be started beside an easel's title too, where a drag did nothing. A click there still
-  edits the title.
-
-## [Unreleased]
-
 ### Changed
 
 - The bar under the address bar's list has buttons for what you're doing, in place of your folders.
@@ -25,6 +16,10 @@ Every release of Zia, newest first. The format follows
 ### Fixed
 
 - After the + under the address bar's list, the bar could open next time with what you'd typed in it.
+- Dragging a box on an easel picks everything it touches. It picked only what was wholly inside it, so
+  a box across a few things did nothing.
+- That box can be started beside an easel's title too, where a drag did nothing. A click there still
+  edits the title.
 
 ## [2.129.0] — 2026-12-30
 
