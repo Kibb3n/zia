@@ -557,6 +557,13 @@
   margin-block: var(--zia-bottom-row-space) calc(var(--zia-bottom-row-space) - 4.5px) !important;
 }
 
+/* With more tabs below, Zen rules a line across the foot of the tab list: the list runs 4px
+   nearer the buttons, as the line sat high above them. (Not while the player shows: it's
+   between the two then, and has no line) */
+:root[zen-sidebar-expanded="true"]:not(:has(#zen-media-controls-toolbar:not([hidden]))) #zen-sidebar-foot-buttons {
+  margin-block-start: calc(var(--zia-bottom-row-space) - 4px) !important;
+}
+
 /* (Zia's folder look; off: Zen's own, zia.folders.zia-look) */
 @media -moz-pref("zia.folders.zia-look") {
   :root[zen-sidebar-expanded="true"] zen-folder {
