@@ -10661,13 +10661,11 @@ zen-library {
   }
 }
 
-/* Chats, a section of Zia's own (28wb-chat-library.js): its button's icon, and the ones in its rows
-   in the Library's ink */
+/* Chats, a section of Zia's own (28wb-chat-library.js): its button's icon, a strip Zen plays
+   on a click as it does its own (scripts/library-sprites.py draws it), and the ones in its rows in
+   the Library's ink */
 [data-section="chats"] :is(.zen-library-tab-icon-image, .empty-state-icon-image) {
-  width: var(--zen-library-sprite-size) !important;
-  background: url("chrome://sine/content/zia/icons/chat.svg") center / 86% no-repeat !important;
-  fill: var(--zen-library-tab-icon-stroke) !important;
-  animation: none !important;
+  background-image: url("chrome://sine/content/zia/icons/chat-sprite.svg");
 }
 
 zia-library-chats .zen-library-row-icon {
@@ -12333,11 +12331,9 @@ zen-library .zia-easel-button {
 }
 
 /* ---------- the Library's Easels */
+/* (its button's icon is a strip Zen plays on a click, as it does its own: scripts/library-sprites.py) */
 [data-section="easels"] :is(.zen-library-tab-icon-image, .empty-state-icon-image) {
-  width: var(--zen-library-sprite-size) !important;
-  background: url("chrome://sine/content/zia/easel/icons/easel.svg") center / 90% no-repeat !important;
-  fill: var(--zen-library-tab-icon-stroke) !important;
-  animation: none !important;
+  background-image: url("chrome://sine/content/zia/easel/icons/easel-sprite.svg");
 }
 .zia-easel-grid {
   display: grid;
