@@ -428,7 +428,7 @@
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
-          webDown = false;
+          webDown = foundNothing = plainFact = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -768,7 +768,8 @@
             if (skipRouter) {
               return;
             }
-            const apple = provider() === "apple";
+            const apple = provider() === "apple",
+              noPage = full && (!searchPage || searchPage.none); // (a chat's later messages have an empty page rather than none)
             const cap = apple ? (effort() >= 2 ? 1100 : 780) : 3500;
             const pageLinks = [
               ...(searchPage?.links || []),
@@ -835,7 +836,9 @@
                     ? `Looking through ${pageLinks.length} links on this page`
                     : intent.wants
                       ? "Deciding what to open"
-                      : "Deciding whether to look anything up",
+                      : full
+                        ? "Working out what to search for"
+                        : "Deciding whether to look anything up",
                   { kind: "plan", dots: true, done: "Chose what to look at" }
                 );
                 const route = await planSearch(convo, searchPage, canWeb || intent.wants, signal, offer, canWeb);
@@ -849,14 +852,19 @@
                 } else if (route.query && canWeb) {
                   query = route.query;
                   alt = route.alt || "";
-                  step.done("Decided to search the web");
+                  if (full) {
+                    step.drop(); // (the search itself is the next step, and names what it looks for)
+                  } else {
+                    step.done("Decided to search the web");
+                  }
                 } // only with the globe on
                 else {
                   step.drop();
                 }
               }
               // like a chat: say what the page does (or doesn't) tell them, and that you're looking further, BEFORE going off to look
-              if (picks.length || query) {
+              // (not in a chat with no page: there's nothing to tell of yet, and the steps above already say what's being searched)
+              if (picks.length || (query && !full)) {
                 lead = (say || (picks.length ? "Let me look into that link." : "Let me look that up.")).trim();
                 await typeOut(lead);
                 newPhase();
@@ -982,7 +990,10 @@
                   pill: "Searching the web",
                 });
                 const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
-                await readSources(results, signal, cap, query, chips);
+                // what was typed is what's searched for, slips and all. The search engine sees past "frace"; the results are read for "france"
+                query = mendQuery(noPage ? pageWords(query) : query, results);
+                const keeps = apple && noPage ? { keep: 60000 } : {};
+                await readSources(results, signal, cap, query, chips, keeps);
                 // do the pages read actually talk about what was asked? if not, read the next results, then try one more wording
                 // Google's own answer box goes first as a source: for a quick fact it is often the whole answer
                 const box = found.answer
@@ -1008,7 +1019,7 @@
                   s2.set("Those pages don't cover it, reading more");
                   const more = results.filter((r) => !r.tried).slice(0, 3);
                   if (more.length) {
-                    await readSources(more, signal, cap, query);
+                    await readSources(more, signal, cap, query, null, keeps);
                   }
                   cov = evidenceCoverage(results, query);
                   if (thin(cov)) {
@@ -1020,7 +1031,7 @@
                         const have = new Set(results.map((r) => normUrl(r.url)));
                         const fresh = again.results.filter((r) => !have.has(normUrl(r.url))).slice(0, 3);
                         if (fresh.length) {
-                          await readSources(fresh, signal, cap, q3 + " " + query);
+                          await readSources(fresh, signal, cap, q3 + " " + query, null, keeps);
                           results.push(...fresh);
                           found.queries.push(q3);
                         }
@@ -1032,15 +1043,37 @@
                     }
                   }
                 }
+                // Nothing about it anywhere: the small model, given those pages all the same, tells you what they don't say ("the capital
+                // of France is not mentioned in the results") when it knows the answer. In a chat with no page it answers without them
+                if (apple && noPage && thin(cov)) {
+                  s2.done("Found nothing useful");
+                  foundNothing = true;
+                  return;
+                }
                 let used = chooseSources(results, query, askText, apple ? 3 : 5);
                 if (box && !used.includes(box)) {
                   used = [box, ...used].slice(0, apple ? 3 : 5);
                 }
-                if (apple && effort() >= 2) {
-                  await noteSources(used, askText, signal, s2);
+                if (apple && noPage) {
+                  // ("who is the prime minister": the line that names them says incumbent or current, not who)
+                  const who = /^\s*who(?:'s|’s|s| is| are)\b/i.test(askText) ? " current currently incumbent" : "";
+                  used.forEach((r) => sharpen(r, query + who, 800));
+                }
+                // (short of that, a page that shares some of the words is about something else, and the small model can't tell: asked how a
+                // hash map works, it told of Waze's map editor)
+                const whole = (r) => r === box || evidenceCoverage([r], query).best >= 0.99;
+                // (a short question in a chat, with a page that has all of it: that page's own words go to the model. Notes on three pages
+                // took the small model a quarter of a minute, and brought in figures nobody asked for)
+                plainFact = noPage && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
+                if (apple && plainFact && used.some(whole)) {
+                  used = used.filter(whole);
+                }
+                if (apple && effort() >= 2 && !plainFact) {
+                  // ("how many people live there" says nothing on its own: the query names the place)
+                  await noteSources(used, full && !sameQuery(askText, query) ? `${askText} (${query})` : askText, signal, s2);
                 }
                 s2.done(`Read ${used.filter((r) => r.evidence).length} results`);
-                webCtx = { text: webBlock(found.queries.join('" and "'), used, cap), sources: sourceTexts(used) };
+                webCtx = { text: webBlock(found.queries.join('" and "'), used, cap, false, noPage), sources: sourceTexts(used) };
                 searchInfo = {
                   query: found.queries.join(" · "),
                   sources: used.map((r) => ({ title: r.title, url: r.url, snippet: previewLine(r) })),
@@ -1063,7 +1096,11 @@
           const working = !direct && !handled && !prior,
             question = lastU?.content || pref("prompt", DEFAULT_PROMPT);
           const others = working ? attachedTo(lastU).filter(hasText) : [];
-          if (working && !puzzle) {
+          // (a sum and nothing else, in a chat: the small model has the result, and still read 17% out as seventy-seven)
+          if (working && full && isSum(askText)) {
+            direct = `${calcHints(askText).replace(/ = ([^;]+)/g, " = **$1**")}`;
+          }
+          if (working && !direct && !puzzle) {
             // sums and averages from a table on the page or in an attached sheet, done in code
             const before = [...convo]
               .slice(0, convo.lastIndexOf(lastU))
@@ -1138,8 +1175,14 @@
           }
           // the globe (web + links) or, without it, the links on the loaded page; the built-in search tool of Gemini/Claude only ever runs with the globe
           // (found in your memory, and the globe is off: the page's own links aren't what you meant)
+          // (nor is there anything on the web about what you read last week, or what your dog is called: it's in your memory)
+          const asked = new Set(ftokens(askText).filter((w) => !MEM_PLAIN.has(w)));
+          const inMemory =
+            full &&
+            (memHit || (MEM_MINE.test(askText) && memSent.some((f) => ftokens(f.text).some((w) => asked.has(w)))));
           const wantsSearch =
             !prior &&
+            !inMemory &&
             !direct &&
             !handled &&
             !(album && (await researchAlbum())) &&
@@ -1438,13 +1481,28 @@
                   if (acc.length > shown) {
                     paint();
                   }
-                  const fixed = await checkAndFix(
+                  // ("the prime minister is the prime minister": the pages didn't have it, and that's what to say)
+                  const asked = new Set(qterms(askText).map(wordStem));
+                  const empty =
+                    plainFact &&
+                    /^\s*(?:who|what|when|where|which)\b/i.test(askText) &&
+                    !/\d/.test(said.replace(/\[[\d, ]+\]/g, "")) &&
+                    qterms(said.replace(/\[[\d, ]+\]/g, "")).every((w) => asked.has(wordStem(w)));
+                  // (nor is a name that's in none of what it was given: "the prime minister is Liz Truss", from its own old knowledge)
+                  const given = `${reqNow.messages[0].content}`.toLowerCase();
+                  const invented =
+                    plainFact &&
+                    /^\s*(?:and\s+)?who\b/i.test(askText) &&
+                    [...said.matchAll(/(?<=\S\s+)\p{Lu}[\p{L}'’-]+/gu)].some((m) => !given.includes(m[0].replace(/['’]s$/, "").toLowerCase()));
+                  const fixed = empty || invented ? "I couldn't find that in the pages I read." : await checkAndFix(
                     reqNow,
                     said,
                     signal,
                     setStatus,
                     effort() >= 4 ? 2 : 1,
-                    JUDGING.test(askText)
+                    // (a short answer to a plain question is only checked in code, for names and figures that aren't in the sources: a
+                    // second look by the small model took longer than the answer, and "corrected" the right ones)
+                    JUDGING.test(askText) || plainFact
                   );
                   if (flow.active?.state === "active") {
                     flow.active.done();

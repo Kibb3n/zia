@@ -309,8 +309,14 @@
     "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
     "ACCURACY COMES FIRST. When you are given sources or attachments, base every factual claim on them. " +
     "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
-    "If they don't answer the question, say plainly what is missing instead of filling the gap, then say what you can. " +
+    "If the answer isn't in them, say so in a few words instead of filling the gap, and never say what else they leave out. " +
     "Answer every part of the question. Start with the answer itself. Say each thing once.";
+  // and there with nothing to go by but the question: no sources, no attachments
+  const APPLE_BARE_SYSTEM = APPLE_CHAT_SYSTEM.replace(
+    /ACCURACY COMES FIRST\..*?leave out\. /,
+    "Answer from what you know. You have no web page, source or document here, so never mention one. " +
+      "Never make up a fact, a name or a number: if you don't know, or it may have changed since you learned it, say so in a few words. "
+  );
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";

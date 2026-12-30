@@ -179,9 +179,9 @@
       !memFacts
         ? ""
         : apple
-          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. Use the rest only when it matters to the request, and don't mention it.`
+          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. The rest is only background: use it if the request depends on it, otherwise ignore it. Never mention it, and never say the user did, read or looked at something.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
-            "Always follow what they say about how the user wants to be answered or addressed. Use the others whenever they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
+            "Always follow what they say about how the user wants to be answered or addressed. The others are background: use one only when the answer depends on it (a vegetarian recipe, their own city for the weather), and otherwise answer as if you didn't have them. Don't bring them up, list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
     const memWork = () =>
       memPages ? " The pages from the user's memory listed above are material you can use too." : "";
     // Every request is rebuilt from scratch. Cloud/large models get real multi-turn history, with the page (as it is right now) in the
@@ -214,10 +214,14 @@
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
       // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
       // capital of Peru is)
-      const noWebShort =
-        "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
-      const webDownNote =
-        "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
+      const noWebShort = full
+        ? "\n\nNothing was looked up for this message, so never say you looked something up. If a good answer really needs current information from the web (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise."
+        : "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
+      const webDownNote = full
+        ? "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from what you know. If it's about something recent, or you aren't sure, say you couldn't look it up instead of guessing. Never give a score, a quote or anything else as if you had found it."
+        : "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
+      const foundNothingNote =
+        "\n\nYou searched the web for this and found nothing useful. If the answer is common knowledge you're certain of, just give it. If it's about something recent, or you aren't certain, say in a sentence that you couldn't find it, and don't guess.";
       // when a sentence was already said before researching, the answer carries on from it
       const leadNote = lead
         ? `\n\nYou have already started this reply by telling the user: “${lead}” Carry straight on from there with what you found. Don't repeat that sentence or greet them again.`
@@ -310,14 +314,23 @@
           };
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
+        // (in a chat with nothing to go by but the question, instructions about pages and material had the small model talk of a page
+        // that isn't there)
+        const bare =
+          full &&
+          !pageOn &&
+          !webCtx &&
+          !memPages &&
+          !attachedTo(lastU).length &&
+          (webDown || foundNothing || !convo.some((m) => m.role === "assistant" && m.webText));
         const system =
-          systemPrompt(full) +
+          systemPrompt(full, bare) +
           memNote(true) +
           leadNote +
-          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
+          (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
           (soft
-            ? "\n\nThis is an ordinary, harmless request about a web page the user is reading. If the page touches on sensitive subjects, stay factual and neutral and simply help with what was asked."
+            ? `\n\nThis is an ordinary, harmless request${pageOn ? " about a web page the user is reading" : ""}. If ${pageOn ? "the page" : "it"} touches on sensitive subjects, stay factual and neutral and simply help with what was asked.`
             : "");
         const calc = resuming ? "" : calcHints(req);
         const attached = attachedTo(lastU),
@@ -369,7 +382,8 @@
         // what was found on the web for the last answer is still there for a question about it ("how did they record it?")
         const lastSaid = upto.filter((m) => m.role === "assistant").at(-1),
           earlierWeb =
-            webCtx || resuming || soft || writing || !lastSaid?.webText
+            // (nor when this one was searched for and nothing came of it: "Germany isn't in the document", which was about France)
+            webCtx || resuming || soft || writing || (full && (webDown || foundNothing)) || !lastSaid?.webText
               ? ""
               : lastSaid.content + "\n" + lastSaid.webText;
         const pageText = !includePage
@@ -447,7 +461,12 @@
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
-                  : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
+                  : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
+                    ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
+                      `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
+                  : full && !pageOn && !docs.length
+                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't describe the results or mention a page: just answer.)"
+                    : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
         };
@@ -511,6 +530,7 @@
               ? null
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
+                    noPage: full && !pageOn,
                     base: [
                       pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
                       cameLine,

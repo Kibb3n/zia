@@ -23,7 +23,7 @@
         formats,
         manage,
         memory: memAsk,
-        web: (webOn && !(full && NO_LOOKUP.test(label || q))) || !!opts.web,
+        web: (webOn && !(full && nothingToLookUp(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
       };
     }

@@ -249,6 +249,7 @@
     /^(?:search|google|research|browse|look)\s+(?:(?:the\s+)?(?:web|internet|online)\s+)?(?:for|about|up|into)\b[:,]?\s*/i,
     /^(?:search|google)\s+(?:the\s+)?(?:web|internet|online)\s+/i,
     /^(?:find\s+out|find|look\s+up|check)\s+(?:about\s+|online\s+|out\s+)?/i,
+    /^explain\s+(?:to\s+me\s+)?(?=(?:how|what|why|the)\b)/i,
     /^(?:what|who|which)\s+(?:is|are|was|were)\s+(?:the\s+)?/i,
     /^(?:(?:what|who)['’]s|whats(?!\s+app\b))\s+(?:the\s+)?/i,
   ];
@@ -309,8 +310,12 @@
   // a year the model added by itself (it's told today's date): on a question time doesn't change, it only finds the wrong pages
   const TIMELY =
     /\b(?:latest|newest|new|current(?:ly)?|now|today|tonight|yesterday|tomorrow|recent(?:ly)?|upcoming|next|last|this (?:year|season|month|week)|news|price|prices|cost|costs|how much|cheap(?:est)?|deals?|release[ds]?|version|update[ds]?|scores?|standings|schedule|season|election|weather|best|top|when|still|yet)\b/i;
-  function dropGuessedYear(q, msg, known) {
-    if (TIMELY.test(msg) || TIMELY.test(q)) {
+  // strict: a chat with no page, where the year has to be asked for. "When did he die" isn't about this year, and "frank herbert death date
+  // 2026" had him die in it
+  const NOWISH =
+    /\b(?:latest|newest|current(?:ly)?|now|today|tonight|recent(?:ly)?|upcoming|next|this (?:year|season|month|week)|news|price|prices|weather|yet)\b/i;
+  function dropGuessedYear(q, msg, known, strict) {
+    if (strict ? NOWISH.test(msg) : TIMELY.test(msg) || TIMELY.test(q)) {
       return q;
     }
     const s = q
@@ -318,6 +323,42 @@
       .replace(/\s+/g, " ")
       .trim();
     return s || q;
+  }
+  // A slip in the question ("frace"), mended from the results the search engine found in spite of it: a word that's in none of them, when
+  // two of them have one that's a single letter away. Otherwise every page seemed to say nothing about it, and more were read for nothing.
+  function oneLetterOff(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1) {
+      return false;
+    }
+    let i = 0,
+      j = 0;
+    while (i < a.length && a[i] === b[i]) {
+      i++;
+    }
+    while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) {
+      j++;
+    }
+    const x = a.slice(i, a.length - j),
+      y = b.slice(i, b.length - j);
+    return (x.length <= 1 && y.length <= 1) || (x.length === 2 && x === y[1] + y[0]); // (or two letters swapped)
+  }
+  function mendQuery(q, results) {
+    const seen = new Map();
+    for (const r of results) {
+      for (const w of new Set(qterms(`${r.title} ${r.snippet || ""}`))) {
+        seen.set(w, (seen.get(w) || 0) + 1);
+      }
+    }
+    for (const w of qterms(q)) {
+      if (w.length < 4 || seen.has(w) || !/^\p{L}+$/u.test(w)) {
+        continue;
+      }
+      const meant = [...seen].filter(([x, n]) => n >= 2 && oneLetterOff(w, x)).sort((a, b) => b[1] - a[1])[0];
+      if (meant) {
+        q = q.replace(new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, "iu"), meant[0]);
+      }
+    }
+    return q;
   }
   // when the model gives no query, build one from the message (with the page's subject when the message only says "it"/"this")
   function fallbackQuery(msg, page) {
@@ -615,6 +656,42 @@
       }
     });
   }
+  // What a chat with no page gives the small model from each result: how the page opens, which is where most pages say what their subject
+  // is, then the passages about the question, without the empty headings and stubs in between. From loose passages alone it said the
+  // prime minister was "Home Secretary Shabana", and gave the film industry's jobs as Madrid's population.
+  function sharpen(r, query, cap) {
+    if (!r.whole) {
+      return;
+    }
+    const about = qterms(r.title);
+    const lead =
+      r.whole
+        .slice(0, 6000)
+        .split("\n")
+        .find((l) => l.length >= 90 && !/^[#\-•↑|]/.test(l) && about.some((w) => l.toLowerCase().includes(w))) || "";
+    const open = lead.length > 420 ? lead.slice(0, 420).replace(/\s+\S*$/, "") + "…" : lead;
+    const lines = focusText(r.whole, query, cap * 2)
+      .split("\n")
+      .filter((l) => l.trim() && l !== "…" && l !== lead && !/^↑|^\d+ \d+ "/.test(l) && (l.length >= 40 || /\d/.test(l)));
+    let rest = "";
+    // (the ones with most of the question in them first: they're in the page's order, and what doesn't fit is left out)
+    const sc = passageScores(lines, query);
+    const keep = new Set();
+    for (const i of lines.map((l, i) => i).sort((a, b) => sc[b] - sc[a])) {
+      if (open.length + rest.length + lines[i].length + 1 <= cap) {
+        rest += lines[i] + "\n";
+        keep.add(i);
+      }
+    }
+    const text = [open, ...lines.filter((l, i) => keep.has(i))].filter(Boolean).join("\n");
+    if (text.length > 80) {
+      r.text = text;
+      r.evidence = `${open}\n${r.evidence || ""}`;
+    }
+    delete r.whole;
+  }
+  // the words a page uses for what was asked, where the question's own would find something else
+  const pageWords = (q) => q.replace(/\bhow many people (?:live|are(?: there)?)\b(?: in\b)?/i, "population");
   const fmtDay = (iso) => {
     const d = new Date(iso + "T00:00:00");
     return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

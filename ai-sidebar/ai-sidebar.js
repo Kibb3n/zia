@@ -112,13 +112,18 @@
     " Never add anything else.";
   // The same in a chat with no page (43b-full-chat.js). It isn't asked for a sentence to say first: with no page to tell of, the small
   // model made one up ("the page says Paris is the capital"), and put its own answer in the query
+  // (the other rules' examples lean on a page too, so it has its own, mostly of follow-up questions)
   const QUERY_WRITER_CHAT =
-    "You write the web search query for a chat assistant. You are given the conversation so far and the user's latest message. There is no web page. " +
-    "Work out what the latest message asks for, using the conversation for what 'it', 'that', 'them', 'the second one', 'more' or 'what about X' refers to, and write the query that finds it. " +
-    "Never put your own answer or a guess at it in the query, and never add a year the user didn't mention unless they ask about something latest, current or new. " +
-    "Reply with exactly one line: SEARCH: followed by the query. " +
-    QUERY_RULES +
-    " Never add anything else.";
+    "You write the web search query for a chat assistant. You get the conversation so far and the user's latest message, which may be a short follow-up. " +
+    "Write what the user would have typed into a search engine to ask the latest message on its own. " +
+    "If it leans on the conversation ('it', 'there', 'and X?', 'what about X?'), put in the real name or carry the earlier question over to the new subject; otherwise use its own words and leave the earlier subject out. " +
+    "Keep names, numbers and versions. Never put an answer or a guess in the query, and add a year only when the user asks for something latest or current. 3 to 9 words, one topic, no full sentence.\n" +
+    "Examples:\n" +
+    "User: how tall is the eiffel tower / Latest: and big ben? -> SEARCH: big ben height\n" +
+    "User: best laptops for students / Latest: which has the longest battery? -> SEARCH: student laptop longest battery life\n" +
+    "User: who wrote dune / Assistant: Frank Herbert wrote Dune. / Latest: when did he die -> SEARCH: frank herbert death date\n" +
+    "User: how do i boil eggs / Latest: is node 24 lts yet -> SEARCH: node 24 lts release\n" +
+    "Reply with exactly one line: SEARCH: followed by the query. Nothing else.";
   // For models without a built-in search tool: one quick call decides whether (and what) to search
   const ROUTER_SYSTEM =
     "You help a browser assistant decide whether it must look further than the page the user is viewing to answer their latest message. " +
@@ -599,8 +604,14 @@
     "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
     "ACCURACY COMES FIRST. When you are given sources or attachments, base every factual claim on them. " +
     "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
-    "If they don't answer the question, say plainly what is missing instead of filling the gap, then say what you can. " +
+    "If the answer isn't in them, say so in a few words instead of filling the gap, and never say what else they leave out. " +
     "Answer every part of the question. Start with the answer itself. Say each thing once.";
+  // and there with nothing to go by but the question: no sources, no attachments
+  const APPLE_BARE_SYSTEM = APPLE_CHAT_SYSTEM.replace(
+    /ACCURACY COMES FIRST\..*?leave out\. /,
+    "Answer from what you know. You have no web page, source or document here, so never mention one. " +
+      "Never make up a fact, a name or a number: if you don't know, or it may have changed since you learned it, say so in a few words. "
+  );
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";
@@ -1162,10 +1173,24 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  const systemPrompt = (full = false) => {
+  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either
+  const systemPrompt = (full = false, bare = false) => {
     const apple = provider() === "apple";
-    let s = full ? (apple ? APPLE_CHAT_SYSTEM : CHAT_SYSTEM) : apple ? APPLE_SYSTEM : SYSTEM;
-    const style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
+    let s = full
+      ? apple
+        ? bare
+          ? APPLE_BARE_SYSTEM
+          : APPLE_CHAT_SYSTEM
+        : CHAT_SYSTEM
+      : apple
+        ? APPLE_SYSTEM
+        : SYSTEM;
+    let style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
+    if (full && apple && effort() > 1) {
+      style = APPLE_LENGTH; // (told to look through "the material", it says what "the material" lacks, to someone who gave it none)
+    } else if (full) {
+      style = style.replace("against the page and any sources", "against any sources");
+    }
     if (style) {
       s += "\n\n" + style;
     }
@@ -1911,10 +1936,32 @@
   // how you like to be answered ("keep it short", "call me Sam"): true of every question, so it's never the part left out
   const MEM_STYLE =
     /\b(?:answers?|repl(?:y|ies)|respon(?:d|ses?)|explain|explanations?|bullet points?|emojis?|jargon|metric|imperial|celsius|fahrenheit|call me|my name|pronouns)\b/i;
-  // the facts for the model: all of them when they fit, else how you like answers, those about the question and then the newest.
+  // Questions whose answer depends on who's asking: advice ("what can I cook with eggs?" wants to know you're vegetarian, though no word
+  // of it matches), and questions about yourself. For those, every fact may matter.
+  const MEM_ADVICE =
+    /\b(?:recommend\w*|suggest\w*|for me|about me|who am i|am i|(?:should|shall|can|could|do|would) i (?!use\b)(?:get|buy|cook|make|eat|drink|wear|watch|read|play|go|visit|do|try|need|like|choose|pick|learn|take|book|order|have)|help me (?:choose|pick|decide|plan|find)|(?:gift|present|meal|dinner|lunch|breakfast|recipe|holiday|trip|weekend) (?:ideas?|plans?)|ideas? for|plan (?:me|my|a|an|our)|what(?:'s|’s|s| is) my|do you know (?:my|where i|what i|who i))\b/i;
+  // a question about yourself and nothing else
+  const MEM_MINE = /^\s*(?:(?:what|who|when|where)(?:'s|’s|s| is| are| was) my|do you (?:know|remember) (?:my|where i|what i|who i)|who am i|where (?:do|did) i (?:live|work))\b/i;
+  // and where you live matters to these
+  const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
+  const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;
+  // The facts for the model: how you like answers, always; the rest only when the question gives a reason to. They used to go with every
+  // question whenever they fitted, and a small model told that you live in Leeds brings Leeds into an answer about France.
   // { text, list }
   function memFactsFor(d, q, room) {
-    const facts = d.facts;
+    let facts = d.facts;
+    if (facts.length && !MEM_ADVICE.test(q)) {
+      // (without the words that are in most facts and say nothing: "how many people live there" isn't about where you live)
+      const about = [...new Set(ftokens(q))].filter((w) => !MEM_PLAIN.has(w)),
+        sc = about.length
+          ? passageScores(
+              facts.map((f) => f.text),
+              about.join(" ")
+            )
+          : [],
+        place = MEM_PLACE_ASK.test(q);
+      facts = facts.filter((f, i) => MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)));
+    }
     if (!facts.length) {
       return { text: "", list: [] };
     }
@@ -1993,7 +2040,7 @@
   }
   // a question about something you saw before: Memory is searched for it without being asked
   const MEM_PAST =
-    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
+    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching)|visited|looked at|came across|bookmarked|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:i|we)\s+(?:read|saw|watched|viewed|found|opened|checked out|was on|were on)\b(?=.{0,80}\b(?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|threads?|tabs?|links?|listings?|blogs?|yesterday|last (?:night|week|month)|the other day|ago|earlier|this morning)\b)|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the|browsing) (?:browsing )?history\b(?! of\b)(?=.{0,20}$)|\bmy (?:browsing|memory|memories)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
   const MEM_QSTOP = new Set(
     "read reading saw seen watched watching looked looking visited visit browsed browsing found opened again remember recall remind yesterday today tonight earlier week month night ago days day before recently article page site website video post tab story thing something called name named back where when memory history".split(
       " "
@@ -2014,10 +2061,12 @@
     );
     // between pages that match as well, the one you spent longer on or came back to comes first
     const weight = (p) => 1 + Math.min(0.3, Math.log10(1 + (p.secs || 0) / 60) * 0.15 + ((p.n || 1) - 1) * 0.05);
+    // (and only those about as good as the best: a page that shares one word with the question isn't what you mean)
+    const best = Math.max(0, ...sc);
     return {
       when,
       pages: pages
-        .map((p, i) => ({ p, s: sc[i] * weight(p) }))
+        .map((p, i) => ({ p, s: sc[i] >= best * 0.5 ? sc[i] * weight(p) : 0 }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || b.p.last - a.p.last)
         .slice(0, n)
@@ -6459,6 +6508,7 @@
     /^(?:search|google|research|browse|look)\s+(?:(?:the\s+)?(?:web|internet|online)\s+)?(?:for|about|up|into)\b[:,]?\s*/i,
     /^(?:search|google)\s+(?:the\s+)?(?:web|internet|online)\s+/i,
     /^(?:find\s+out|find|look\s+up|check)\s+(?:about\s+|online\s+|out\s+)?/i,
+    /^explain\s+(?:to\s+me\s+)?(?=(?:how|what|why|the)\b)/i,
     /^(?:what|who|which)\s+(?:is|are|was|were)\s+(?:the\s+)?/i,
     /^(?:(?:what|who)['’]s|whats(?!\s+app\b))\s+(?:the\s+)?/i,
   ];
@@ -6519,8 +6569,12 @@
   // a year the model added by itself (it's told today's date): on a question time doesn't change, it only finds the wrong pages
   const TIMELY =
     /\b(?:latest|newest|new|current(?:ly)?|now|today|tonight|yesterday|tomorrow|recent(?:ly)?|upcoming|next|last|this (?:year|season|month|week)|news|price|prices|cost|costs|how much|cheap(?:est)?|deals?|release[ds]?|version|update[ds]?|scores?|standings|schedule|season|election|weather|best|top|when|still|yet)\b/i;
-  function dropGuessedYear(q, msg, known) {
-    if (TIMELY.test(msg) || TIMELY.test(q)) {
+  // strict: a chat with no page, where the year has to be asked for. "When did he die" isn't about this year, and "frank herbert death date
+  // 2026" had him die in it
+  const NOWISH =
+    /\b(?:latest|newest|current(?:ly)?|now|today|tonight|recent(?:ly)?|upcoming|next|this (?:year|season|month|week)|news|price|prices|weather|yet)\b/i;
+  function dropGuessedYear(q, msg, known, strict) {
+    if (strict ? NOWISH.test(msg) : TIMELY.test(msg) || TIMELY.test(q)) {
       return q;
     }
     const s = q
@@ -6528,6 +6582,42 @@
       .replace(/\s+/g, " ")
       .trim();
     return s || q;
+  }
+  // A slip in the question ("frace"), mended from the results the search engine found in spite of it: a word that's in none of them, when
+  // two of them have one that's a single letter away. Otherwise every page seemed to say nothing about it, and more were read for nothing.
+  function oneLetterOff(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1) {
+      return false;
+    }
+    let i = 0,
+      j = 0;
+    while (i < a.length && a[i] === b[i]) {
+      i++;
+    }
+    while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) {
+      j++;
+    }
+    const x = a.slice(i, a.length - j),
+      y = b.slice(i, b.length - j);
+    return (x.length <= 1 && y.length <= 1) || (x.length === 2 && x === y[1] + y[0]); // (or two letters swapped)
+  }
+  function mendQuery(q, results) {
+    const seen = new Map();
+    for (const r of results) {
+      for (const w of new Set(qterms(`${r.title} ${r.snippet || ""}`))) {
+        seen.set(w, (seen.get(w) || 0) + 1);
+      }
+    }
+    for (const w of qterms(q)) {
+      if (w.length < 4 || seen.has(w) || !/^\p{L}+$/u.test(w)) {
+        continue;
+      }
+      const meant = [...seen].filter(([x, n]) => n >= 2 && oneLetterOff(w, x)).sort((a, b) => b[1] - a[1])[0];
+      if (meant) {
+        q = q.replace(new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, "iu"), meant[0]);
+      }
+    }
+    return q;
   }
   // when the model gives no query, build one from the message (with the page's subject when the message only says "it"/"this")
   function fallbackQuery(msg, page) {
@@ -6825,6 +6915,42 @@
       }
     });
   }
+  // What a chat with no page gives the small model from each result: how the page opens, which is where most pages say what their subject
+  // is, then the passages about the question, without the empty headings and stubs in between. From loose passages alone it said the
+  // prime minister was "Home Secretary Shabana", and gave the film industry's jobs as Madrid's population.
+  function sharpen(r, query, cap) {
+    if (!r.whole) {
+      return;
+    }
+    const about = qterms(r.title);
+    const lead =
+      r.whole
+        .slice(0, 6000)
+        .split("\n")
+        .find((l) => l.length >= 90 && !/^[#\-•↑|]/.test(l) && about.some((w) => l.toLowerCase().includes(w))) || "";
+    const open = lead.length > 420 ? lead.slice(0, 420).replace(/\s+\S*$/, "") + "…" : lead;
+    const lines = focusText(r.whole, query, cap * 2)
+      .split("\n")
+      .filter((l) => l.trim() && l !== "…" && l !== lead && !/^↑|^\d+ \d+ "/.test(l) && (l.length >= 40 || /\d/.test(l)));
+    let rest = "";
+    // (the ones with most of the question in them first: they're in the page's order, and what doesn't fit is left out)
+    const sc = passageScores(lines, query);
+    const keep = new Set();
+    for (const i of lines.map((l, i) => i).sort((a, b) => sc[b] - sc[a])) {
+      if (open.length + rest.length + lines[i].length + 1 <= cap) {
+        rest += lines[i] + "\n";
+        keep.add(i);
+      }
+    }
+    const text = [open, ...lines.filter((l, i) => keep.has(i))].filter(Boolean).join("\n");
+    if (text.length > 80) {
+      r.text = text;
+      r.evidence = `${open}\n${r.evidence || ""}`;
+    }
+    delete r.whole;
+  }
+  // the words a page uses for what was asked, where the question's own would find something else
+  const pageWords = (q) => q.replace(/\bhow many people (?:live|are(?: there)?)\b(?: in\b)?/i, "population");
   const fmtDay = (iso) => {
     const d = new Date(iso + "T00:00:00");
     return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -8207,7 +8333,7 @@
     });
     return results;
   }
-  const webBlock = (q, results, cap, linked) =>
+  const webBlock = (q, results, cap, linked, noPage) =>
     (linked
       ? `=== PAGES OPENED FROM LINKS (${q}) ===\n`
       : `=== WEB SEARCH RESULTS for "${q}" (today is ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}) ===\n`) +
@@ -8222,10 +8348,15 @@
             : (r.text || r.snippet || "").slice(0, cap))
       )
       .join("\n\n") +
-    "\n\nUse these results for facts beyond the page. Cite sources inline as [1], [2] right after the claims they support, and never cite a source that isn't listed. Copy numbers, names and dates exactly as written. " +
+    (noPage
+      ? "\n\nCite these results inline as [1], [2] right after what they support. Copy numbers, names and dates exactly as written. " +
+        "If they disagree, go with the most recent and say when it's from. If they only give a related date (a beta, a rumour), say so. " +
+        "If they don't answer the question but the answer is common knowledge you're certain of, give it without a citation; otherwise say in a sentence what you couldn't find."
+      : "\n\nUse these results for facts beyond the page. Cite sources inline as [1], [2] right after the claims they support, and never cite a source that isn't listed. Copy numbers, names and dates exactly as written. " +
     "If the sources disagree, say so and say which source says what; for anything latest or current, go with the most recent date and mention when it was published. " +
     "When asked when something will happen (a release, a launch, an update shipping) and the sources only give a related date (a beta, an announcement, a rumour), say what that date is and say plainly that the actual date isn't given. " +
-    "If a page could not be opened, say so instead of guessing what it contains. If these results don't actually answer the question, say what is missing and suggest a more specific follow-up instead of guessing.";
+    "If a page could not be opened, say so instead of guessing what it contains. " +
+        "If these results don't actually answer the question, say what is missing and suggest a more specific follow-up instead of guessing.");
   // ----- finding the answer on the page -----
   // The on-device model answers well from the right few passages and badly from the wrong ones, so most of the work is choosing them.
   // All of it is done in code: no model call, a few milliseconds.
@@ -8259,6 +8390,7 @@
     "author writer written wrote byline creator created",
     "founder founded established created started cofounder",
     "date published updated posted released release launched",
+    "population inhabitant resident",
     "born birth birthplace birthday",
     "died death dead passed killed",
     "parent father mother son daughter family",
@@ -9714,7 +9846,8 @@
     if (!ev) {
       return { text, unsupported: [] };
     }
-    const base = indexSource(ev.base + "\n" + new Date().getFullYear());
+    // (this year is known without a source, except to a chat with nothing but its sources: "he died in 2026" went through)
+    const base = indexSource(ev.base + (ev.noPage ? "" : "\n" + new Date().getFullYear()));
     const per = (ev.sources || []).map(indexSource);
     const anywhere = (f) => sourceHas(base, f) || per.some((p) => sourceHas(p, f));
     const unsupported = [];
@@ -9757,7 +9890,7 @@
     const shown = [...new Set(unsupported.map((f) => f.shown))].slice(0, 3);
     if (shown.length && !/Heads-up: I couldn't find/.test(out)) {
       const list = shown.length > 1 ? shown.slice(0, -1).join(", ") + " or " + shown.at(-1) : shown[0];
-      out += `\n\n*Heads-up: I couldn't find ${list} in the page or the sources I read, so treat ${shown.length > 1 ? "those" : "that"} as unverified.*`;
+      out += `\n\n*Heads-up: I couldn't find ${list} in ${ev.noPage ? "" : "the page or "}the sources I read, so treat ${shown.length > 1 ? "those" : "that"} as unverified.*`;
     }
     return { text: out, unsupported };
   }
@@ -9834,6 +9967,9 @@
       ? s
       : "";
   };
+  // a message that only makes sense after the ones before it
+  const LEANS_BACK =
+    /^\s*(?:and|or|but|so|then|also|what about|how about|why|which)\b|\b(?:it|its|this|that|these|those|they|them|their|he|she|him|his|her|there|ones?|others?|else|same|another|more|again|first|second|third|last one|instead|you)\b/i;
   // Writes the web search query from the whole conversation (earlier questions, the answers given, the page), not from the last
   // message alone. Returns { query, alt, say } or null when the model gave nothing usable. With the globe on this is the only
   // routing call (the old separate "should I search?" call was always answered yes there, so it only added a round trip).
@@ -9842,8 +9978,16 @@
     const msg = (last?.label || last?.content || "").replace(/\s+/g, " ").slice(0, 500);
     const small = provider() === "apple";
     const noPage = !page || page.none || !(page.title || page.text);
-    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search
-    if (noPage && convo.length === 1 && msg.split(" ").length <= 14 && !/[.?!]\s+\S/.test(msg)) {
+    const attached = (last?.refs || []).filter((r) => !r.pageSource).map((r) => r.label || r.title || "").filter(Boolean);
+    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search.
+    // So does a later one with enough in it that doesn't lean on what came before
+    if (
+      noPage &&
+      !attached.length &&
+      (convo.length === 1 || (qterms(msg).length >= 4 && !LEANS_BACK.test(msg))) &&
+      msg.split(" ").length <= 14 &&
+      !/[.?!]\s+\S/.test(msg)
+    ) {
       const own = fallbackQuery(msg, null);
       if (qterms(own).length) {
         return { query: own, alt: "", say: "" };
@@ -9865,6 +10009,7 @@
         : "") +
       (excerpt ? `Page excerpt:\n${excerpt}\n` : "") +
       (history ? `Conversation so far:\n${history}\n` : "") +
+      (noPage && attached.length ? `Attached to the message: ${attached.slice(0, 4).join(", ").slice(0, 200)}\n` : "") +
       `Latest user message: ${msg}`;
     let r;
     try {
@@ -9887,10 +10032,38 @@
       return null;
     }
     const known = `${msg}\n${history}\n${page?.title || ""}\n${excerpt}`;
-    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known), msg, page), page);
+    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known, noPage), msg, page), page);
+    // The small model sometimes answers with a query about something nobody mentioned. Then the last question and this one do, as they are
+    if (noPage && small) {
+      const lastAsked = convo.slice(0, -1).findLast((m) => m.role === "user"),
+        before = lastAsked?.label || lastAsked?.content || "";
+      const said = new Set(qterms(`${known}\n${attached.join(" ")}`)),
+        terms = qterms(q),
+        own = qterms(msg);
+      // "and germany?" came back as "berlin capital", or "berlin capital of germany": its own answer, beside or in place of the word that
+      // was asked about. What nobody said goes, and the word asked about is there
+      if (/^\s*(?:and|or|but|what about|how about)\b/i.test(msg) && own.length && own.length <= 3) {
+        const guessed = new Set(terms.filter((w) => !said.has(w)));
+        const kept = q
+          .split(" ")
+          .filter((w) => !guessed.has(w.toLowerCase()))
+          .join(" ");
+        const missed = !own.some((w) => q.toLowerCase().includes(w));
+        q = kept;
+        // (nor a year out of the last answer: "as of 2026" there made it "lisbon 2026")
+        q = dropGuessedYear(q, msg, `${msg}\n${before}`, true);
+        // the new name isn't in it, or is all that's left: the last question over again, with that name at the end in place of the old one
+        if (missed || qterms(q).every((w) => own.includes(w))) {
+          const asked = tidyQuery(before).match(/^(.*\b(?:in|of|for|to|from|at|with|about)\s+)\S+(?:\s\S+){0,2}$/i);
+          q = asked ? asked[1] + own.join(" ") : `${own.join(" ")} ${missed ? q : tidyQuery(before)}`.trim();
+        }
+      } else if (terms.filter((w) => said.has(w)).length < terms.length / 3) {
+        return { query: tidyQuery(`${tidyQuery(before)} ${tidyQuery(msg)}`), alt: "", say: "" };
+      }
+    }
     let alt = tidyQuery(r.args?.alt || out.match(/ALT:\s*(.+)/i)?.[1], msg);
     if (alt) {
-      alt = datedGameQuery(dropGuessedYear(alt, msg, known), page);
+      alt = datedGameQuery(dropGuessedYear(alt, msg, known, noPage), page);
     }
     if (alt && sameQuery(alt, q)) {
       alt = "";
@@ -13201,6 +13374,8 @@
       toldAnswers = "";
     let translating = null; // the last thing translated in parts, for "carry on"
     let webDown = false; // this answer was meant to use the web, and the search didn't work
+    let foundNothing = false; // it did work, and none of what it found was about the question
+    let plainFact = false; // a short question, and one of the pages found has all of it
     let onPageBefore = false; // this answer is about the page you came from: the one that's open now stays out of it
     let tableNote = "",
       compareNote = ""; // for this answer: a sum worked out from a table, and the comparison already shown above it
@@ -15273,9 +15448,9 @@
       !memFacts
         ? ""
         : apple
-          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. Use the rest only when it matters to the request, and don't mention it.`
+          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. The rest is only background: use it if the request depends on it, otherwise ignore it. Never mention it, and never say the user did, read or looked at something.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
-            "Always follow what they say about how the user wants to be answered or addressed. Use the others whenever they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
+            "Always follow what they say about how the user wants to be answered or addressed. The others are background: use one only when the answer depends on it (a vegetarian recipe, their own city for the weather), and otherwise answer as if you didn't have them. Don't bring them up, list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
     const memWork = () =>
       memPages ? " The pages from the user's memory listed above are material you can use too." : "";
     // Every request is rebuilt from scratch. Cloud/large models get real multi-turn history, with the page (as it is right now) in the
@@ -15308,10 +15483,14 @@
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
       // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
       // capital of Peru is)
-      const noWebShort =
-        "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
-      const webDownNote =
-        "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
+      const noWebShort = full
+        ? "\n\nNothing was looked up for this message, so never say you looked something up. If a good answer really needs current information from the web (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise."
+        : "\n\nYou can't browse the internet here, so never say you looked something up. If a good answer really needs current information from the web that isn't in the material (news, today's prices), say what you can and add [[suggest-web]] on its own line at the very end. Don't add it otherwise.";
+      const webDownNote = full
+        ? "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from what you know. If it's about something recent, or you aren't sure, say you couldn't look it up instead of guessing. Never give a score, a quote or anything else as if you had found it."
+        : "\n\nThe web search didn't work this time, so you have nothing from the web. The user has been told. Answer from the page and what's attached, and say which part of the question you couldn't look up. Never give a score, a quote or anything else as if you had found it.";
+      const foundNothingNote =
+        "\n\nYou searched the web for this and found nothing useful. If the answer is common knowledge you're certain of, just give it. If it's about something recent, or you aren't certain, say in a sentence that you couldn't find it, and don't guess.";
       // when a sentence was already said before researching, the answer carries on from it
       const leadNote = lead
         ? `\n\nYou have already started this reply by telling the user: “${lead}” Carry straight on from there with what you found. Don't repeat that sentence or greet them again.`
@@ -15404,14 +15583,23 @@
           };
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
+        // (in a chat with nothing to go by but the question, instructions about pages and material had the small model talk of a page
+        // that isn't there)
+        const bare =
+          full &&
+          !pageOn &&
+          !webCtx &&
+          !memPages &&
+          !attachedTo(lastU).length &&
+          (webDown || foundNothing || !convo.some((m) => m.role === "assistant" && m.webText));
         const system =
-          systemPrompt(full) +
+          systemPrompt(full, bare) +
           memNote(true) +
           leadNote +
-          (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
+          (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
           (soft
-            ? "\n\nThis is an ordinary, harmless request about a web page the user is reading. If the page touches on sensitive subjects, stay factual and neutral and simply help with what was asked."
+            ? `\n\nThis is an ordinary, harmless request${pageOn ? " about a web page the user is reading" : ""}. If ${pageOn ? "the page" : "it"} touches on sensitive subjects, stay factual and neutral and simply help with what was asked.`
             : "");
         const calc = resuming ? "" : calcHints(req);
         const attached = attachedTo(lastU),
@@ -15463,7 +15651,8 @@
         // what was found on the web for the last answer is still there for a question about it ("how did they record it?")
         const lastSaid = upto.filter((m) => m.role === "assistant").at(-1),
           earlierWeb =
-            webCtx || resuming || soft || writing || !lastSaid?.webText
+            // (nor when this one was searched for and nothing came of it: "Germany isn't in the document", which was about France)
+            webCtx || resuming || soft || writing || (full && (webDown || foundNothing)) || !lastSaid?.webText
               ? ""
               : lastSaid.content + "\n" + lastSaid.webText;
         const pageText = !includePage
@@ -15541,7 +15730,12 @@
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
-                  : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
+                  : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
+                    ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
+                      `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
+                  : full && !pageOn && !docs.length
+                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't describe the results or mention a page: just answer.)"
+                    : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
         };
@@ -15605,6 +15799,7 @@
               ? null
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
+                    noPage: full && !pageOn,
                     base: [
                       pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
                       cameLine,
@@ -16710,7 +16905,7 @@
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
-          webDown = false;
+          webDown = foundNothing = plainFact = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -17050,7 +17245,8 @@
             if (skipRouter) {
               return;
             }
-            const apple = provider() === "apple";
+            const apple = provider() === "apple",
+              noPage = full && (!searchPage || searchPage.none); // (a chat's later messages have an empty page rather than none)
             const cap = apple ? (effort() >= 2 ? 1100 : 780) : 3500;
             const pageLinks = [
               ...(searchPage?.links || []),
@@ -17117,7 +17313,9 @@
                     ? `Looking through ${pageLinks.length} links on this page`
                     : intent.wants
                       ? "Deciding what to open"
-                      : "Deciding whether to look anything up",
+                      : full
+                        ? "Working out what to search for"
+                        : "Deciding whether to look anything up",
                   { kind: "plan", dots: true, done: "Chose what to look at" }
                 );
                 const route = await planSearch(convo, searchPage, canWeb || intent.wants, signal, offer, canWeb);
@@ -17131,14 +17329,19 @@
                 } else if (route.query && canWeb) {
                   query = route.query;
                   alt = route.alt || "";
-                  step.done("Decided to search the web");
+                  if (full) {
+                    step.drop(); // (the search itself is the next step, and names what it looks for)
+                  } else {
+                    step.done("Decided to search the web");
+                  }
                 } // only with the globe on
                 else {
                   step.drop();
                 }
               }
               // like a chat: say what the page does (or doesn't) tell them, and that you're looking further, BEFORE going off to look
-              if (picks.length || query) {
+              // (not in a chat with no page: there's nothing to tell of yet, and the steps above already say what's being searched)
+              if (picks.length || (query && !full)) {
                 lead = (say || (picks.length ? "Let me look into that link." : "Let me look that up.")).trim();
                 await typeOut(lead);
                 newPhase();
@@ -17264,7 +17467,10 @@
                   pill: "Searching the web",
                 });
                 const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
-                await readSources(results, signal, cap, query, chips);
+                // what was typed is what's searched for, slips and all. The search engine sees past "frace"; the results are read for "france"
+                query = mendQuery(noPage ? pageWords(query) : query, results);
+                const keeps = apple && noPage ? { keep: 60000 } : {};
+                await readSources(results, signal, cap, query, chips, keeps);
                 // do the pages read actually talk about what was asked? if not, read the next results, then try one more wording
                 // Google's own answer box goes first as a source: for a quick fact it is often the whole answer
                 const box = found.answer
@@ -17290,7 +17496,7 @@
                   s2.set("Those pages don't cover it, reading more");
                   const more = results.filter((r) => !r.tried).slice(0, 3);
                   if (more.length) {
-                    await readSources(more, signal, cap, query);
+                    await readSources(more, signal, cap, query, null, keeps);
                   }
                   cov = evidenceCoverage(results, query);
                   if (thin(cov)) {
@@ -17302,7 +17508,7 @@
                         const have = new Set(results.map((r) => normUrl(r.url)));
                         const fresh = again.results.filter((r) => !have.has(normUrl(r.url))).slice(0, 3);
                         if (fresh.length) {
-                          await readSources(fresh, signal, cap, q3 + " " + query);
+                          await readSources(fresh, signal, cap, q3 + " " + query, null, keeps);
                           results.push(...fresh);
                           found.queries.push(q3);
                         }
@@ -17314,15 +17520,37 @@
                     }
                   }
                 }
+                // Nothing about it anywhere: the small model, given those pages all the same, tells you what they don't say ("the capital
+                // of France is not mentioned in the results") when it knows the answer. In a chat with no page it answers without them
+                if (apple && noPage && thin(cov)) {
+                  s2.done("Found nothing useful");
+                  foundNothing = true;
+                  return;
+                }
                 let used = chooseSources(results, query, askText, apple ? 3 : 5);
                 if (box && !used.includes(box)) {
                   used = [box, ...used].slice(0, apple ? 3 : 5);
                 }
-                if (apple && effort() >= 2) {
-                  await noteSources(used, askText, signal, s2);
+                if (apple && noPage) {
+                  // ("who is the prime minister": the line that names them says incumbent or current, not who)
+                  const who = /^\s*who(?:'s|’s|s| is| are)\b/i.test(askText) ? " current currently incumbent" : "";
+                  used.forEach((r) => sharpen(r, query + who, 800));
+                }
+                // (short of that, a page that shares some of the words is about something else, and the small model can't tell: asked how a
+                // hash map works, it told of Waze's map editor)
+                const whole = (r) => r === box || evidenceCoverage([r], query).best >= 0.99;
+                // (a short question in a chat, with a page that has all of it: that page's own words go to the model. Notes on three pages
+                // took the small model a quarter of a minute, and brought in figures nobody asked for)
+                plainFact = noPage && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
+                if (apple && plainFact && used.some(whole)) {
+                  used = used.filter(whole);
+                }
+                if (apple && effort() >= 2 && !plainFact) {
+                  // ("how many people live there" says nothing on its own: the query names the place)
+                  await noteSources(used, full && !sameQuery(askText, query) ? `${askText} (${query})` : askText, signal, s2);
                 }
                 s2.done(`Read ${used.filter((r) => r.evidence).length} results`);
-                webCtx = { text: webBlock(found.queries.join('" and "'), used, cap), sources: sourceTexts(used) };
+                webCtx = { text: webBlock(found.queries.join('" and "'), used, cap, false, noPage), sources: sourceTexts(used) };
                 searchInfo = {
                   query: found.queries.join(" · "),
                   sources: used.map((r) => ({ title: r.title, url: r.url, snippet: previewLine(r) })),
@@ -17345,7 +17573,11 @@
           const working = !direct && !handled && !prior,
             question = lastU?.content || pref("prompt", DEFAULT_PROMPT);
           const others = working ? attachedTo(lastU).filter(hasText) : [];
-          if (working && !puzzle) {
+          // (a sum and nothing else, in a chat: the small model has the result, and still read 17% out as seventy-seven)
+          if (working && full && isSum(askText)) {
+            direct = `${calcHints(askText).replace(/ = ([^;]+)/g, " = **$1**")}`;
+          }
+          if (working && !direct && !puzzle) {
             // sums and averages from a table on the page or in an attached sheet, done in code
             const before = [...convo]
               .slice(0, convo.lastIndexOf(lastU))
@@ -17420,8 +17652,14 @@
           }
           // the globe (web + links) or, without it, the links on the loaded page; the built-in search tool of Gemini/Claude only ever runs with the globe
           // (found in your memory, and the globe is off: the page's own links aren't what you meant)
+          // (nor is there anything on the web about what you read last week, or what your dog is called: it's in your memory)
+          const asked = new Set(ftokens(askText).filter((w) => !MEM_PLAIN.has(w)));
+          const inMemory =
+            full &&
+            (memHit || (MEM_MINE.test(askText) && memSent.some((f) => ftokens(f.text).some((w) => asked.has(w)))));
           const wantsSearch =
             !prior &&
+            !inMemory &&
             !direct &&
             !handled &&
             !(album && (await researchAlbum())) &&
@@ -17720,13 +17958,28 @@
                   if (acc.length > shown) {
                     paint();
                   }
-                  const fixed = await checkAndFix(
+                  // ("the prime minister is the prime minister": the pages didn't have it, and that's what to say)
+                  const asked = new Set(qterms(askText).map(wordStem));
+                  const empty =
+                    plainFact &&
+                    /^\s*(?:who|what|when|where|which)\b/i.test(askText) &&
+                    !/\d/.test(said.replace(/\[[\d, ]+\]/g, "")) &&
+                    qterms(said.replace(/\[[\d, ]+\]/g, "")).every((w) => asked.has(wordStem(w)));
+                  // (nor is a name that's in none of what it was given: "the prime minister is Liz Truss", from its own old knowledge)
+                  const given = `${reqNow.messages[0].content}`.toLowerCase();
+                  const invented =
+                    plainFact &&
+                    /^\s*(?:and\s+)?who\b/i.test(askText) &&
+                    [...said.matchAll(/(?<=\S\s+)\p{Lu}[\p{L}'’-]+/gu)].some((m) => !given.includes(m[0].replace(/['’]s$/, "").toLowerCase()));
+                  const fixed = empty || invented ? "I couldn't find that in the pages I read." : await checkAndFix(
                     reqNow,
                     said,
                     signal,
                     setStatus,
                     effort() >= 4 ? 2 : 1,
-                    JUDGING.test(askText)
+                    // (a short answer to a plain question is only checked in code, for names and figures that aren't in the sources: a
+                    // second look by the small model took longer than the answer, and "corrected" the right ones)
+                    JUDGING.test(askText) || plainFact
                   );
                   if (flow.active?.state === "active") {
                     flow.active.done();
@@ -18932,7 +19185,7 @@
         formats,
         manage,
         memory: memAsk,
-        web: (webOn && !(full && NO_LOOKUP.test(label || q))) || !!opts.web,
+        web: (webOn && !(full && nothingToLookUp(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
       };
     }
@@ -21688,13 +21941,24 @@
     }
   };
   // Messages there's nothing to look up for: a hello, a thank you, or doing something to the last answer or to what's attached
+  // (nothingToLookUp has the rest of them)
   const NO_LOOKUP = new RegExp(
     "^\\s*(?:" +
       "(?:hi|hiya|hey|hello|good (?:morning|afternoon|evening|night)|bye|goodbye|thanks|thank you|thx|ta|cheers|ok(?:ay)?|great|perfect|nice|cool|lovely|got it|never ?mind)(?: (?:there|so much|very much|a lot|again))?" +
       "|(?:please |now |can you |could you )*(?:make (?:it|this|that) (?:shorter|longer|simpler|clearer|friendlier|nicer|(?:more|less) \\w+)|(?:shorten|rephrase|reword|rewrite|proofread|translate) (?:it|this|that)\\b[^?]{0,60})" +
+      "|(?:hi|hey|hello)?,? ?(?:how are you(?: (?:doing|today))*|how'?s it going|who are you|what are you|what can you do|(?:tell me|give me) (?:a|another) (?:joke|riddle))" +
       ")[\\s.!?]*$",
     "i"
   );
+  // Nor for something to be written (unless it's about facts: a report, an essay, the news), or for a sum: it's worked out in code.
+  // Searching for "write a haiku about rain" found phones, and the small model then said it couldn't write one.
+  const WRITES_FACTS = /\b(?:report|articles?|essay|blog|research|biography|history|facts?|statistics|latest|news|current|today'?s?|20\d\d)\b/i;
+  const SUM_WORDS = /\b(?:what(?:'?s|’s)?|is|are|of|the|calculate|work out|how much|equals?|plus|minus|times|divided|by|please|and)\b|[\d\s.,%$€£+\-×x÷*/()=?]/gi;
+  const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
+  const nothingToLookUp = (text) =>
+    NO_LOOKUP.test(text) ||
+    (WRITE_TASK.test(text) && !WRITES_FACTS.test(text)) ||
+    isSum(text);
 
   function dressFullChat(host) {
     const neutral = pref("accent", "space") === "neutral";

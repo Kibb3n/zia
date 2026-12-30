@@ -217,10 +217,32 @@
   // how you like to be answered ("keep it short", "call me Sam"): true of every question, so it's never the part left out
   const MEM_STYLE =
     /\b(?:answers?|repl(?:y|ies)|respon(?:d|ses?)|explain|explanations?|bullet points?|emojis?|jargon|metric|imperial|celsius|fahrenheit|call me|my name|pronouns)\b/i;
-  // the facts for the model: all of them when they fit, else how you like answers, those about the question and then the newest.
+  // Questions whose answer depends on who's asking: advice ("what can I cook with eggs?" wants to know you're vegetarian, though no word
+  // of it matches), and questions about yourself. For those, every fact may matter.
+  const MEM_ADVICE =
+    /\b(?:recommend\w*|suggest\w*|for me|about me|who am i|am i|(?:should|shall|can|could|do|would) i (?!use\b)(?:get|buy|cook|make|eat|drink|wear|watch|read|play|go|visit|do|try|need|like|choose|pick|learn|take|book|order|have)|help me (?:choose|pick|decide|plan|find)|(?:gift|present|meal|dinner|lunch|breakfast|recipe|holiday|trip|weekend) (?:ideas?|plans?)|ideas? for|plan (?:me|my|a|an|our)|what(?:'s|’s|s| is) my|do you know (?:my|where i|what i|who i))\b/i;
+  // a question about yourself and nothing else
+  const MEM_MINE = /^\s*(?:(?:what|who|when|where)(?:'s|’s|s| is| are| was) my|do you (?:know|remember) (?:my|where i|what i|who i)|who am i|where (?:do|did) i (?:live|work))\b/i;
+  // and where you live matters to these
+  const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
+  const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;
+  // The facts for the model: how you like answers, always; the rest only when the question gives a reason to. They used to go with every
+  // question whenever they fitted, and a small model told that you live in Leeds brings Leeds into an answer about France.
   // { text, list }
   function memFactsFor(d, q, room) {
-    const facts = d.facts;
+    let facts = d.facts;
+    if (facts.length && !MEM_ADVICE.test(q)) {
+      // (without the words that are in most facts and say nothing: "how many people live there" isn't about where you live)
+      const about = [...new Set(ftokens(q))].filter((w) => !MEM_PLAIN.has(w)),
+        sc = about.length
+          ? passageScores(
+              facts.map((f) => f.text),
+              about.join(" ")
+            )
+          : [],
+        place = MEM_PLACE_ASK.test(q);
+      facts = facts.filter((f, i) => MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)));
+    }
     if (!facts.length) {
       return { text: "", list: [] };
     }
@@ -299,7 +321,7 @@
   }
   // a question about something you saw before: Memory is searched for it without being asked
   const MEM_PAST =
-    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
+    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching)|visited|looked at|came across|bookmarked|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:i|we)\s+(?:read|saw|watched|viewed|found|opened|checked out|was on|were on)\b(?=.{0,80}\b(?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|threads?|tabs?|links?|listings?|blogs?|yesterday|last (?:night|week|month)|the other day|ago|earlier|this morning)\b)|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the|browsing) (?:browsing )?history\b(?! of\b)(?=.{0,20}$)|\bmy (?:browsing|memory|memories)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
   const MEM_QSTOP = new Set(
     "read reading saw seen watched watching looked looking visited visit browsed browsing found opened again remember recall remind yesterday today tonight earlier week month night ago days day before recently article page site website video post tab story thing something called name named back where when memory history".split(
       " "
@@ -320,10 +342,12 @@
     );
     // between pages that match as well, the one you spent longer on or came back to comes first
     const weight = (p) => 1 + Math.min(0.3, Math.log10(1 + (p.secs || 0) / 60) * 0.15 + ((p.n || 1) - 1) * 0.05);
+    // (and only those about as good as the best: a page that shares one word with the question isn't what you mean)
+    const best = Math.max(0, ...sc);
     return {
       when,
       pages: pages
-        .map((p, i) => ({ p, s: sc[i] * weight(p) }))
+        .map((p, i) => ({ p, s: sc[i] >= best * 0.5 ? sc[i] * weight(p) : 0 }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || b.p.last - a.p.last)
         .slice(0, n)

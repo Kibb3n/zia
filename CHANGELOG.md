@@ -16,8 +16,8 @@ Every release of Zia, newest first. The format follows
 
 - The bar under the address bar's list has buttons for what you're doing, in place of your folders.
   With nothing typed: start a chat, reopen what you closed last, start a split, or see your history.
-  With words typed: ask the AI, go straight to the top result (DuckDuckGo finds it), or search YouTube,
-  just the site you're on, pictures or maps for them. With a page picked: open it beside this one or in
+  With words typed: go straight to the top result (DuckDuckGo finds it), search just the site you're on
+  or YouTube, ask the AI, or look for pictures or maps. With a page picked: open it beside this one or in
   a private window, or copy its link.
 - With nothing typed, the address bar's list is where you were: the tabs you used last, in any space,
   then pages you've been to that aren't open now. In a new tab, Return goes back to the tab before. It
@@ -30,7 +30,15 @@ Every release of Zia, newest first. The format follows
 - A chat in a tab has your space's gradient and grain behind it, and goes light or dark as easels do, with
   your system's setting or Zen's: a little lighter than the window in light mode, a little darker in dark.
   "Chat tab background" in Settings keeps it lighter or darker in both, or plain.
-- A chat in a tab starts by searching for your question in its own words, not a rewrite of it.
+- Searching comes before the AI in the address bar: Chat is the last row of the list, not the second.
+- A chat in a tab starts by searching for your question in its own words, not a rewrite of it, and a
+  question after it that makes sense by itself is searched for as you typed it too.
+- A chat in a tab doesn't search the web for a hello, a sum, an email or a poem, and works sums out exactly.
+- With Apple Intelligence, a chat in a tab answers a short question in seconds. It took notes on three pages
+  and checked itself twice first, even for the capital of France.
+- AI sidebar: Memory stays out of answers it has nothing to do with. What it knows about you goes with a
+  question only if the question is about it, or asks for advice; how you like answers always does. Pages
+  you've read are only looked through when you ask about something you read.
 - AI sidebar: Memory picks up far more of what you say about yourself ("we have two kids", "I'm building
   an app", "keep answers short from now on"), up to four things from one message. How you like answers
   is always followed.
@@ -44,6 +52,13 @@ Every release of Zia, newest first. The format follows
 
 - AI sidebar: Memory only keeps what you actually said. Small models could make facts up, or write a new
   one over another that had nothing to do with it.
+- A chat in a tab talked of a page you'd never opened ("you're already checking out the France Travel
+  Guide"), and searched for that instead of what you asked.
+- "And Germany?" in a chat in a tab searches for the capital of Germany. The query could have a guess at the
+  answer in it.
+- With Apple Intelligence, when a search in a chat in a tab finds nothing useful, it answers if it knows, or
+  says it couldn't find it. It told you what the pages it read didn't mention.
+- With Apple Intelligence, a chat in a tab doesn't name someone who isn't in anything it read.
 - In a split, the address bar's list ran off the window. In an empty half it now sits in the middle of
   that half, and on a page it's as wide as the page's own bar.
 - In a split, opening a new tab left the faint shape of an empty address bar at the top, over the window's

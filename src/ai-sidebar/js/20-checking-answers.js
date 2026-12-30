@@ -95,7 +95,8 @@
     if (!ev) {
       return { text, unsupported: [] };
     }
-    const base = indexSource(ev.base + "\n" + new Date().getFullYear());
+    // (this year is known without a source, except to a chat with nothing but its sources: "he died in 2026" went through)
+    const base = indexSource(ev.base + (ev.noPage ? "" : "\n" + new Date().getFullYear()));
     const per = (ev.sources || []).map(indexSource);
     const anywhere = (f) => sourceHas(base, f) || per.some((p) => sourceHas(p, f));
     const unsupported = [];
@@ -138,7 +139,7 @@
     const shown = [...new Set(unsupported.map((f) => f.shown))].slice(0, 3);
     if (shown.length && !/Heads-up: I couldn't find/.test(out)) {
       const list = shown.length > 1 ? shown.slice(0, -1).join(", ") + " or " + shown.at(-1) : shown[0];
-      out += `\n\n*Heads-up: I couldn't find ${list} in the page or the sources I read, so treat ${shown.length > 1 ? "those" : "that"} as unverified.*`;
+      out += `\n\n*Heads-up: I couldn't find ${list} in ${ev.noPage ? "" : "the page or "}the sources I read, so treat ${shown.length > 1 ? "those" : "that"} as unverified.*`;
     }
     return { text: out, unsupported };
   }
@@ -215,6 +216,9 @@
       ? s
       : "";
   };
+  // a message that only makes sense after the ones before it
+  const LEANS_BACK =
+    /^\s*(?:and|or|but|so|then|also|what about|how about|why|which)\b|\b(?:it|its|this|that|these|those|they|them|their|he|she|him|his|her|there|ones?|others?|else|same|another|more|again|first|second|third|last one|instead|you)\b/i;
   // Writes the web search query from the whole conversation (earlier questions, the answers given, the page), not from the last
   // message alone. Returns { query, alt, say } or null when the model gave nothing usable. With the globe on this is the only
   // routing call (the old separate "should I search?" call was always answered yes there, so it only added a round trip).
@@ -223,8 +227,16 @@
     const msg = (last?.label || last?.content || "").replace(/\s+/g, " ").slice(0, 500);
     const small = provider() === "apple";
     const noPage = !page || page.none || !(page.title || page.text);
-    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search
-    if (noPage && convo.length === 1 && msg.split(" ").length <= 14 && !/[.?!]\s+\S/.test(msg)) {
+    const attached = (last?.refs || []).filter((r) => !r.pageSource).map((r) => r.label || r.title || "").filter(Boolean);
+    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search.
+    // So does a later one with enough in it that doesn't lean on what came before
+    if (
+      noPage &&
+      !attached.length &&
+      (convo.length === 1 || (qterms(msg).length >= 4 && !LEANS_BACK.test(msg))) &&
+      msg.split(" ").length <= 14 &&
+      !/[.?!]\s+\S/.test(msg)
+    ) {
       const own = fallbackQuery(msg, null);
       if (qterms(own).length) {
         return { query: own, alt: "", say: "" };
@@ -246,6 +258,7 @@
         : "") +
       (excerpt ? `Page excerpt:\n${excerpt}\n` : "") +
       (history ? `Conversation so far:\n${history}\n` : "") +
+      (noPage && attached.length ? `Attached to the message: ${attached.slice(0, 4).join(", ").slice(0, 200)}\n` : "") +
       `Latest user message: ${msg}`;
     let r;
     try {
@@ -268,10 +281,38 @@
       return null;
     }
     const known = `${msg}\n${history}\n${page?.title || ""}\n${excerpt}`;
-    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known), msg, page), page);
+    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known, noPage), msg, page), page);
+    // The small model sometimes answers with a query about something nobody mentioned. Then the last question and this one do, as they are
+    if (noPage && small) {
+      const lastAsked = convo.slice(0, -1).findLast((m) => m.role === "user"),
+        before = lastAsked?.label || lastAsked?.content || "";
+      const said = new Set(qterms(`${known}\n${attached.join(" ")}`)),
+        terms = qterms(q),
+        own = qterms(msg);
+      // "and germany?" came back as "berlin capital", or "berlin capital of germany": its own answer, beside or in place of the word that
+      // was asked about. What nobody said goes, and the word asked about is there
+      if (/^\s*(?:and|or|but|what about|how about)\b/i.test(msg) && own.length && own.length <= 3) {
+        const guessed = new Set(terms.filter((w) => !said.has(w)));
+        const kept = q
+          .split(" ")
+          .filter((w) => !guessed.has(w.toLowerCase()))
+          .join(" ");
+        const missed = !own.some((w) => q.toLowerCase().includes(w));
+        q = kept;
+        // (nor a year out of the last answer: "as of 2026" there made it "lisbon 2026")
+        q = dropGuessedYear(q, msg, `${msg}\n${before}`, true);
+        // the new name isn't in it, or is all that's left: the last question over again, with that name at the end in place of the old one
+        if (missed || qterms(q).every((w) => own.includes(w))) {
+          const asked = tidyQuery(before).match(/^(.*\b(?:in|of|for|to|from|at|with|about)\s+)\S+(?:\s\S+){0,2}$/i);
+          q = asked ? asked[1] + own.join(" ") : `${own.join(" ")} ${missed ? q : tidyQuery(before)}`.trim();
+        }
+      } else if (terms.filter((w) => said.has(w)).length < terms.length / 3) {
+        return { query: tidyQuery(`${tidyQuery(before)} ${tidyQuery(msg)}`), alt: "", say: "" };
+      }
+    }
     let alt = tidyQuery(r.args?.alt || out.match(/ALT:\s*(.+)/i)?.[1], msg);
     if (alt) {
-      alt = datedGameQuery(dropGuessedYear(alt, msg, known), page);
+      alt = datedGameQuery(dropGuessedYear(alt, msg, known, noPage), page);
     }
     if (alt && sameQuery(alt, q)) {
       alt = "";

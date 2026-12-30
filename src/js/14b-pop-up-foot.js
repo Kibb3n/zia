@@ -2,7 +2,7 @@
   // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
   // things), a few buttons for what you're doing (footActions), and one that says what
   // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
-  // AI sidebar's, 28w-ai-sidebar.js), from a row under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // AI sidebar's, 28w-ai-sidebar.js), from the last row, or with the keys it shows. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";
@@ -110,16 +110,16 @@
     const to = (address) => (event) => openFromFoot(address, event);
     // (straight to the first result, as Arc's Instant Links: DuckDuckGo's, whichever engine you
     // use, as Google's I'm Feeling Lucky stops to ask on the way)
+    // (searching comes first, here as in the list: Chat is after the ways to search)
     const actions = [
-      ...chatAction(text),
       { icon: "bolt", label: "Top result", tip: `Go straight to the first result for “${text}”, found by DuckDuckGo`, run: to(`https://duckduckgo.com/?q=${encodeURIComponent("\\")}${words}`) },
-      { icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) },
     ];
     const site = pageInFront()?.host.replace(/^www\./, "");
     const here = site && engineAddress(`site:${site} ${text}`);
     if (here) {
       actions.push({ icon: "world-search", label: "This site", tip: `Search ${site} for “${text}”`, run: to(here.spec) });
     }
+    actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }, ...chatAction(text));
     if (places) {
       actions.push(
         { icon: "photo", label: "Images", tip: `Find pictures of “${text}”`, run: to(places.images + words) },
@@ -353,7 +353,7 @@
           new UrlbarResult({
             type: UrlbarShared.RESULT_TYPE.DYNAMIC,
             source: UrlbarShared.RESULT_SOURCE.OTHER_LOCAL,
-            suggestedIndex: 1,
+            suggestedIndex: -1, // (the last row: what you're most likely after is a page or a search)
             payload: { dynamicType: "ziaChat", asked: queryContext.searchString.trim() },
           })
         );

@@ -41,6 +41,8 @@
       toldAnswers = "";
     let translating = null; // the last thing translated in parts, for "carry on"
     let webDown = false; // this answer was meant to use the web, and the search didn't work
+    let foundNothing = false; // it did work, and none of what it found was about the question
+    let plainFact = false; // a short question, and one of the pages found has all of it
     let onPageBefore = false; // this answer is about the page you came from: the one that's open now stays out of it
     let tableNote = "",
       compareNote = ""; // for this answer: a sum worked out from a table, and the comparison already shown above it

@@ -31,6 +31,7 @@
     "author writer written wrote byline creator created",
     "founder founded established created started cofounder",
     "date published updated posted released release launched",
+    "population inhabitant resident",
     "born birth birthplace birthday",
     "died death dead passed killed",
     "parent father mother son daughter family",

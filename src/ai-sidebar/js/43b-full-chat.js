@@ -14,13 +14,24 @@
     }
   };
   // Messages there's nothing to look up for: a hello, a thank you, or doing something to the last answer or to what's attached
+  // (nothingToLookUp has the rest of them)
   const NO_LOOKUP = new RegExp(
     "^\\s*(?:" +
       "(?:hi|hiya|hey|hello|good (?:morning|afternoon|evening|night)|bye|goodbye|thanks|thank you|thx|ta|cheers|ok(?:ay)?|great|perfect|nice|cool|lovely|got it|never ?mind)(?: (?:there|so much|very much|a lot|again))?" +
       "|(?:please |now |can you |could you )*(?:make (?:it|this|that) (?:shorter|longer|simpler|clearer|friendlier|nicer|(?:more|less) \\w+)|(?:shorten|rephrase|reword|rewrite|proofread|translate) (?:it|this|that)\\b[^?]{0,60})" +
+      "|(?:hi|hey|hello)?,? ?(?:how are you(?: (?:doing|today))*|how'?s it going|who are you|what are you|what can you do|(?:tell me|give me) (?:a|another) (?:joke|riddle))" +
       ")[\\s.!?]*$",
     "i"
   );
+  // Nor for something to be written (unless it's about facts: a report, an essay, the news), or for a sum: it's worked out in code.
+  // Searching for "write a haiku about rain" found phones, and the small model then said it couldn't write one.
+  const WRITES_FACTS = /\b(?:report|articles?|essay|blog|research|biography|history|facts?|statistics|latest|news|current|today'?s?|20\d\d)\b/i;
+  const SUM_WORDS = /\b(?:what(?:'?s|’s)?|is|are|of|the|calculate|work out|how much|equals?|plus|minus|times|divided|by|please|and)\b|[\d\s.,%$€£+\-×x÷*/()=?]/gi;
+  const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
+  const nothingToLookUp = (text) =>
+    NO_LOOKUP.test(text) ||
+    (WRITE_TASK.test(text) && !WRITES_FACTS.test(text)) ||
+    isSum(text);
 
   function dressFullChat(host) {
     const neutral = pref("accent", "space") === "neutral";

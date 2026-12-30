@@ -112,13 +112,18 @@
     " Never add anything else.";
   // The same in a chat with no page (43b-full-chat.js). It isn't asked for a sentence to say first: with no page to tell of, the small
   // model made one up ("the page says Paris is the capital"), and put its own answer in the query
+  // (the other rules' examples lean on a page too, so it has its own, mostly of follow-up questions)
   const QUERY_WRITER_CHAT =
-    "You write the web search query for a chat assistant. You are given the conversation so far and the user's latest message. There is no web page. " +
-    "Work out what the latest message asks for, using the conversation for what 'it', 'that', 'them', 'the second one', 'more' or 'what about X' refers to, and write the query that finds it. " +
-    "Never put your own answer or a guess at it in the query, and never add a year the user didn't mention unless they ask about something latest, current or new. " +
-    "Reply with exactly one line: SEARCH: followed by the query. " +
-    QUERY_RULES +
-    " Never add anything else.";
+    "You write the web search query for a chat assistant. You get the conversation so far and the user's latest message, which may be a short follow-up. " +
+    "Write what the user would have typed into a search engine to ask the latest message on its own. " +
+    "If it leans on the conversation ('it', 'there', 'and X?', 'what about X?'), put in the real name or carry the earlier question over to the new subject; otherwise use its own words and leave the earlier subject out. " +
+    "Keep names, numbers and versions. Never put an answer or a guess in the query, and add a year only when the user asks for something latest or current. 3 to 9 words, one topic, no full sentence.\n" +
+    "Examples:\n" +
+    "User: how tall is the eiffel tower / Latest: and big ben? -> SEARCH: big ben height\n" +
+    "User: best laptops for students / Latest: which has the longest battery? -> SEARCH: student laptop longest battery life\n" +
+    "User: who wrote dune / Assistant: Frank Herbert wrote Dune. / Latest: when did he die -> SEARCH: frank herbert death date\n" +
+    "User: how do i boil eggs / Latest: is node 24 lts yet -> SEARCH: node 24 lts release\n" +
+    "Reply with exactly one line: SEARCH: followed by the query. Nothing else.";
   // For models without a built-in search tool: one quick call decides whether (and what) to search
   const ROUTER_SYSTEM =
     "You help a browser assistant decide whether it must look further than the page the user is viewing to answer their latest message. " +

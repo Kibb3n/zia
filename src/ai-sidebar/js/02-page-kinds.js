@@ -207,10 +207,24 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  const systemPrompt = (full = false) => {
+  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either
+  const systemPrompt = (full = false, bare = false) => {
     const apple = provider() === "apple";
-    let s = full ? (apple ? APPLE_CHAT_SYSTEM : CHAT_SYSTEM) : apple ? APPLE_SYSTEM : SYSTEM;
-    const style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
+    let s = full
+      ? apple
+        ? bare
+          ? APPLE_BARE_SYSTEM
+          : APPLE_CHAT_SYSTEM
+        : CHAT_SYSTEM
+      : apple
+        ? APPLE_SYSTEM
+        : SYSTEM;
+    let style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
+    if (full && apple && effort() > 1) {
+      style = APPLE_LENGTH; // (told to look through "the material", it says what "the material" lacks, to someone who gave it none)
+    } else if (full) {
+      style = style.replace("against the page and any sources", "against any sources");
+    }
     if (style) {
       s += "\n\n" + style;
     }

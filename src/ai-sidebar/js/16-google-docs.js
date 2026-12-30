@@ -447,7 +447,7 @@
     });
     return results;
   }
-  const webBlock = (q, results, cap, linked) =>
+  const webBlock = (q, results, cap, linked, noPage) =>
     (linked
       ? `=== PAGES OPENED FROM LINKS (${q}) ===\n`
       : `=== WEB SEARCH RESULTS for "${q}" (today is ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}) ===\n`) +
@@ -462,7 +462,12 @@
             : (r.text || r.snippet || "").slice(0, cap))
       )
       .join("\n\n") +
-    "\n\nUse these results for facts beyond the page. Cite sources inline as [1], [2] right after the claims they support, and never cite a source that isn't listed. Copy numbers, names and dates exactly as written. " +
+    (noPage
+      ? "\n\nCite these results inline as [1], [2] right after what they support. Copy numbers, names and dates exactly as written. " +
+        "If they disagree, go with the most recent and say when it's from. If they only give a related date (a beta, a rumour), say so. " +
+        "If they don't answer the question but the answer is common knowledge you're certain of, give it without a citation; otherwise say in a sentence what you couldn't find."
+      : "\n\nUse these results for facts beyond the page. Cite sources inline as [1], [2] right after the claims they support, and never cite a source that isn't listed. Copy numbers, names and dates exactly as written. " +
     "If the sources disagree, say so and say which source says what; for anything latest or current, go with the most recent date and mention when it was published. " +
     "When asked when something will happen (a release, a launch, an update shipping) and the sources only give a related date (a beta, an announcement, a rumour), say what that date is and say plainly that the actual date isn't given. " +
-    "If a page could not be opened, say so instead of guessing what it contains. If these results don't actually answer the question, say what is missing and suggest a more specific follow-up instead of guessing.";
+    "If a page could not be opened, say so instead of guessing what it contains. " +
+        "If these results don't actually answer the question, say what is missing and suggest a more specific follow-up instead of guessing.");
