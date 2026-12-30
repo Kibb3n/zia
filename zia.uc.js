@@ -6899,12 +6899,11 @@
   }
 
   // ---------- The pop-up's foot and Chat row, as in Dia's command bar
-  // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new things), the
-  // folders last used in this space, and a button that says what Return will do with the row
-  // picked. What's typed can go to the AI sidebar too, from a row of its own under the first, or
-  // with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
+  // things), two to four buttons for what you're doing (footActions), and one that says what
+  // Return will do with the row picked. What's typed can go to the AI sidebar too, from a row of
+  // its own under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
-  const POP_FOOT_FOLDERS = 2;
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";
 
@@ -6936,24 +6935,148 @@
     return type === "switchtab" ? "Switch" : "Open";
   }
 
-  // The space's folders and tab groups, the one used last first
-  function recentFolders() {
-    const space = window.gZenWorkspaces?.activeWorkspaceElement;
-    return [...(space?.querySelectorAll("zen-folder, tab-group:not([split-view-group])") || [])]
-      .map((folder) => ({
-        name: folder.label || folder.name || "",
-        tabs: [...folder.querySelectorAll(".tabbrowser-tab:not([zen-empty-tab], [zen-glance-tab])")].sort((a, b) => b.lastAccessed - a.lastAccessed),
-      }))
-      .filter(({ name, tabs }) => name && tabs.length)
-      .sort((a, b) => b.tabs[0].lastAccessed - a.tabs[0].lastAccessed)
-      .slice(0, POP_FOOT_FOLDERS);
+  // Pictures and maps in the search engine you use, where it has them
+  const SEARCH_PLACES = {
+    google: { images: "https://www.google.com/search?udm=2&q=", maps: "https://www.google.com/maps/search/?api=1&query=" },
+    duckduckgo: { images: "https://duckduckgo.com/?iax=images&ia=images&q=", maps: "https://duckduckgo.com/?iaxm=maps&q=" },
+    bing: { images: "https://www.bing.com/images/search?q=", maps: "https://www.bing.com/maps?q=" },
+  };
+
+  function defaultEngine() {
+    try {
+      const search = Services.search || ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs").SearchService;
+      return search.defaultEngine;
+    } catch (err) {
+      return null;
+    }
   }
 
+  const engineAddress = (text) => defaultEngine()?.getSubmission(text)?.uri || null;
+
+  // The page in front, if it's a website
+  function pageInFront() {
+    const tab = gBrowser.selectedTab;
+    const uri = tab.linkedBrowser?.currentURI;
+    return !tab.hasAttribute("zen-empty-tab") && uri && /^https?$/.test(uri.scheme) ? uri : null;
+  }
+
+  // The foot's buttons, for what's going on: a page picked, words to search for, or nothing yet.
+  // Each is { icon, label, tip, run }, run given the click and called with the pop-up closed.
+  function footActions() {
+    const { view } = gURLBar;
+    const result = view.selectedResult;
+    const typed = (gURLBar.userTypedValue || "").trim();
+    const url = result?.payload.url;
+    if (url && /^https?:/.test(url) && (typed || view.selectedElementIndex > 0)) {
+      return pageActions(url);
+    }
+    if (!typed) {
+      return homeActions();
+    }
+    // (a suggestion that's picked is what gets searched for, not what was typed to find it)
+    return searchActions((result?.payload.engine && result.payload.suggestion) || typed);
+  }
+
+  function homeActions() {
+    const actions = [];
+    const closed = window.SessionStore?.getClosedTabCount?.(window) && window.SessionStore.getClosedTabData(window)[0];
+    if (closed) {
+      const title = closed.title || "tab";
+      actions.push({ icon: "arrow-back-up", label: `Reopen ${title}`, tip: `Reopen what you closed last: ${title}`, run: reopenLastClose });
+    }
+    const split = document.getElementById("cmd_zenNewEmptySplit");
+    if (pageInFront() && split && window.gZenViewSplitter?.canOpenLinkInSplitView()) {
+      actions.push({ icon: "layout-columns", label: "New split", tip: "Open another page beside this one", run: () => split.doCommand() });
+    }
+    if (document.getElementById("cmd_zenToggleLibrary") && Services.prefs.getBoolPref("zen.library.enabled", false) && !window.gZenVerticalTabsManager?.hidesTabsToolbar) {
+      actions.push({ icon: "history", label: "History", tip: "Show your history in the Library", run: showLibraryHistory });
+    }
+    return actions;
+  }
+
+  function searchActions(text) {
+    const words = encodeURIComponent(text);
+    const engine = engineAddress("x")?.host || "";
+    const places = Object.entries(SEARCH_PLACES).find(([name]) => engine.split(".").includes(name))?.[1];
+    const to = (address) => (event) => openFromFoot(address, event);
+    const actions = [{ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }];
+    if (places) {
+      actions.push(
+        { icon: "photo", label: "Images", tip: `Find pictures of “${text}”`, run: to(places.images + words) },
+        { icon: "map-pin", label: "Maps", tip: `Find “${text}” on the map`, run: to(places.maps + words) }
+      );
+    }
+    const site = pageInFront()?.host.replace(/^www\./, "");
+    const here = site && engineAddress(`site:${site} ${text}`);
+    if (here) {
+      actions.push({ icon: "world-search", label: "This site", tip: `Search ${site} for “${text}”`, run: to(here.spec) });
+    }
+    return actions;
+  }
+
+  function pageActions(url) {
+    const actions = [];
+    const front = pageInFront();
+    if (front && front.spec !== url && window.gZenViewSplitter?.canOpenLinkInSplitView()) {
+      actions.push({ icon: "layout-columns", label: "Open beside", tip: "Open it beside the page you're on", run: () => openBeside(url) });
+    }
+    if (!window.PrivateBrowsingUtils?.isWindowPrivate(window)) {
+      actions.push({ icon: "spy", label: "Private window", tip: "Open it in a private window", run: () => openTrustedLinkIn(url, "window", { private: true }) });
+    }
+    actions.push({ icon: "link", label: "Copy link", tip: url, run: () => copyText(url) });
+    return actions;
+  }
+
+  // (Zen only loads its Library the first time it's opened, on the section used last)
+  async function showLibraryHistory() {
+    if (!customElements.get("zen-library")) {
+      document.getElementById("cmd_zenToggleLibrary").doCommand();
+      for (let i = 0; i < 40 && !document.querySelector("zen-library")?.hasAttribute("open"); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    const ZenLibrary = customElements.get("zen-library");
+    if (ZenLibrary && !ZenLibrary.isLibraryOpen) {
+      ZenLibrary.toggle("history");
+    }
+    const library = document.querySelector("zen-library");
+    if (library) {
+      library.activeTab = "history";
+    }
+  }
+
+  // Where Return would have opened it: a new tab from the new tab's bar, this tab from the toolbar's
+  let footOpensTab = false;
+  function openFromFoot(address, event) {
+    const where = window.BrowserUtils.whereToOpenLink(event, false, true);
+    openTrustedLinkIn(address, where === "current" && footOpensTab ? "tab" : where);
+  }
+
+  // (a page that's open already moves in beside this one, rather than opening twice)
+  function openBeside(url) {
+    const front = gBrowser.selectedTab;
+    const open = gBrowser.visibleTabs.find((tab) => tab !== front && !tab.pinned && !tab.splitView && tab.linkedBrowser?.currentURI?.spec === url);
+    if (open) {
+      window.gZenViewSplitter.splitTabs([front, open], undefined, 1);
+    } else {
+      window.gZenViewSplitter.splitLink({ url, triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+    }
+  }
+
+  // Zen's new tab bar puts the page's address back by itself, after keeping what was in it for the
+  // next time it opens (closed by mistake, you carry on): emptied first, as one of these buttons
+  // has done what it was for
   function closePopUp() {
-    gURLBar.view.close();
-    gURLBar.handleRevert?.();
+    if (urlbarInNewTab()) {
+      gURLBar.value = "";
+    } else {
+      gURLBar.handleRevert?.();
+    }
+    gURLBar.view.close({ elementPicked: true });
     gURLBar.blur();
   }
+
+  const urlbarInNewTab = () => (gURLBar.textbox || document.getElementById("urlbar")).hasAttribute("zen-newtab");
 
   function makePopUpFoot() {
     const make = (tag, className, props = {}) => Object.assign(document.createElementNS(XHTML_NS, tag), { className, ...props });
@@ -6969,7 +7092,7 @@
       document.getElementById("zenCreateNewPopup")?.openPopupAtScreen(x, y, false, event);
     });
 
-    const folders = make("div", "zia-pop-folders");
+    const chips = make("div", "zia-pop-chips");
     const go = make("button", "zia-pop-go");
     go.append(make("span", ""), make("span", "zia-pop-return"));
     go.addEventListener("click", (event) => {
@@ -6981,27 +7104,32 @@
       }
     });
 
-    foot.append(add, folders, go);
+    foot.append(add, chips, go);
     for (const button of [add, go]) {
       button.tabIndex = -1;
     }
     // (a press on the foot leaves the typing where it is: losing it closes the pop-up)
     foot.addEventListener("mousedown", (event) => event.preventDefault());
 
-    foot.ziaFolders = () => {
-      folders.replaceChildren(
-        ...recentFolders().map(({ name, tabs }) => {
-          const chip = make("button", "zia-pop-folder", { title: name, tabIndex: -1 });
-          const icons = make("span", "zia-pop-stack");
-          for (const tab of tabs.slice(0, 3)) {
-            icons.append(make("img", "", { src: tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg", alt: "" }));
-          }
-          chip.append(icons, make("span", "zia-pop-folder-name", { textContent: name }));
-          chip.addEventListener("click", () => {
+    let shown = "";
+    foot.ziaActions = () => {
+      const actions = footActions();
+      // (redrawn only when they change: the list calls for this at every row that comes and goes)
+      const now = JSON.stringify(actions.map(({ label, tip }) => [label, tip]));
+      if (now === shown) {
+        return;
+      }
+      shown = now;
+      chips.replaceChildren(
+        ...actions.map(({ icon, label, tip, run }) => {
+          const chip = make("button", "zia-pop-chip", { title: tip, tabIndex: -1 });
+          const picture = make("span", "zia-pop-chip-icon");
+          picture.style.backgroundImage = `url("chrome://sine/content/zia/icons/ui/${icon}.svg")`;
+          chip.append(picture, make("span", "zia-pop-chip-name", { textContent: label }));
+          chip.addEventListener("click", (event) => {
+            footOpensTab = urlbarInNewTab() || gBrowser.selectedTab.hasAttribute("zen-empty-tab");
             closePopUp();
-            if (tabs[0].isConnected) {
-              gBrowser.selectedTab = tabs[0];
-            }
+            safely(`pop-up foot: ${label}`, () => run(event));
           });
           return chip;
         })
@@ -7034,14 +7162,14 @@
         results.after(foot);
       }
     };
-    const refresh = () => foot && safely("pop-up foot", foot.ziaWord);
-    new MutationObserver(refresh).observe(results, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "type"] });
-    new MutationObserver(() => {
+    const refresh = () => {
       if (foot && urlbar.hasAttribute("breakout-extend")) {
-        safely("pop-up foot: folders", foot.ziaFolders);
-        refresh();
+        safely("pop-up foot", foot.ziaWord);
+        safely("pop-up foot: buttons", foot.ziaActions);
       }
-    }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
+    };
+    new MutationObserver(refresh).observe(results, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "type"] });
+    new MutationObserver(refresh).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
 
     // the Chat row's keys, whichever row is picked
     urlbar.addEventListener(

@@ -13,6 +13,19 @@ Every release of Zia, newest first. The format follows
 - That box can be started beside an easel's title too, where a drag did nothing. A click there still
   edits the title.
 
+## [Unreleased]
+
+### Changed
+
+- The bar under the address bar's list has buttons for what you're doing, in place of your folders.
+  With nothing typed: reopen what you closed last, start a split, or see your history. With words
+  typed: search YouTube, pictures, maps or just the site you're on for them. With a page picked: open
+  it beside this one or in a private window, or copy its link.
+
+### Fixed
+
+- After the + under the address bar's list, the bar could open next time with what you'd typed in it.
+
 ## [2.129.0] — 2026-12-30
 
 ### Added

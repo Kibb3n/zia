@@ -72,7 +72,7 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - A paperclip copies the page's link.
 - The list is short, as Dia's is: up to six suggestions, each just its title, with a bar under them. **Longer pop-up list** in Settings gives you up to ten, each with its address.
 - **Chat**, under what you type, asks the AI sidebar (⌃⌘⏎, or Ctrl+Alt+Enter).
-- The bar has + for new things, the folders you used last, and a button that says what Return will do.
+- The bar's buttons follow what you're doing. With nothing typed: reopen what you closed last, start a split, or see your history. With words typed: search YouTube, pictures, maps or just this site. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
 
 </details>
 

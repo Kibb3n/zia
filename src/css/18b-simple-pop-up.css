@@ -136,57 +136,49 @@
       fill-opacity: 0.7;
     }
 
-    & .zia-pop-folders {
+    /* (one that doesn't fit goes whole, onto a line that isn't seen) */
+    & .zia-pop-chips {
       display: flex;
       flex: 1;
+      flex-wrap: wrap;
       gap: 8px;
       min-width: 0;
+      height: 32px;
       overflow: hidden;
     }
 
-    & .zia-pop-folder {
+    & .zia-pop-chip {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: 0 1 auto;
-      min-width: 64px;
+      gap: 6px;
+      flex: none;
       max-width: 202px;
-      padding-inline: 9px;
-      border-style: dashed;
-      border-color: color-mix(in srgb, currentColor 24%, transparent);
-      color: color-mix(in srgb, currentColor 52%, transparent);
+      padding-inline: 10px 12px;
+      color: color-mix(in srgb, currentColor 72%, transparent);
     }
 
-    & .zia-pop-folder-name {
+    & .zia-pop-chip-name {
       min-width: 0;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
 
-    & .zia-pop-stack {
-      display: flex;
+    & .zia-pop-chip-icon {
       flex: none;
-
-      & img {
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
-        opacity: 0.75;
-        -moz-context-properties: fill;
-        fill: currentColor;
-      }
-
-      & img + img {
-        margin-inline-start: -7px;
-      }
+      width: 16px;
+      height: 16px;
+      background: center / contain no-repeat;
+      -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;
+      fill: currentColor;
+      stroke: currentColor;
     }
 
-    & :is(.zia-pop-add, .zia-pop-folder):hover {
+    & :is(.zia-pop-add, .zia-pop-chip):hover {
       background-color: color-mix(in srgb, currentColor 8%, transparent);
     }
 
-    & .zia-pop-folder:hover {
+    & .zia-pop-chip:hover {
       color: inherit;
     }
 
