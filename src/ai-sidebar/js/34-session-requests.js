@@ -179,9 +179,9 @@
       !memFacts
         ? ""
         : apple
-          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nUse this only when it matters to the request, and don't mention it.`
+          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. Use the rest only when it matters to the request, and don't mention it.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
-            "Use them only when they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
+            "Always follow what they say about how the user wants to be answered or addressed. Use the others whenever they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
     const memWork = () =>
       memPages ? " The pages from the user's memory listed above are material you can use too." : "";
     // Every request is rebuilt from scratch. Cloud/large models get real multi-turn history, with the page (as it is right now) in the

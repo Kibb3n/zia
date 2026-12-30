@@ -607,7 +607,7 @@
             direct = await memDo(memCmd);
           } else if (!direct && !handled && useMemory()) {
             const mem = await memory.read(),
-              sent = memFactsFor(mem, askText, onApple ? 420 : 2400);
+              sent = memFactsFor(mem, askText, onApple ? 600 : 4000);
             memFacts = sent.text;
             memSent = sent.list;
             if (!prior && (lastU?.memory || MEM_PAST.test(askText))) {
@@ -1666,6 +1666,8 @@
         const askedU = [...convo].reverse().find((m) => m.role === "user");
         if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
           block.append(webOffer(block, askedU));
+        } else if (!stopped && !prior && askedU && offersMemory(askedU)) {
+          block.append(memOffer(block, askedU));
         }
       }
       setBusy(false);

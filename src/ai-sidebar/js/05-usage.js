@@ -154,6 +154,10 @@
     }
     return n / Math.max(x.size, y.size, 1) >= 0.8;
   };
+  const memAlike = (a, b) => {
+    const x = new Set(ftokens(a).map(wordStem));
+    return ftokens(b).some((w) => x.has(wordStem(w)));
+  };
   // never kept, even when asked: passwords, PINs, card and account numbers
   const MEM_SECRET =
     /\b(?:passwords?|passcodes?|pin(?: code| number)?|ssn|social security|card number|cvv|cvc|iban|sort code|account number|routing number)\b|\b(?:\d[ -]?){12,}\b/i;
@@ -171,7 +175,8 @@
       if (text.length < 3) {
         continue;
       }
-      const old = x.replaces ? d.facts.find((f) => f.id === x.replaces) : null;
+      // (it has to be about the same thing: a small model numbers its list 1, 2, 3, and "[1] I have a cat" would wipe out where you live)
+      const old = x.replaces ? d.facts.find((f) => f.id === x.replaces && memAlike(f.text, text)) : null;
       if (old) {
         if (memSame(old.text, text)) {
           continue;
@@ -209,7 +214,11 @@
       best = Math.max(0, ...sc);
     return best > 0 ? facts.filter((f, i) => sc[i] >= best * 0.6) : [];
   }
-  // the facts for the model: all of them when they fit, else those about the question and then the newest. { text, list }
+  // how you like to be answered ("keep it short", "call me Sam"): true of every question, so it's never the part left out
+  const MEM_STYLE =
+    /\b(?:answers?|repl(?:y|ies)|respon(?:d|ses?)|explain|explanations?|bullet points?|emojis?|jargon|metric|imperial|celsius|fahrenheit|call me|my name|pronouns)\b/i;
+  // the facts for the model: all of them when they fit, else how you like answers, those about the question and then the newest.
+  // { text, list }
   function memFactsFor(d, q, room) {
     const facts = d.facts;
     if (!facts.length) {
@@ -217,14 +226,15 @@
     }
     let list = facts;
     if (facts.reduce((a, f) => a + f.text.length + 3, 0) > room) {
-      const sc = bm25Scores(
+      const sc = passageScores(
           facts.map((f) => f.text),
-          [...new Set(ftokens(q))],
           q
         ),
         keep = [];
       let len = 0;
-      for (const x of facts.map((f, i) => ({ f, i, s: sc[i] })).sort((a, b) => b.s - a.s || b.i - a.i)) {
+      for (const x of facts
+        .map((f, i) => ({ f, i, s: sc[i] + (MEM_STYLE.test(f.text) ? 100 : 0) }))
+        .sort((a, b) => b.s - a.s || b.i - a.i)) {
         if (len + x.f.text.length + 3 > room) {
           continue;
         }
@@ -289,7 +299,7 @@
   }
   // a question about something you saw before: Memory is searched for it without being asked
   const MEM_PAST =
-    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
+    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
   const MEM_QSTOP = new Set(
     "read reading saw seen watched watching looked looking visited visit browsed browsing found opened again remember recall remind yesterday today tonight earlier week month night ago days day before recently article page site website video post tab story thing something called name named back where when memory history".split(
       " "
@@ -303,10 +313,10 @@
     if (!terms.length) {
       return { when, pages: when ? pages.slice(0, n) : [] };
     }
-    const sc = bm25Scores(
+    // (words that mean the same count too: "the cheap laptop" finds a page about its price)
+    const sc = passageScores(
       pages.map((p) => `${p.title}\n${p.site || ""} ${hostOf(p.url)}\n${p.summary || ""}`),
-      terms,
-      q
+      terms.join(" ")
     );
     // between pages that match as well, the one you spent longer on or came back to comes first
     const weight = (p) => 1 + Math.min(0.3, Math.log10(1 + (p.secs || 0) / 60) * 0.15 + ((p.n || 1) - 1) * 0.05);
@@ -401,11 +411,24 @@
   }
   // Worth asking the model about: you said something lasting about yourself (who you are, where you live, your work, the people and
   // pets in your life, diet, what you use, what you like, plans, how you like answers). "Summarise this for my boss" or "I want a
-  // shorter version" isn't, and the model is never asked about them.
+  // shorter version" isn't, and the model is never asked about them. It only decides who gets asked: the model and memJunk still turn
+  // things down, so it errs on the side of asking (it used to miss "I'm in Leeds", "we have two kids" and "I'm building an app").
   const MEM_ABOUT_ME = new RegExp(
     [
       String.raw`\b(?:i'?m|i am) (?:a|an) [a-z]`, // I'm a nurse, I'm an engineer
       String.raw`\b(?:i'?m|i am) (?:from|based in|living in|vegetarian|vegan|pescatarian|gluten[- ]free|lactose[- ]intolerant|allergic to|left[- ]handed|colou?r[- ]?blind|retired|studying|learning|training for|married|single|a parent|expecting)\b`,
+      String.raw`\b(?:i'?m|i am) (?:in|near|at) (?!the (?:middle|process|end|start)\b)[a-z]`, // I'm in Leeds, I'm at Glasgow Uni
+      String.raw`\b(?:i'?m|i am) \d{2}\b(?! ?(?:%|percent|minutes?|mins?|hours?|pages?|seconds?))`, // I'm 24
+      String.raw`\b(?:i'?m|i am|i'?ve been|we'?re|we are) (?:building|making|writing|developing|designing|running|working (?:on|at|for|in|as)|learning|studying|using|teaching|saving for|planning|moving to|renovating)\b(?! (?:this|that|these|those|it|the (?:page|site|article|app|link))\b)`,
+      String.raw`\bas an? (?:[a-z]+ ){0,2}(?:student|teacher|nurse|doctor|developer|engineer|designer|writer|parent|manager|founder|beginner|freelancer|researcher|lawyer|musician|artist|photographer|vegetarian|vegan)\b`,
+      String.raw`\bi (?:mainly|mostly|normally|generally|only|code|program|design|write|switched to|bought|got (?:a|an|my) (?!error|warning|message|question|problem|issue|email|notification|link)|run|teach|volunteer|collect|commute|don'?t (?:drink|like|use|own|drive|have))\b`,
+      String.raw`\b(?:i|we)(?:'ve| have)? (?:just |recently |always |never )?(?:lived|worked|studied|moved|adopted|started|switched|married|graduated|retired)\b`,
+      String.raw`\bi (?:do|write|make|play|watch|read|travel|cycle|walk|drive|swim|climb) (?:a lot|lots|mostly|mainly|to work|every)\b|\b(?:first|second|third|fourth|final)[- ]year (?!in a row)[a-z]+`,
+      String.raw`\b(?:i|we) (?:can'?t|cannot|don'?t) (?:have|eat|drink)\b`,
+      String.raw`\bwe (?:live|have (?:a|an|two|three|four|\d)|own|moved|run|use)\b`,
+      String.raw`\b(?:my|our) (?:time ?zone|native language|first language|pronouns|dogs?|cats?|kids?|house|flat|startup|business|project|app|website|blog|podcast|channel|friend|boss|exams?|dissertation|thesis)\b(?=.*\b(?:is|are|was|called|named|and i)\b)`,
+      String.raw`\b(?:from now on|for future reference|going forward|in (?:the )?future|every time|remember (?:that|i|i'm|my|we|me))\b`,
+      String.raw`\b(?:i'?d (?:rather|prefer)|stop (?:using|giving|adding|writing|saying)|don'?t (?:use|give me|add|call me)|keep (?:it|your|the|all)? ?(?:answers?|replies|responses))\b`,
       String.raw`\bi (?:live|work|study|teach|moved|grew up|was born|speak|use|own|drive|run|play|cook|follow|support|don'?t eat|can'?t eat|never eat|only eat|always|usually|prefer|love|hate|enjoy|have (?:a|an|two|three|\d) )\b`,
       String.raw`\bi (?:really )?(?:like|dislike)\b(?! (?:it|this|that|the (?:page|article|video|answer))\b)`,
       String.raw`\bmy (?:name|job|work|role|company|team|employer|school|university|degree|major|wife|husband|partner|girlfriend|boyfriend|son|daughter|kids?|children|baby|mum|mom|dad|parents?|brother|sister|family|dog|cat|pets?|car|bike|phone|laptop|computer|mac|setup|city|town|home|flat|apartment|house|diet|allergy|budget|goal|favou?rite|birthday|hobby|band|garden|trip|wedding)\b`,
@@ -417,7 +440,7 @@
   // what the model suggests is still checked here: nothing passing (today, right now, this page), no feelings of the moment, no tasks,
   // nothing vague, and nothing sensitive (health conditions, money, beliefs) even if the model let it through
   const MEM_PASSING =
-    /\b(?:today|tonight|right now|at the moment|currently (?:reading|looking|watching|on)|this (?:page|article|video|site|tab|post|email|answer|chat)|the (?:page|article|video|site|tab) i|just now|this week|tomorrow|yesterday)\b|\bi(?:'m| am) (?:tired|bored|hungry|sad|happy|confused|stuck|sick|busy|stressed|annoyed|curious|wondering|looking|trying|reading|watching|asking|thinking)\b|\b(?:want to|wants to|need to|needs to|trying to|looking for|would like|wondering|asking about|interested in this)\b/i;
+    /\b(?:today|tonight|right now|at the moment|currently (?:reading|looking|watching|on)|this (?:page|article|video|site|tab|post|email|answer|chat)|the (?:page|article|video|site|tab) i|just now|this week|tomorrow|yesterday)\b|\bi(?:'m| am) (?:tired|bored|hungry|sad|happy|confused|stuck|sick|busy|stressed|annoyed|curious|wondering|looking|trying|reading|watching|asking|thinking|not sure|unsure|lost|writing (?:a|an|this|the) (?:reply|email|message|comment))\b|\b(?:want to|wants to|need to|needs to|trying to|looking for|would like|wondering|asking about|interested in this)\b/i;
   const MEM_TOUCHY =
     /\b(?:diagnos\w*|depress\w*|anxiety|adhd|autis\w*|bipolar|cancer|diabet\w*|hiv|pregnan\w*|miscarr\w*|medicat\w*|prescri\w*|therap(?:y|ies)|disorder|disease|surgery|salary|income|debt|loan|mortgage|credit score|bankrupt\w*|religio\w*|christian|muslim|jewish|hindu|buddhist|atheist|democrat|republican|conservative|liberal|labour|tory|gay|lesbian|bisexual|transgender|queer|sexual\w*|immigration status|criminal record|arrest\w*)\b/i;
   const memJunk = (t) => {
@@ -432,11 +455,23 @@
       MEM_SECRET.test(t)
     );
   };
+  // Did you actually say it? A small model asked for facts sometimes makes them up, or hands back the instructions' own examples ("I work
+  // as a nurse" for "I'm a night owl"), and a wrong fact would colour every answer after it. So at least half of a fact's telling words, and every
+  // number and name in it, have to be in what you wrote.
+  function memSaid(fact, message) {
+    const said = new Set((memNorm(message).match(/[\p{L}\p{N}]+/gu) || []).map(memStem)),
+      has = (w) => said.has(memStem(w.toLowerCase()));
+    const exact = (String(fact).slice(1).match(/(?<![\p{L}\p{N}'])(?:\p{Lu}[\p{L}\p{N}]+|\p{N}+)/gu) || []).filter((w) => !/^I$/.test(w));
+    const words = [...new Set(ftokens(fact))].filter((w) => !MEM_PLAIN.has(w) && w !== "now");
+    return exact.every(has) && words.length > 0 && words.filter(has).length >= words.length * 0.5;
+  }
+  const MEM_LEARN = 4; // how many facts one message can add ("I'm Sam, a nurse in Leeds with two kids" is three)
   const LEARN_SYSTEM =
-    "You decide what a browser assistant should remember about its user for good. Remembering too much is worse than remembering too little. You are given what is already remembered and one message the user just wrote. " +
-    "Keep a fact only if it is clearly about the user themselves, is stated plainly (not guessed), will still be true months from now, and would change how future answers are written: " +
-    "their name, where they live, their job or studies, a long-running project, the people and pets in their life (by role), a diet or allergy, the devices and main tools they use, strong lasting tastes, a dated plan, or how they want answers written. " +
+    "You decide what a browser assistant should remember about its user, so that later answers fit them. You are given what is already remembered and one message the user just wrote. " +
+    "Keep each fact that is about the user themselves, is stated plainly (not guessed), will likely still be true in a few months, and could help with a future answer: " +
+    "their name, where they live, their job or studies, a long-running project, the people and pets in their life (by role), a diet or allergy, the devices and main tools they use, lasting tastes, a dated plan, or how they want answers written from now on. The fact may be a passing remark inside a question: keep the fact and ignore the question. " +
     "Never keep: what they are asking for or looking at right now, anything about the page or a topic, one-off tasks, moods, opinions about a page, trivia, guesses, or anything sensitive (health conditions, money, passwords or account details, religion, politics, sexuality). " +
-    'Write at most two facts, each one short line in the user\'s own voice starting with "- ", like "- I\'m vegetarian" or "- I work as a nurse in Leeds". If a fact changes one that is already remembered, start it with that one\'s number, like "- [3] I live in Paris now". ' +
-    "Never repeat a fact that is already remembered. When in doubt, leave it out. If nothing is worth keeping, which is the usual case, reply with exactly NONE.";
+    "An instruction for this one answer only (make this shorter, translate it) is not a fact. " +
+    'Write at most four facts, one thing in each, each one short line in the user\'s own voice ("I…" or "My…") starting with "- ". Use only what this message says, in its own words: never invent a detail, and never fill in a kind of fact the message doesn\'t mention. Most messages hold one fact. ' +
+    "Never repeat a fact that is already remembered. If the message says nothing lasting about the user, reply with exactly NONE.";
 

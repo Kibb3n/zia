@@ -27,6 +27,7 @@
           d.facts = d.facts.filter((f) => !ids.has(f.id));
           return hits;
         });
+        memJustSaved = gone.map((f) => ({ id: f.id, text: f.text, gone: f })); // the notice says so too, with Undo
         return gone.length
           ? `Done. I've forgotten:\n\n${gone.map((f) => "- " + f.text).join("\n")}`
           : `I couldn't find anything about “${cmd.text}” in what I remember about you. Everything I remember is ${where}.`;
@@ -49,9 +50,97 @@
       }
       return "";
     }
+    // Memory is off, and you just said something it would have kept: the answer says so (once a chat) instead of quietly forgetting it. "Turn on"
+    // opens Memory, where both switches are explained, and what you said is kept if you do turn it on. "Don't ask" is for good.
+    const offersMemory = (u) =>
+      !IS_PRIVATE &&
+      !memoryOn() &&
+      !bool("memorynoask", false) &&
+      !u.fromSkill &&
+      !u.manage &&
+      !logEl?.querySelector(".zia-ai-memoffer") &&
+      (memCommand(u.label || u.content)?.kind === "remember" ||
+        MEM_ABOUT_ME.test(String(u.label || u.content || "").replace(/[’‘]/g, "'")));
+    function memOffer(block, u) {
+      const row = h(
+        "div",
+        { className: "zia-ai-weboffer zia-ai-memoffer" },
+        icon("memory"),
+        h("span", {
+          className: "zia-ai-weboffer-text",
+          textContent: "Memory is off",
+          title: "Memory is off, so what you said about yourself won't be remembered in other chats",
+        }),
+        h("button", {
+          className: "zia-ai-weboffer-go",
+          type: "button",
+          textContent: "Turn on…",
+          title: "See what Memory keeps, and turn it on",
+          onclick: () =>
+            openMemory(() => {
+              row.remove();
+              keepNow(u, block);
+            }),
+        }),
+        h("button", {
+          className: "zia-ai-mini",
+          type: "button",
+          textContent: "Don't ask",
+          onclick: () => {
+            try {
+              Services.prefs.setBoolPref(PREF + "memorynoask", true);
+            } catch {}
+            row.remove();
+          },
+        })
+      );
+      return row;
+    }
+    // what you said just before turning Memory on
+    async function keepNow(u, block) {
+      const cmd = memCommand(u.label || u.content);
+      if (cmd?.kind !== "remember") {
+        learnFrom(u, block);
+        return;
+      }
+      if (!useMemory() || MEM_SECRET.test(cmd.text)) {
+        return;
+      }
+      const saved = await memory.change((d) => memAdd(d, [{ text: cmd.text }], "you"));
+      if (saved.length) {
+        showSaved(block, saved);
+      }
+    }
+    // "Memory updated" in the chat: on the notice under the answer when it has one, else on a new one. If that answer is gone by now
+    // (a new chat was started while the model was still deciding), it's said above the message box instead.
+    function showSaved(block, saved) {
+      if (closed) {
+        return;
+      }
+      if (!block?.isConnected) {
+        flashNote("Memory updated: " + saved.map((s) => s.text).join(" · "));
+        return;
+      }
+      const atEnd = nearBottom();
+      const entry = blockEntry.get(block),
+        notice = block.querySelector(".zia-ai-memx");
+      if (notice) {
+        notice._saved(saved);
+      } else {
+        const mu = { facts: [], pages: [], saved };
+        if (entry) {
+          entry.memUsed = mu;
+        }
+        block.insertBefore(memNotice(block, mu), block.querySelector(".zia-ai-actions"));
+      }
+      if (atEnd) {
+        scrollDown(true);
+      } // it comes in after the answer, so it could land just out of sight
+      saveChat();
+    }
     // After an answer: lasting facts about you in what you just wrote (never in the answer). Only a message that says something lasting
-    // about you is looked at, the model is asked for at most two facts and told that less is better, and what it suggests is checked
-    // again here (nothing passing, vague or sensitive) before it's kept.
+    // about you is looked at, the model is asked for a few facts at most, and what it suggests is checked again here (nothing passing,
+    // vague or sensitive) before it's kept.
     async function learnFrom(u, block) {
       if (!u || u.memCmd || u.fromSkill || u.manage || !useMemory() || activeModel().noModel || !llmReady()) {
         return;
@@ -67,7 +156,11 @@
         const known = (await memory.read()).facts.slice(-40);
         const out = await askOnce(
           LEARN_SYSTEM,
-          `Already remembered:\n${known.length ? known.map((f, i) => `[${i + 1}] ${f.text}`).join("\n") : "(nothing yet)"}\n\nThe user's message:\n${text.slice(0, 1500)}`,
+          `Already remembered:\n${known.length ? known.map((f, i) => `[${i + 1}] ${f.text}`).join("\n") : "(nothing yet)"}${
+            known.length
+              ? '\nOnly if the message changes one of these, start the new fact with its number, like "- [2] I live in Paris now". Any other fact has no number.'
+              : ""
+          }\n\nThe user's message:\n${text.slice(0, 1500)}`,
           c.signal,
           true,
           500
@@ -85,7 +178,7 @@
             .replace(/^["“']+|["”']+$/g, "")
             .replace(/[’‘]/g, "'")
             .trim();
-          if (t.length < 8 || t.length > 140 || /^none\b/i.test(t) || memJunk(t)) {
+          if (t.length < 5 || t.length > 140 || /^none\b/i.test(t) || memJunk(t) || !memSaid(t, text)) {
             continue;
           }
           found.push({ text: t, replaces: m[1] ? known[+m[1] - 1]?.id : null });
@@ -93,24 +186,10 @@
         if (!found.length) {
           return;
         }
-        const saved = await memory.change((d) => memAdd(d, found.slice(0, 2), "chat"));
-        if (!saved.length || !block?.isConnected) {
-          return;
+        const saved = await memory.change((d) => memAdd(d, found.slice(0, MEM_LEARN), "chat"));
+        if (saved.length) {
+          showSaved(block, saved);
         }
-        const entry = blockEntry.get(block);
-        const notice = block.querySelector(".zia-ai-memx");
-        if (notice) {
-          notice._saved(saved);
-        } else {
-          if (entry) {
-            entry.memUsed = { facts: [], pages: [], saved };
-          }
-          block.insertBefore(
-            memNotice(block, entry?.memUsed || { facts: [], pages: [], saved }),
-            block.querySelector(".zia-ai-actions")
-          );
-        }
-        saveChat();
       } catch (e) {
         if (e.name !== "AbortError") {
           console.warn("[Zia] AI sidebar: memory: learning", e);
@@ -149,17 +228,13 @@
         playTimer = setTimeout(() => el.classList.remove("zia-ai-memx-go"), 2400); // settled: back to plain colours
       };
       const paintLabel = () => {
-        const saved = (mu.saved || []).length > 0,
-          upd = (mu.saved || []).some((s) => s.before != null);
-        label.textContent =
-          saved && used()
-            ? "Personalized · Memory updated"
-            : saved
-              ? upd
-                ? "Memory updated"
-                : "Saved to memory"
-              : "Personalized with memory";
-        head.title = saved ? "See what was saved" : "See what it remembered for this answer";
+        // what changed is said right there, not only after a click
+        const saved = mu.saved || [],
+          what = saved.length && (saved[0].gone ? "forgot " : "") + `“${saved[0].text}”` + (saved.length > 1 ? ` +${saved.length - 1}` : "");
+        label.textContent = what ? `Memory updated: ${what}` : "Personalized with memory";
+        head.title = what
+          ? "Memory updated:\n" + saved.map((s) => (s.gone ? "Forgot: " : "") + s.text).join("\n") + (used() ? "\nMemory was used for this answer too." : "")
+          : "See what it remembered for this answer";
       };
       const row = (lead, text, btnLabel, act, goneLabel, href) => {
         const t = href
@@ -196,15 +271,21 @@
       const paintList = () => {
         const out = [];
         if ((mu.saved || []).length) {
-          out.push(h("div", { className: "zia-ai-memx-sec", textContent: "Saved just now" }));
+          out.push(h("div", { className: "zia-ai-memx-sec", textContent: "Updated just now" }));
           for (const s of mu.saved) {
             out.push(
               row(
                 icon("memory"),
-                s.text,
+                s.gone ? "Forgot: " + s.text : s.before != null ? `${s.text} (was: ${s.before})` : s.text,
                 "Undo",
                 () =>
                   memory.change((d) => {
+                    if (s.gone) {
+                      if (!d.facts.some((f) => f.id === s.id)) {
+                        d.facts.push(s.gone);
+                      }
+                      return;
+                    }
                     if (s.before == null) {
                       d.facts = d.facts.filter((f) => f.id !== s.id);
                       return;
@@ -310,7 +391,8 @@
       flashNote(memChat ? "Memory is back on for this chat." : "This chat won't use or add to memory.");
     }
     // Memory, as a sheet: the switch, what it remembers about you, the pages you spent time on, and the sites it never keeps
-    async function openMemory() {
+    // turnedOn: called once if Memory is switched on here
+    async function openMemory(turnedOn = null) {
       const q = h("input", { type: "text", placeholder: "Search memory" });
       const body = h("div", { className: "zia-ai-sheet-body zia-ai-mem" });
       openSheet("Memory", h("div", { className: "zia-ai-search" }, icon("search"), q), body);
@@ -466,6 +548,10 @@
             on,
             (v) => {
               setBool("memory", v);
+              if (v && turnedOn) {
+                turnedOn();
+                turnedOn = null;
+              }
               setTimeout(paint, 0);
             },
             IS_PRIVATE

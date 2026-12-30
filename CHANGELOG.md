@@ -12,9 +12,19 @@ Every release of Zia, newest first. The format follows
   With nothing typed: reopen what you closed last, start a split, or see your history. With words
   typed: search YouTube, pictures, maps or just the site you're on for them. With a page picked: open
   it beside this one or in a private window, or copy its link.
+- AI sidebar: Memory picks up far more of what you say about yourself ("we have two kids", "I'm building
+  an app", "keep answers short from now on"), up to four things from one message. How you like answers
+  is always followed.
+- AI sidebar: when Memory changes, the chat says what changed ("Memory updated: “I live in Leeds”"), with
+  Undo. That goes for things it forgets too.
+- AI sidebar: with Memory off, saying something it would have kept offers to turn it on. "Don't ask" stops
+  that for good.
+- AI sidebar: Memory's icon looks like a brain.
 
 ### Fixed
 
+- AI sidebar: Memory only keeps what you actually said. Small models could make facts up, or write a new
+  one over another that had nothing to do with it.
 - After the + under the address bar's list, the bar could open next time with what you'd typed in it.
 - Dragging a box on an easel picks everything it touches. It picked only what was wholly inside it, so
   a box across a few things did nothing.

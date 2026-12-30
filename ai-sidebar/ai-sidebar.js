@@ -184,8 +184,9 @@
     calendar:
       "M3.5 4h9A1.5 1.5 0 0 1 14 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-6A1.5 1.5 0 0 1 3.5 4zM2 7h12M5.3 2.5v3M10.7 2.5v3",
     insert: "M8 2.5v7M5 6.8L8 9.8l3-3M3 13h10",
+    // Tabler's brain, at this set's 16 px
     memory:
-      "M8 3.6C7.2 2.8 5.4 2.9 5 4.3 3.8 4.4 3.1 5.7 3.6 6.8 2.7 7.6 2.9 9.2 4 9.7 4 11 5.3 11.8 6.4 11.3 6.9 12.2 7.6 12.5 8 12.4M8 3.6c.8-.8 2.6-.7 3 .7 1.2.1 1.9 1.4 1.4 2.5.9.8.7 2.4-.4 2.9 0 1.3-1.3 2.1-2.4 1.6-.5.9-1.2 1.2-1.6 1.1M8 3.6v8.8",
+      "M10.33 8.67a2.33 2.33 0 0 0 -2.33 2.33v0.67a2.33 2.33 0 0 0 4.67 0v-1.2M5.67 8.67a2.33 2.33 0 0 1 2.33 2.33v0.67a2.33 2.33 0 0 1 -4.67 0v-1.2M11.67 10.67a2.33 2.33 0 0 0 0 -4.67h-0.33M12.67 6.2v-1.87a2.33 2.33 0 0 0 -4.67 0M4.33 10.67a2.33 2.33 0 0 1 0 -4.67h0.33M3.33 6.2v-1.87a2.33 2.33 0 0 1 4.67 0v6.67",
     block: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.1 4.1l7.8 7.8",
   };
   const FILLED = new Set(["stop", "play", "pause"]);
@@ -1814,6 +1815,10 @@
     }
     return n / Math.max(x.size, y.size, 1) >= 0.8;
   };
+  const memAlike = (a, b) => {
+    const x = new Set(ftokens(a).map(wordStem));
+    return ftokens(b).some((w) => x.has(wordStem(w)));
+  };
   // never kept, even when asked: passwords, PINs, card and account numbers
   const MEM_SECRET =
     /\b(?:passwords?|passcodes?|pin(?: code| number)?|ssn|social security|card number|cvv|cvc|iban|sort code|account number|routing number)\b|\b(?:\d[ -]?){12,}\b/i;
@@ -1831,7 +1836,8 @@
       if (text.length < 3) {
         continue;
       }
-      const old = x.replaces ? d.facts.find((f) => f.id === x.replaces) : null;
+      // (it has to be about the same thing: a small model numbers its list 1, 2, 3, and "[1] I have a cat" would wipe out where you live)
+      const old = x.replaces ? d.facts.find((f) => f.id === x.replaces && memAlike(f.text, text)) : null;
       if (old) {
         if (memSame(old.text, text)) {
           continue;
@@ -1869,7 +1875,11 @@
       best = Math.max(0, ...sc);
     return best > 0 ? facts.filter((f, i) => sc[i] >= best * 0.6) : [];
   }
-  // the facts for the model: all of them when they fit, else those about the question and then the newest. { text, list }
+  // how you like to be answered ("keep it short", "call me Sam"): true of every question, so it's never the part left out
+  const MEM_STYLE =
+    /\b(?:answers?|repl(?:y|ies)|respon(?:d|ses?)|explain|explanations?|bullet points?|emojis?|jargon|metric|imperial|celsius|fahrenheit|call me|my name|pronouns)\b/i;
+  // the facts for the model: all of them when they fit, else how you like answers, those about the question and then the newest.
+  // { text, list }
   function memFactsFor(d, q, room) {
     const facts = d.facts;
     if (!facts.length) {
@@ -1877,14 +1887,15 @@
     }
     let list = facts;
     if (facts.reduce((a, f) => a + f.text.length + 3, 0) > room) {
-      const sc = bm25Scores(
+      const sc = passageScores(
           facts.map((f) => f.text),
-          [...new Set(ftokens(q))],
           q
         ),
         keep = [];
       let len = 0;
-      for (const x of facts.map((f, i) => ({ f, i, s: sc[i] })).sort((a, b) => b.s - a.s || b.i - a.i)) {
+      for (const x of facts
+        .map((f, i) => ({ f, i, s: sc[i] + (MEM_STYLE.test(f.text) ? 100 : 0) }))
+        .sort((a, b) => b.s - a.s || b.i - a.i)) {
         if (len + x.f.text.length + 3 > room) {
           continue;
         }
@@ -1949,7 +1960,7 @@
   }
   // a question about something you saw before: Memory is searched for it without being asked
   const MEM_PAST =
-    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
+    /\b(?:i|we)\s+(?:(?:was|were)\s+(?:reading|looking at|watching|on)|read|saw|watched|viewed|visited|looked at|came across|found|opened|bookmarked|checked out|browsed|had (?:open|opened|read|seen|looked at))\b|\b(?:that|the|this|some)\s+(?:article|page|site|website|video|post|recipe|product|paper|thread|link|tab|story|review|listing|blog|doc|document)\s+(?:i|we)\b|\b(?:yesterday|last (?:night|week|month)|the other day|(?:a (?:few|couple of)|\d+) days ago|earlier (?:today|this week))\b.{0,60}\b(?:read|saw|seen|watched|looked|visited|browsed|found|opened|page|article|site|video|recipe|product)\b|\b(?:my|the) (?:browsing|history|memory)\b|\bwhere did i (?:see|read|find)\b|\b(?:did|have) i (?:ever |already )?(?:read|see|seen|watch|watched|look(?:ed)? at|visit|visited|come across)\b|\b(?:was|were) i (?:reading|looking at|watching)\b|\bwhat (?:was|were) (?:that|those) (?:articles?|pages?|sites?|websites?|videos?|posts?|recipes?|products?|papers?|threads?)\b|\bwhat (?:did|have) i (?:been )?(?:read|reading|watch|watching|look|looking|brows|visit|search)/i;
   const MEM_QSTOP = new Set(
     "read reading saw seen watched watching looked looking visited visit browsed browsing found opened again remember recall remind yesterday today tonight earlier week month night ago days day before recently article page site website video post tab story thing something called name named back where when memory history".split(
       " "
@@ -1963,10 +1974,10 @@
     if (!terms.length) {
       return { when, pages: when ? pages.slice(0, n) : [] };
     }
-    const sc = bm25Scores(
+    // (words that mean the same count too: "the cheap laptop" finds a page about its price)
+    const sc = passageScores(
       pages.map((p) => `${p.title}\n${p.site || ""} ${hostOf(p.url)}\n${p.summary || ""}`),
-      terms,
-      q
+      terms.join(" ")
     );
     // between pages that match as well, the one you spent longer on or came back to comes first
     const weight = (p) => 1 + Math.min(0.3, Math.log10(1 + (p.secs || 0) / 60) * 0.15 + ((p.n || 1) - 1) * 0.05);
@@ -2061,11 +2072,24 @@
   }
   // Worth asking the model about: you said something lasting about yourself (who you are, where you live, your work, the people and
   // pets in your life, diet, what you use, what you like, plans, how you like answers). "Summarise this for my boss" or "I want a
-  // shorter version" isn't, and the model is never asked about them.
+  // shorter version" isn't, and the model is never asked about them. It only decides who gets asked: the model and memJunk still turn
+  // things down, so it errs on the side of asking (it used to miss "I'm in Leeds", "we have two kids" and "I'm building an app").
   const MEM_ABOUT_ME = new RegExp(
     [
       String.raw`\b(?:i'?m|i am) (?:a|an) [a-z]`, // I'm a nurse, I'm an engineer
       String.raw`\b(?:i'?m|i am) (?:from|based in|living in|vegetarian|vegan|pescatarian|gluten[- ]free|lactose[- ]intolerant|allergic to|left[- ]handed|colou?r[- ]?blind|retired|studying|learning|training for|married|single|a parent|expecting)\b`,
+      String.raw`\b(?:i'?m|i am) (?:in|near|at) (?!the (?:middle|process|end|start)\b)[a-z]`, // I'm in Leeds, I'm at Glasgow Uni
+      String.raw`\b(?:i'?m|i am) \d{2}\b(?! ?(?:%|percent|minutes?|mins?|hours?|pages?|seconds?))`, // I'm 24
+      String.raw`\b(?:i'?m|i am|i'?ve been|we'?re|we are) (?:building|making|writing|developing|designing|running|working (?:on|at|for|in|as)|learning|studying|using|teaching|saving for|planning|moving to|renovating)\b(?! (?:this|that|these|those|it|the (?:page|site|article|app|link))\b)`,
+      String.raw`\bas an? (?:[a-z]+ ){0,2}(?:student|teacher|nurse|doctor|developer|engineer|designer|writer|parent|manager|founder|beginner|freelancer|researcher|lawyer|musician|artist|photographer|vegetarian|vegan)\b`,
+      String.raw`\bi (?:mainly|mostly|normally|generally|only|code|program|design|write|switched to|bought|got (?:a|an|my) (?!error|warning|message|question|problem|issue|email|notification|link)|run|teach|volunteer|collect|commute|don'?t (?:drink|like|use|own|drive|have))\b`,
+      String.raw`\b(?:i|we)(?:'ve| have)? (?:just |recently |always |never )?(?:lived|worked|studied|moved|adopted|started|switched|married|graduated|retired)\b`,
+      String.raw`\bi (?:do|write|make|play|watch|read|travel|cycle|walk|drive|swim|climb) (?:a lot|lots|mostly|mainly|to work|every)\b|\b(?:first|second|third|fourth|final)[- ]year (?!in a row)[a-z]+`,
+      String.raw`\b(?:i|we) (?:can'?t|cannot|don'?t) (?:have|eat|drink)\b`,
+      String.raw`\bwe (?:live|have (?:a|an|two|three|four|\d)|own|moved|run|use)\b`,
+      String.raw`\b(?:my|our) (?:time ?zone|native language|first language|pronouns|dogs?|cats?|kids?|house|flat|startup|business|project|app|website|blog|podcast|channel|friend|boss|exams?|dissertation|thesis)\b(?=.*\b(?:is|are|was|called|named|and i)\b)`,
+      String.raw`\b(?:from now on|for future reference|going forward|in (?:the )?future|every time|remember (?:that|i|i'm|my|we|me))\b`,
+      String.raw`\b(?:i'?d (?:rather|prefer)|stop (?:using|giving|adding|writing|saying)|don'?t (?:use|give me|add|call me)|keep (?:it|your|the|all)? ?(?:answers?|replies|responses))\b`,
       String.raw`\bi (?:live|work|study|teach|moved|grew up|was born|speak|use|own|drive|run|play|cook|follow|support|don'?t eat|can'?t eat|never eat|only eat|always|usually|prefer|love|hate|enjoy|have (?:a|an|two|three|\d) )\b`,
       String.raw`\bi (?:really )?(?:like|dislike)\b(?! (?:it|this|that|the (?:page|article|video|answer))\b)`,
       String.raw`\bmy (?:name|job|work|role|company|team|employer|school|university|degree|major|wife|husband|partner|girlfriend|boyfriend|son|daughter|kids?|children|baby|mum|mom|dad|parents?|brother|sister|family|dog|cat|pets?|car|bike|phone|laptop|computer|mac|setup|city|town|home|flat|apartment|house|diet|allergy|budget|goal|favou?rite|birthday|hobby|band|garden|trip|wedding)\b`,
@@ -2077,7 +2101,7 @@
   // what the model suggests is still checked here: nothing passing (today, right now, this page), no feelings of the moment, no tasks,
   // nothing vague, and nothing sensitive (health conditions, money, beliefs) even if the model let it through
   const MEM_PASSING =
-    /\b(?:today|tonight|right now|at the moment|currently (?:reading|looking|watching|on)|this (?:page|article|video|site|tab|post|email|answer|chat)|the (?:page|article|video|site|tab) i|just now|this week|tomorrow|yesterday)\b|\bi(?:'m| am) (?:tired|bored|hungry|sad|happy|confused|stuck|sick|busy|stressed|annoyed|curious|wondering|looking|trying|reading|watching|asking|thinking)\b|\b(?:want to|wants to|need to|needs to|trying to|looking for|would like|wondering|asking about|interested in this)\b/i;
+    /\b(?:today|tonight|right now|at the moment|currently (?:reading|looking|watching|on)|this (?:page|article|video|site|tab|post|email|answer|chat)|the (?:page|article|video|site|tab) i|just now|this week|tomorrow|yesterday)\b|\bi(?:'m| am) (?:tired|bored|hungry|sad|happy|confused|stuck|sick|busy|stressed|annoyed|curious|wondering|looking|trying|reading|watching|asking|thinking|not sure|unsure|lost|writing (?:a|an|this|the) (?:reply|email|message|comment))\b|\b(?:want to|wants to|need to|needs to|trying to|looking for|would like|wondering|asking about|interested in this)\b/i;
   const MEM_TOUCHY =
     /\b(?:diagnos\w*|depress\w*|anxiety|adhd|autis\w*|bipolar|cancer|diabet\w*|hiv|pregnan\w*|miscarr\w*|medicat\w*|prescri\w*|therap(?:y|ies)|disorder|disease|surgery|salary|income|debt|loan|mortgage|credit score|bankrupt\w*|religio\w*|christian|muslim|jewish|hindu|buddhist|atheist|democrat|republican|conservative|liberal|labour|tory|gay|lesbian|bisexual|transgender|queer|sexual\w*|immigration status|criminal record|arrest\w*)\b/i;
   const memJunk = (t) => {
@@ -2092,13 +2116,25 @@
       MEM_SECRET.test(t)
     );
   };
+  // Did you actually say it? A small model asked for facts sometimes makes them up, or hands back the instructions' own examples ("I work
+  // as a nurse" for "I'm a night owl"), and a wrong fact would colour every answer after it. So at least half of a fact's telling words, and every
+  // number and name in it, have to be in what you wrote.
+  function memSaid(fact, message) {
+    const said = new Set((memNorm(message).match(/[\p{L}\p{N}]+/gu) || []).map(memStem)),
+      has = (w) => said.has(memStem(w.toLowerCase()));
+    const exact = (String(fact).slice(1).match(/(?<![\p{L}\p{N}'])(?:\p{Lu}[\p{L}\p{N}]+|\p{N}+)/gu) || []).filter((w) => !/^I$/.test(w));
+    const words = [...new Set(ftokens(fact))].filter((w) => !MEM_PLAIN.has(w) && w !== "now");
+    return exact.every(has) && words.length > 0 && words.filter(has).length >= words.length * 0.5;
+  }
+  const MEM_LEARN = 4; // how many facts one message can add ("I'm Sam, a nurse in Leeds with two kids" is three)
   const LEARN_SYSTEM =
-    "You decide what a browser assistant should remember about its user for good. Remembering too much is worse than remembering too little. You are given what is already remembered and one message the user just wrote. " +
-    "Keep a fact only if it is clearly about the user themselves, is stated plainly (not guessed), will still be true months from now, and would change how future answers are written: " +
-    "their name, where they live, their job or studies, a long-running project, the people and pets in their life (by role), a diet or allergy, the devices and main tools they use, strong lasting tastes, a dated plan, or how they want answers written. " +
+    "You decide what a browser assistant should remember about its user, so that later answers fit them. You are given what is already remembered and one message the user just wrote. " +
+    "Keep each fact that is about the user themselves, is stated plainly (not guessed), will likely still be true in a few months, and could help with a future answer: " +
+    "their name, where they live, their job or studies, a long-running project, the people and pets in their life (by role), a diet or allergy, the devices and main tools they use, lasting tastes, a dated plan, or how they want answers written from now on. The fact may be a passing remark inside a question: keep the fact and ignore the question. " +
     "Never keep: what they are asking for or looking at right now, anything about the page or a topic, one-off tasks, moods, opinions about a page, trivia, guesses, or anything sensitive (health conditions, money, passwords or account details, religion, politics, sexuality). " +
-    'Write at most two facts, each one short line in the user\'s own voice starting with "- ", like "- I\'m vegetarian" or "- I work as a nurse in Leeds". If a fact changes one that is already remembered, start it with that one\'s number, like "- [3] I live in Paris now". ' +
-    "Never repeat a fact that is already remembered. When in doubt, leave it out. If nothing is worth keeping, which is the usual case, reply with exactly NONE.";
+    "An instruction for this one answer only (make this shorter, translate it) is not a fact. " +
+    'Write at most four facts, one thing in each, each one short line in the user\'s own voice ("I…" or "My…") starting with "- ". Use only what this message says, in its own words: never invent a detail, and never fill in a kind of fact the message doesn\'t mention. Most messages hold one fact. ' +
+    "Never repeat a fact that is already remembered. If the message says nothing lasting about the user, reply with exactly NONE.";
 
   // ---------- Office files (.docx/.pptx/.xlsx are zips of XML) ----------
   async function unzipEntries(buf, want) {
@@ -15146,9 +15182,9 @@
       !memFacts
         ? ""
         : apple
-          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nUse this only when it matters to the request, and don't mention it.`
+          ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. Use the rest only when it matters to the request, and don't mention it.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
-            "Use them only when they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
+            "Always follow what they say about how the user wants to be answered or addressed. Use the others whenever they matter to the request, to fit the answer to the user (a vegetarian recipe, their own city, the tools they use). Don't list them or say that you remember things unless they ask. If the request says otherwise, follow the request.";
     const memWork = () =>
       memPages ? " The pages from the user's memory listed above are material you can use too." : "";
     // Every request is rebuilt from scratch. Cloud/large models get real multi-turn history, with the page (as it is right now) in the
@@ -16760,7 +16796,7 @@
             direct = await memDo(memCmd);
           } else if (!direct && !handled && useMemory()) {
             const mem = await memory.read(),
-              sent = memFactsFor(mem, askText, onApple ? 420 : 2400);
+              sent = memFactsFor(mem, askText, onApple ? 600 : 4000);
             memFacts = sent.text;
             memSent = sent.list;
             if (!prior && (lastU?.memory || MEM_PAST.test(askText))) {
@@ -17819,6 +17855,8 @@
         const askedU = [...convo].reverse().find((m) => m.role === "user");
         if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
           block.append(webOffer(block, askedU));
+        } else if (!stopped && !prior && askedU && offersMemory(askedU)) {
+          block.append(memOffer(block, askedU));
         }
       }
       setBusy(false);
@@ -17865,6 +17903,7 @@
           d.facts = d.facts.filter((f) => !ids.has(f.id));
           return hits;
         });
+        memJustSaved = gone.map((f) => ({ id: f.id, text: f.text, gone: f })); // the notice says so too, with Undo
         return gone.length
           ? `Done. I've forgotten:\n\n${gone.map((f) => "- " + f.text).join("\n")}`
           : `I couldn't find anything about “${cmd.text}” in what I remember about you. Everything I remember is ${where}.`;
@@ -17887,9 +17926,97 @@
       }
       return "";
     }
+    // Memory is off, and you just said something it would have kept: the answer says so (once a chat) instead of quietly forgetting it. "Turn on"
+    // opens Memory, where both switches are explained, and what you said is kept if you do turn it on. "Don't ask" is for good.
+    const offersMemory = (u) =>
+      !IS_PRIVATE &&
+      !memoryOn() &&
+      !bool("memorynoask", false) &&
+      !u.fromSkill &&
+      !u.manage &&
+      !logEl?.querySelector(".zia-ai-memoffer") &&
+      (memCommand(u.label || u.content)?.kind === "remember" ||
+        MEM_ABOUT_ME.test(String(u.label || u.content || "").replace(/[’‘]/g, "'")));
+    function memOffer(block, u) {
+      const row = h(
+        "div",
+        { className: "zia-ai-weboffer zia-ai-memoffer" },
+        icon("memory"),
+        h("span", {
+          className: "zia-ai-weboffer-text",
+          textContent: "Memory is off",
+          title: "Memory is off, so what you said about yourself won't be remembered in other chats",
+        }),
+        h("button", {
+          className: "zia-ai-weboffer-go",
+          type: "button",
+          textContent: "Turn on…",
+          title: "See what Memory keeps, and turn it on",
+          onclick: () =>
+            openMemory(() => {
+              row.remove();
+              keepNow(u, block);
+            }),
+        }),
+        h("button", {
+          className: "zia-ai-mini",
+          type: "button",
+          textContent: "Don't ask",
+          onclick: () => {
+            try {
+              Services.prefs.setBoolPref(PREF + "memorynoask", true);
+            } catch {}
+            row.remove();
+          },
+        })
+      );
+      return row;
+    }
+    // what you said just before turning Memory on
+    async function keepNow(u, block) {
+      const cmd = memCommand(u.label || u.content);
+      if (cmd?.kind !== "remember") {
+        learnFrom(u, block);
+        return;
+      }
+      if (!useMemory() || MEM_SECRET.test(cmd.text)) {
+        return;
+      }
+      const saved = await memory.change((d) => memAdd(d, [{ text: cmd.text }], "you"));
+      if (saved.length) {
+        showSaved(block, saved);
+      }
+    }
+    // "Memory updated" in the chat: on the notice under the answer when it has one, else on a new one. If that answer is gone by now
+    // (a new chat was started while the model was still deciding), it's said above the message box instead.
+    function showSaved(block, saved) {
+      if (closed) {
+        return;
+      }
+      if (!block?.isConnected) {
+        flashNote("Memory updated: " + saved.map((s) => s.text).join(" · "));
+        return;
+      }
+      const atEnd = nearBottom();
+      const entry = blockEntry.get(block),
+        notice = block.querySelector(".zia-ai-memx");
+      if (notice) {
+        notice._saved(saved);
+      } else {
+        const mu = { facts: [], pages: [], saved };
+        if (entry) {
+          entry.memUsed = mu;
+        }
+        block.insertBefore(memNotice(block, mu), block.querySelector(".zia-ai-actions"));
+      }
+      if (atEnd) {
+        scrollDown(true);
+      } // it comes in after the answer, so it could land just out of sight
+      saveChat();
+    }
     // After an answer: lasting facts about you in what you just wrote (never in the answer). Only a message that says something lasting
-    // about you is looked at, the model is asked for at most two facts and told that less is better, and what it suggests is checked
-    // again here (nothing passing, vague or sensitive) before it's kept.
+    // about you is looked at, the model is asked for a few facts at most, and what it suggests is checked again here (nothing passing,
+    // vague or sensitive) before it's kept.
     async function learnFrom(u, block) {
       if (!u || u.memCmd || u.fromSkill || u.manage || !useMemory() || activeModel().noModel || !llmReady()) {
         return;
@@ -17905,7 +18032,11 @@
         const known = (await memory.read()).facts.slice(-40);
         const out = await askOnce(
           LEARN_SYSTEM,
-          `Already remembered:\n${known.length ? known.map((f, i) => `[${i + 1}] ${f.text}`).join("\n") : "(nothing yet)"}\n\nThe user's message:\n${text.slice(0, 1500)}`,
+          `Already remembered:\n${known.length ? known.map((f, i) => `[${i + 1}] ${f.text}`).join("\n") : "(nothing yet)"}${
+            known.length
+              ? '\nOnly if the message changes one of these, start the new fact with its number, like "- [2] I live in Paris now". Any other fact has no number.'
+              : ""
+          }\n\nThe user's message:\n${text.slice(0, 1500)}`,
           c.signal,
           true,
           500
@@ -17923,7 +18054,7 @@
             .replace(/^["“']+|["”']+$/g, "")
             .replace(/[’‘]/g, "'")
             .trim();
-          if (t.length < 8 || t.length > 140 || /^none\b/i.test(t) || memJunk(t)) {
+          if (t.length < 5 || t.length > 140 || /^none\b/i.test(t) || memJunk(t) || !memSaid(t, text)) {
             continue;
           }
           found.push({ text: t, replaces: m[1] ? known[+m[1] - 1]?.id : null });
@@ -17931,24 +18062,10 @@
         if (!found.length) {
           return;
         }
-        const saved = await memory.change((d) => memAdd(d, found.slice(0, 2), "chat"));
-        if (!saved.length || !block?.isConnected) {
-          return;
+        const saved = await memory.change((d) => memAdd(d, found.slice(0, MEM_LEARN), "chat"));
+        if (saved.length) {
+          showSaved(block, saved);
         }
-        const entry = blockEntry.get(block);
-        const notice = block.querySelector(".zia-ai-memx");
-        if (notice) {
-          notice._saved(saved);
-        } else {
-          if (entry) {
-            entry.memUsed = { facts: [], pages: [], saved };
-          }
-          block.insertBefore(
-            memNotice(block, entry?.memUsed || { facts: [], pages: [], saved }),
-            block.querySelector(".zia-ai-actions")
-          );
-        }
-        saveChat();
       } catch (e) {
         if (e.name !== "AbortError") {
           console.warn("[Zia] AI sidebar: memory: learning", e);
@@ -17987,17 +18104,13 @@
         playTimer = setTimeout(() => el.classList.remove("zia-ai-memx-go"), 2400); // settled: back to plain colours
       };
       const paintLabel = () => {
-        const saved = (mu.saved || []).length > 0,
-          upd = (mu.saved || []).some((s) => s.before != null);
-        label.textContent =
-          saved && used()
-            ? "Personalized · Memory updated"
-            : saved
-              ? upd
-                ? "Memory updated"
-                : "Saved to memory"
-              : "Personalized with memory";
-        head.title = saved ? "See what was saved" : "See what it remembered for this answer";
+        // what changed is said right there, not only after a click
+        const saved = mu.saved || [],
+          what = saved.length && (saved[0].gone ? "forgot " : "") + `“${saved[0].text}”` + (saved.length > 1 ? ` +${saved.length - 1}` : "");
+        label.textContent = what ? `Memory updated: ${what}` : "Personalized with memory";
+        head.title = what
+          ? "Memory updated:\n" + saved.map((s) => (s.gone ? "Forgot: " : "") + s.text).join("\n") + (used() ? "\nMemory was used for this answer too." : "")
+          : "See what it remembered for this answer";
       };
       const row = (lead, text, btnLabel, act, goneLabel, href) => {
         const t = href
@@ -18034,15 +18147,21 @@
       const paintList = () => {
         const out = [];
         if ((mu.saved || []).length) {
-          out.push(h("div", { className: "zia-ai-memx-sec", textContent: "Saved just now" }));
+          out.push(h("div", { className: "zia-ai-memx-sec", textContent: "Updated just now" }));
           for (const s of mu.saved) {
             out.push(
               row(
                 icon("memory"),
-                s.text,
+                s.gone ? "Forgot: " + s.text : s.before != null ? `${s.text} (was: ${s.before})` : s.text,
                 "Undo",
                 () =>
                   memory.change((d) => {
+                    if (s.gone) {
+                      if (!d.facts.some((f) => f.id === s.id)) {
+                        d.facts.push(s.gone);
+                      }
+                      return;
+                    }
                     if (s.before == null) {
                       d.facts = d.facts.filter((f) => f.id !== s.id);
                       return;
@@ -18148,7 +18267,8 @@
       flashNote(memChat ? "Memory is back on for this chat." : "This chat won't use or add to memory.");
     }
     // Memory, as a sheet: the switch, what it remembers about you, the pages you spent time on, and the sites it never keeps
-    async function openMemory() {
+    // turnedOn: called once if Memory is switched on here
+    async function openMemory(turnedOn = null) {
       const q = h("input", { type: "text", placeholder: "Search memory" });
       const body = h("div", { className: "zia-ai-sheet-body zia-ai-mem" });
       openSheet("Memory", h("div", { className: "zia-ai-search" }, icon("search"), q), body);
@@ -18304,6 +18424,10 @@
             on,
             (v) => {
               setBool("memory", v);
+              if (v && turnedOn) {
+                turnedOn();
+                turnedOn = null;
+              }
               setTimeout(paint, 0);
             },
             IS_PRIVATE
