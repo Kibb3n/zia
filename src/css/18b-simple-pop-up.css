@@ -81,6 +81,36 @@
       inset-inline-end: 14px;
     }
 
+    /* a tab in another space says which, and a page you were on says when (14c-recent-rows.js) */
+    & .urlbarView-row > .urlbarView-row-inner:is([zia-space], [zia-when]) {
+      position: relative;
+      padding-inline-end: 110px !important;
+
+      &::after {
+        content: attr(zia-when);
+        position: absolute;
+        inset-inline-end: 14px;
+        top: 50%;
+        translate: 0 -50%;
+        max-width: 190px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: color-mix(in srgb, currentColor 60%, transparent);
+        font-size: 11px;
+        font-weight: 400;
+        line-height: 16px;
+        white-space: nowrap;
+      }
+    }
+
+    & .urlbarView-row > .urlbarView-row-inner[zia-space] {
+      padding-inline-end: 214px !important;
+
+      &::after {
+        content: "Switch to tab · " attr(zia-space);
+      }
+    }
+
     /* the Chat row: what's typed, where it goes, and its keys at the end */
     & .urlbarView-row[dynamicType="ziaChat"] {
       & .urlbarView-row-inner {
@@ -165,7 +195,7 @@
       align-items: center;
       gap: 6px;
       flex: none;
-      max-width: min(202px, 100%);
+      max-width: min(180px, 100%);
       padding-inline: 10px 12px;
       color: color-mix(in srgb, currentColor 72%, transparent);
     }

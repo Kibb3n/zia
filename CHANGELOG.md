@@ -15,9 +15,14 @@ Every release of Zia, newest first. The format follows
 ### Changed
 
 - The bar under the address bar's list has buttons for what you're doing, in place of your folders.
-  With nothing typed: reopen what you closed last, start a split, or see your history. With words
-  typed: search YouTube, pictures, maps or just the site you're on for them. With a page picked: open
-  it beside this one or in a private window, or copy its link.
+  With nothing typed: start a chat, reopen what you closed last, start a split, or see your history.
+  With words typed: ask the AI, go straight to the top result (DuckDuckGo finds it), or search YouTube,
+  just the site you're on, pictures or maps for them. With a page picked: open it beside this one or in
+  a private window, or copy its link.
+- With nothing typed, the address bar's list is where you were: the tabs you used last, in any space,
+  then pages you've been to that aren't open now. In a new tab, Return goes back to the tab before. It
+  was the new tab page's shortcuts, which "Longer pop-up list" still has. Tabs in a locked space stay
+  out of it, and so does history while a space is locked.
 - Chat in the address bar opens a chat in a tab of its own, in place of the sidebar, and works from a
   new tab too. It searches the web to begin with: the Web button turns that off for the chat. The tab
   goes by the question, and the chat is still there after a restart. Cmd/Ctrl+E opens the sidebar as

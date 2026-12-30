@@ -377,6 +377,7 @@
     safely("watchSidebarPanels", watchSidebarPanels);
     safely("watchTypedAddress", watchTypedAddress);
     safely("watchPopUpFoot", watchPopUpFoot);
+    safely("watchRecentRows", watchRecentRows);
     safely("setupAddressBarCommands", setupAddressBarCommands);
     safely("guardAddressBarProviders", guardAddressBarProviders);
     safely("registerScrollActor", registerScrollActor);

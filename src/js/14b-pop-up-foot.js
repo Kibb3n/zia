@@ -1,6 +1,6 @@
   // ---------- The pop-up's foot and Chat row, as in Dia's command bar
   // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
-  // things), two to four buttons for what you're doing (footActions), and one that says what
+  // things), a few buttons for what you're doing (footActions), and one that says what
   // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
   // AI sidebar's, 28w-ai-sidebar.js), from a row under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
@@ -77,8 +77,17 @@
     return searchActions((result?.payload.engine && result.payload.suggestion) || typed);
   }
 
+  // A chat with the AI (28w-ai-sidebar.js), about what's typed if anything is
+  function chatAction(text) {
+    const chat = window.ziaAiSidebar;
+    if (!chat?.canAsk()) {
+      return [];
+    }
+    return [{ icon: "message-circle", label: "Chat", tip: text ? `Ask the AI “${text}”` : "Start a chat with the AI", run: () => (text ? chat.ask(text) : chat.openChat()) }];
+  }
+
   function homeActions() {
-    const actions = [];
+    const actions = chatAction();
     const closed = window.SessionStore?.getClosedTabCount?.(window) && window.SessionStore.getClosedTabData(window)[0];
     if (closed) {
       const title = closed.title || "tab";
@@ -99,17 +108,23 @@
     const engine = engineAddress("x")?.host || "";
     const places = Object.entries(SEARCH_PLACES).find(([name]) => engine.split(".").includes(name))?.[1];
     const to = (address) => (event) => openFromFoot(address, event);
-    const actions = [{ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }];
+    // (straight to the first result, as Arc's Instant Links: DuckDuckGo's, whichever engine you
+    // use, as Google's I'm Feeling Lucky stops to ask on the way)
+    const actions = [
+      ...chatAction(text),
+      { icon: "bolt", label: "Top result", tip: `Go straight to the first result for “${text}”, found by DuckDuckGo`, run: to(`https://duckduckgo.com/?q=${encodeURIComponent("\\")}${words}`) },
+      { icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) },
+    ];
+    const site = pageInFront()?.host.replace(/^www\./, "");
+    const here = site && engineAddress(`site:${site} ${text}`);
+    if (here) {
+      actions.push({ icon: "world-search", label: "This site", tip: `Search ${site} for “${text}”`, run: to(here.spec) });
+    }
     if (places) {
       actions.push(
         { icon: "photo", label: "Images", tip: `Find pictures of “${text}”`, run: to(places.images + words) },
         { icon: "map-pin", label: "Maps", tip: `Find “${text}” on the map`, run: to(places.maps + words) }
       );
-    }
-    const site = pageInFront()?.host.replace(/^www\./, "");
-    const here = site && engineAddress(`site:${site} ${text}`);
-    if (here) {
-      actions.push({ icon: "world-search", label: "This site", tip: `Search ${site} for “${text}”`, run: to(here.spec) });
     }
     return actions;
   }
