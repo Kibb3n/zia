@@ -1226,10 +1226,14 @@
   {
     "type": "dropdown",
     "label": "Background of a chat in a tab",
-    "property": "mod.dia-sidebar.chatback",
-    "defaultValue": "lighter",
+    "property": "mod.dia-sidebar.chatshade",
+    "defaultValue": "auto",
     "placeholder": false,
     "options": [
+      {
+        "label": "My space's, lighter in light mode and darker in dark",
+        "value": "auto"
+      },
       {
         "label": "My space's, a little lighter",
         "value": "lighter"

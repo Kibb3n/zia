@@ -188,7 +188,7 @@ Your easels are in the Library, under **Easels**, and in the address bar: type a
 
 Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens beside the page. Ask about it, summarize it, or drag in tabs, files and selected text. It works with Gemini, Claude, ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac.
 
-For a question that isn't about a page, type it in the address bar and pick **Chat**. The chat opens in a tab of its own and searches the web, with its sources under each answer. The **Web** button turns searching off for that chat. It uses the sidebar's models, history, Skills and memory. Behind it are your space's gradient and grain, a little lighter; **Chat tab background** makes them darker, or plain.
+For a question that isn't about a page, type it in the address bar and pick **Chat**. The chat opens in a tab of its own and searches the web, with its sources under each answer. The **Web** button turns searching off for that chat. It uses the sidebar's models, history, Skills and memory. Behind it are your space's gradient and grain, a little lighter in light mode and a little darker in dark mode; **Chat tab background** keeps them one or the other, or plain.
 
 Your chats, the sidebar's too, are in the Library under **Chats**. Search them by name, site or anything said in them, and right-click one to rename or delete it.
 
@@ -321,7 +321,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Brave Search API key | Empty |
 | SearXNG address | Empty |
 | Sidebar colours | Match my Zen space |
-| Chat tab background | My space's, a little lighter |
+| Chat tab background | My space's, lighter in light mode and darker in dark |
 | Chat text size | Medium |
 | Button in the address bar | On |
 | Memory | Off |

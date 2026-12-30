@@ -24284,7 +24284,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "mod.dia-sidebar.searchkey": ["Brave Search API key", ""],
     "mod.dia-sidebar.searxurl": ["SearXNG address", ""],
     "mod.dia-sidebar.accent": ["Sidebar colours", ""],
-    "mod.dia-sidebar.chatback": ["Chat tab background", "Your space's gradient and grain, behind a chat in a tab of its own."],
+    "mod.dia-sidebar.chatshade": ["Chat tab background", "Your space's gradient and grain, behind a chat in a tab of its own."],
     "mod.dia-sidebar.textsize": ["Chat text size", ""],
     "mod.dia-sidebar.urlbarbutton": ["Button in the address bar", ""],
     "mod.dia-sidebar.memory": ["Memory", "What you tell it about yourself, and pages you spend time on. Kept on this computer."],

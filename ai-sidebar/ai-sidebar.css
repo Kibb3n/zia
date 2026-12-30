@@ -3838,12 +3838,18 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
 
-  /* The space's own gradient and grain, fitted to the tab, a shade lighter or darker than the window round it ("Chat tab background").
+  /* Light or dark as easels are (easel.js, wear): by the window's own mark, which goes by the space, the system's setting and Zen's */
+  color-scheme: dark;
+  :root[zia-light] & {
+    color-scheme: light;
+  }
+
+  /* The space's own gradient and grain, fitted to the tab, a shade lighter or darker than the window round it ("Chat tab background"):
+     lighter in a light window and darker in a dark one, unless one of them was picked for both.
      A soft light of the space's accent goes over the gradient, so a space of one colour has some depth too, and the grain over both.
      The copy of Zen's background they're drawn on comes from 43b-full-chat.js. */
-  &:not([data-back="plain"]) {
-    /* (light or dark as the space is, not as pages are) */
-    color-scheme: var(--toolbar-color-scheme, inherit);
+  &[data-back="auto"] {
+    --shade: light-dark(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.25));
   }
   &[data-back="lighter"] {
     --shade: light-dark(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05));
@@ -3860,7 +3866,7 @@
     border-radius: inherit;
   }
   .zia-ai-glow {
-    color-scheme: var(--toolbar-color-scheme, inherit); /* (Zen gives what it's in the window's) */
+    color-scheme: dark; /* (said again: Zen gives what it's in one by its own setting alone) */
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -3868,6 +3874,9 @@
       radial-gradient(90% 70% at 85% 0%, color-mix(in srgb, var(--tint) 11%, transparent), transparent),
       radial-gradient(80% 60% at 10% 100%, color-mix(in srgb, var(--tint) 8%, transparent), transparent),
       var(--shade);
+  }
+  :root[zia-light] & .zia-ai-glow {
+    color-scheme: light;
   }
   /* a space with no colour of its own has only the shade */
   :root[zen-default-theme="true"] & .zia-ai-back::after {

@@ -24,9 +24,9 @@
 
   function dressFullChat(host) {
     const neutral = pref("accent", "space") === "neutral";
-    const back = pref("chatback", "lighter");
+    const back = pref("chatshade", "auto");
     host.dataset.accent = neutral ? "neutral" : "space";
-    host.dataset.back = neutral || !["lighter", "darker"].includes(back) ? "plain" : back;
+    host.dataset.back = neutral || !["auto", "lighter", "darker"].includes(back) ? "plain" : back;
     host.style.setProperty("--zia-ai-fs", { small: "14px", large: "17px" }[pref("textsize", "medium")] || "15px");
   }
 
