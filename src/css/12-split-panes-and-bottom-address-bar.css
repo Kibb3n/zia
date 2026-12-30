@@ -315,9 +315,30 @@
   left: var(--zia-pane-url-left, 0px) !important;
   top: var(--zia-pane-url-top, 0px) !important;
   width: var(--zia-pane-url-width, 50vw) !important;
+  /* (Zen's floating bar has a least width, wider than half a window) */
+  min-width: 0 !important;
   max-width: none !important;
   margin: 0 !important;
   translate: none !important;
+}
+
+/* The new tab's floating bar in a split. In a pane that's still empty it's in that pane's
+   middle, as high up as it is in a window and no wider than the pane; opened from a pane with a
+   page in it, the tab will take the whole window, so it's in the window's middle, where Zen has
+   it. (A pane's own address opens over that pane's bar, above.) */
+:root[zia-split="true"]:not([inDOMFullscreen="true"], [zia-urlbar-position="bottom"]) #urlbar[breakout-extend][zen-newtab][zen-floating-urlbar="true"]:not([zia-classic]) {
+  --zia-pop-now: min(var(--zia-pop-width, 750px), 100vw / 1.5);
+  width: var(--zia-pop-now) !important;
+  min-width: 0 !important;
+  left: calc((100vw - var(--zia-pop-now)) / 2) !important;
+  top: var(--zen-urlbar-top, 28vh) !important;
+
+  :root[zia-pane-empty] & {
+    --zia-pop-now: min(var(--zia-pop-width, 750px), var(--zia-pane-width, 50vw) - 24px);
+    left: calc(var(--zia-pane-left, 0px) + (var(--zia-pane-width, 50vw) - var(--zia-pop-now)) / 2) !important;
+    /* (a short pane: up as far as it takes to fit the list, about 380px of it) */
+    top: calc(var(--zia-pane-top, 0px) + max(12px, min(var(--zia-pane-height, 100vh) * 0.28, var(--zia-pane-height, 100vh) - 380px))) !important;
+  }
 }
 
 /* Address bar position: bottom (an option). The toolbar sits under the page,

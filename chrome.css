@@ -6325,9 +6325,30 @@ findbar {
   left: var(--zia-pane-url-left, 0px) !important;
   top: var(--zia-pane-url-top, 0px) !important;
   width: var(--zia-pane-url-width, 50vw) !important;
+  /* (Zen's floating bar has a least width, wider than half a window) */
+  min-width: 0 !important;
   max-width: none !important;
   margin: 0 !important;
   translate: none !important;
+}
+
+/* The new tab's floating bar in a split. In a pane that's still empty it's in that pane's
+   middle, as high up as it is in a window and no wider than the pane; opened from a pane with a
+   page in it, the tab will take the whole window, so it's in the window's middle, where Zen has
+   it. (A pane's own address opens over that pane's bar, above.) */
+:root[zia-split="true"]:not([inDOMFullscreen="true"], [zia-urlbar-position="bottom"]) #urlbar[breakout-extend][zen-newtab][zen-floating-urlbar="true"]:not([zia-classic]) {
+  --zia-pop-now: min(var(--zia-pop-width, 750px), 100vw / 1.5);
+  width: var(--zia-pop-now) !important;
+  min-width: 0 !important;
+  left: calc((100vw - var(--zia-pop-now)) / 2) !important;
+  top: var(--zen-urlbar-top, 28vh) !important;
+
+  :root[zia-pane-empty] & {
+    --zia-pop-now: min(var(--zia-pop-width, 750px), var(--zia-pane-width, 50vw) - 24px);
+    left: calc(var(--zia-pane-left, 0px) + (var(--zia-pane-width, 50vw) - var(--zia-pop-now)) / 2) !important;
+    /* (a short pane: up as far as it takes to fit the list, about 380px of it) */
+    top: calc(var(--zia-pane-top, 0px) + max(12px, min(var(--zia-pane-height, 100vh) * 0.28, var(--zia-pane-height, 100vh) - 380px))) !important;
+  }
 }
 
 /* Address bar position: bottom (an option). The toolbar sits under the page,
@@ -7904,10 +7925,11 @@ zen-folder .tab-reset-button {
     --zia-pop-row-gap: 8px;
     --zia-pop-radius: 22px;
     --zia-pop-list-pad: 0px;
+    --zia-pop-width: 652px;
 
-    &[zen-floating-urlbar="true"] {
-      width: min(652px, 100vw / 1.5) !important;
-      min-width: 0 !important;
+    /* the pin on a pinned shortcut and the star on a bookmark, small over the names' start */
+    & .urlbarView-type-icon {
+      display: none !important;
     }
 
     & .urlbar-input {
@@ -7934,6 +7956,11 @@ zen-folder .tab-reset-button {
       & .urlbarView-url,
       &:not([has-action]) .urlbarView-title-separator {
         display: none !important;
+      }
+
+      /* (Firefox leaves room for the address that isn't there) */
+      &:not([has-action]) .urlbarView-no-wrap {
+        max-width: 100% !important;
       }
     }
 
@@ -7994,6 +8021,12 @@ zen-folder .tab-reset-button {
     }
   }
 
+  /* (in a split it goes by its pane: 12-split-panes-and-bottom-address-bar.css) */
+  :root:not([zia-split="true"]) #urlbar#urlbar[breakout-extend][zen-floating-urlbar="true"]:not([zia-classic]) {
+    width: min(652px, 100vw / 1.5) !important;
+    min-width: 0 !important;
+  }
+
   .zia-pop-foot {
     display: flex;
     align-items: center;
@@ -8035,6 +8068,7 @@ zen-folder .tab-reset-button {
       min-width: 0;
       height: 32px;
       overflow: hidden;
+      container-type: inline-size;
     }
 
     & .zia-pop-chip {
@@ -8042,7 +8076,7 @@ zen-folder .tab-reset-button {
       align-items: center;
       gap: 6px;
       flex: none;
-      max-width: 202px;
+      max-width: min(202px, 100%);
       padding-inline: 10px 12px;
       color: color-mix(in srgb, currentColor 72%, transparent);
     }
@@ -8052,6 +8086,13 @@ zen-folder .tab-reset-button {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+
+    /* (a third of a split has no room for even one) */
+    @container (max-width: 120px) {
+      & .zia-pop-chip {
+        display: none;
+      }
     }
 
     & .zia-pop-chip-icon {

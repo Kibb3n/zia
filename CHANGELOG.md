@@ -25,6 +25,10 @@ Every release of Zia, newest first. The format follows
 
 - AI sidebar: Memory only keeps what you actually said. Small models could make facts up, or write a new
   one over another that had nothing to do with it.
+- In a split, the address bar's list ran off the window. In an empty half it now sits in the middle of
+  that half, and on a page it's as wide as the page's own bar.
+- In the address bar's shorter list, pins and stars sat over the start of names, and long names were cut
+  off with room to spare.
 - After the + under the address bar's list, the bar could open next time with what you'd typed in it.
 - Dragging a box on an easel picks everything it touches. It picked only what was wholly inside it, so
   a box across a few things did nothing.

@@ -6146,6 +6146,13 @@
     root.style.setProperty("--zia-pane-url-top", `${Math.round(rect.top + 4)}px`);
     root.style.setProperty("--zia-pane-url-width", `${Math.round(rect.width - 12)}px`);
     root.style.setProperty("--zia-pane-url-bottom", `${Math.round(window.innerHeight - rect.bottom + 4)}px`);
+    // a pane with nothing in it yet: the new tab's bar goes in its middle
+    const pane = focused.getBoundingClientRect();
+    root.toggleAttribute("zia-pane-empty", gBrowser.selectedTab.hasAttribute("zen-empty-tab"));
+    root.style.setProperty("--zia-pane-left", `${Math.round(pane.left)}px`);
+    root.style.setProperty("--zia-pane-top", `${Math.round(pane.top)}px`);
+    root.style.setProperty("--zia-pane-width", `${Math.round(pane.width)}px`);
+    root.style.setProperty("--zia-pane-height", `${Math.round(pane.height)}px`);
   }
 
   // The window's buttons (minimise, maximise, close) at the end of the top-right pane's
