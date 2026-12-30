@@ -37,6 +37,8 @@ Every release of Zia, newest first. The format follows
   one over another that had nothing to do with it.
 - In a split, the address bar's list ran off the window. In an empty half it now sits in the middle of
   that half, and on a page it's as wide as the page's own bar.
+- In a split, opening a new tab left the faint shape of an empty address bar at the top, over the window's
+  buttons and the pinned tabs.
 - In the address bar's shorter list, pins and stars sat over the start of names, and long names were cut
   off with room to spare.
 - After the + under the address bar's list, the bar could open next time with what you'd typed in it.

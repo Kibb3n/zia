@@ -6087,6 +6087,13 @@ findbar {
     pointer-events: auto !important;
   }
 
+  /* (while the floating bar is open Zen fills in the place the bar came from; here that has no
+     height of its own, and the fill lay over the window's buttons and the tabs under it) */
+  & #urlbar-container {
+    background: none !important;
+    box-shadow: none !important;
+  }
+
   & #nav-bar > :not(#nav-bar-customization-target, .titlebar-buttonbox-container),
   & #nav-bar-customization-target > :not(#urlbar-container) {
     visibility: hidden !important;
