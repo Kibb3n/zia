@@ -19010,7 +19010,7 @@
       dispatch(snap);
     }
     function dispatch(snap) {
-      const settle = full && composerGlide();
+      const settle = full ? composerGlide() : null;
       logEl.querySelector(".zia-ai-empty")?.remove();
       const firstMessage = !started;
       const pageAtt = firstMessage && snap.usePage ? pageData() : null;
