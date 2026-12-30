@@ -4,6 +4,14 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Zia's settings in Sine have a search: the button beside Close, or Cmd/Ctrl+F. It finds a setting by
+  its name, what it does or its section, and shows one whose parent setting is off too, fainter. Esc
+  leaves the search.
+
 ## [2.128.0] — 2026-12-30
 
 ### Added

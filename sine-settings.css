@@ -30,6 +30,54 @@
   }
   .sineItem[mod-id="zia"] .sineItemPreferenceDialogTopBar > button { margin-block: 0 !important; margin-inline-end: 0 !important; }
 
+  /* the search: a button beside Close, and the field it opens in the title's place (28n-settings-conditions.js) */
+  .sineItem[mod-id="zia"] .sineItemPreferenceDialogTopBar > .zia-sine-search-button {
+    flex: none;
+    box-sizing: border-box !important;
+    width: 34.833px !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    background-image: url("chrome://sine/content/zia/icons/ui/search.svg") !important;
+    background-position: center !important;
+    background-size: 16px !important;
+    background-repeat: no-repeat !important;
+    -moz-context-properties: fill, stroke;
+    fill: currentColor;
+    stroke: currentColor;
+  }
+  .sineItem[mod-id="zia"] .sineItemPreferenceDialogTopBar > .zia-sine-search-button + button { margin-inline-start: 8px !important; }
+  .sineItem[mod-id="zia"] .zia-sine-search {
+    display: none;
+    flex: 1;
+    box-sizing: border-box !important;
+    min-width: 0;
+    height: 34.833px !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--zia-sine-line) !important;
+    border-radius: 8px !important;
+    background: var(--zia-sine-card) !important;
+    color: inherit !important;
+    font: inherit;
+  }
+  .sineItem[mod-id="zia"] .zia-sine-search:focus { outline: 2px solid var(--zia-sine-on) !important; outline-offset: -1px !important; }
+  .sineItem[mod-id="zia"] > dialog[zia-search] {
+    /* (as tall as with everything listed: shrinking to what's found, it moved the field as you typed) */
+    height: min(88vh, 860px) !important;
+    & .zia-sine-search { display: block; }
+    & .sineItemPreferenceDialogTopBar > .sineItemTitle { display: none !important; }
+    & .sineItemPreferenceDialogTopBar > .zia-sine-search-button {
+      margin-inline-start: 8px !important;
+      background-image: url("chrome://sine/content/zia/icons/ui/x.svg") !important;
+    }
+  }
+  .sineItem[mod-id="zia"] .sineItemPreferenceDialogContent > hbox[zia-unfound] { display: none !important; }
+  .sineItem[mod-id="zia"] .sineItemPreferenceDialogContent > hbox[zia-found] { display: flex !important; }
+  /* (found, but with the setting it belongs to off) */
+  .sineItem[mod-id="zia"] .sineItemPreferenceDialogContent > hbox[zia-off] > * { opacity: 0.55; }
+  .sineItem[mod-id="zia"] .zia-sine-none { display: none; padding: 32px 20px 40px; text-align: center; opacity: 0.6; }
+  .sineItem[mod-id="zia"] > dialog[zia-none] .zia-sine-none { display: block; }
+
   .sineItem[mod-id="zia"] .sineItemPreferenceDialogContent {
     box-sizing: border-box !important;
     width: 100% !important;

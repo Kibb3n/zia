@@ -19618,15 +19618,16 @@
     }
   }
   // ---------- Zia's settings in Sine's own page: their look (sine-settings.css, a card for
-  // each section, as in Zia Settings), and rows shown only with the setting they belong to.
+  // each section, as in Zia Settings), a search, and rows shown only with the setting they
+  // belong to.
   // Sine's first check of a row's conditions (preferences.json) runs before the row
   // is on the page, so every row showed; Zia applies them as its rows arrive.
   function fixSettingsConditions() {
     let rows = null;
     const loadRows = async () => {
       if (!rows) {
-        const prefs = await (await fetch("chrome://sine/content/zia/preferences.json")).json();
-        rows = new Map(prefs.filter((pref) => pref.conditions).map((pref) => [(pref.id ?? pref.property).replaceAll(".", "-"), pref]));
+        const prefs = await loadSettingsList();
+        rows = new Map(prefs.filter((pref) => pref.type !== "separator").map((pref) => [(pref.id ?? pref.property).replaceAll(".", "-"), pref]));
       }
       return rows;
     };
@@ -19657,11 +19658,100 @@
     const apply = async (doc) => {
       const known = await loadRows();
       for (const [id, pref] of known) {
-        const row = doc.getElementById(id);
+        const row = pref.conditions && doc.getElementById(id);
         if (row) {
           row.style.display = holds(pref.conditions, pref.operator || "OR") ? "flex" : "none";
         }
       }
+      addSearch(doc);
+      search(doc);
+    };
+
+    // ---------- the search: a button beside Close, which opens a field in the title's place.
+    // It finds what Zia Settings' search does, by the names there as well as Sine's longer ones.
+    const dialogOf = (doc) => doc.querySelector('.sineItem[mod-id="zia"] > dialog');
+
+    const addSearch = (doc) => {
+      const dialog = dialogOf(doc);
+      const bar = dialog?.querySelector(".sineItemPreferenceDialogTopBar");
+      if (!bar || bar.querySelector(".zia-sine-search")) {
+        return;
+      }
+      const make = (tag, className) => {
+        const el = doc.createElementNS(XHTML_NS, tag);
+        el.className = className;
+        return el;
+      };
+      const field = make("input", "zia-sine-search");
+      field.type = "text";
+      field.placeholder = "Search settings";
+      field.setAttribute("aria-label", "Search settings");
+      field.setAttribute("autocomplete", "off");
+      field.spellcheck = false;
+      const button = make("button", "zia-sine-search-button");
+      button.type = "button";
+      const open = (on) => {
+        dialog.toggleAttribute("zia-search", on);
+        button.setAttribute("aria-expanded", String(on));
+        button.title = on ? "Close search" : "Search settings";
+        button.setAttribute("aria-label", button.title);
+        if (!on) {
+          field.value = "";
+          search(doc);
+        }
+      };
+      open(false);
+      button.addEventListener("click", () => {
+        open(!dialog.hasAttribute("zia-search"));
+        (dialog.hasAttribute("zia-search") ? field : button).focus();
+      });
+      field.addEventListener("input", () => {
+        search(doc);
+        dialog.scrollTop = 0;
+      });
+      // Cmd/Ctrl+F opens it, and Esc leaves it before it closes the settings
+      dialog.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+          event.preventDefault();
+          event.stopPropagation();
+          open(true);
+          field.select();
+          field.focus();
+        } else if (event.key === "Escape" && event.target === field) {
+          event.preventDefault();
+          event.stopPropagation();
+          open(false);
+          button.focus();
+        }
+      });
+      dialog.addEventListener("close", () => open(false));
+      bar.querySelector("button").before(field, button);
+      const none = make("div", "zia-sine-none");
+      none.textContent = "No settings match";
+      dialog.append(none);
+    };
+
+    // (by attributes, which the look hides and shows rows by: Sine sets a row's own display as
+    // settings change. A match shows even with the setting it belongs to off, only fainter.)
+    const search = (doc) => {
+      const dialog = dialogOf(doc);
+      const words = (dialog?.querySelector(".zia-sine-search")?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+      let section = "";
+      let any = false;
+      for (const row of dialog?.querySelector(".sineItemPreferenceDialogContent")?.children || []) {
+        if (row.localName === "vbox") {
+          section = row.textContent;
+          continue;
+        }
+        const pref = rows?.get(row.id);
+        const text = `${pref ? settingName(pref).join(" ") : ""} ${pref?.description || ""} ${row.textContent} ${section}`.toLowerCase();
+        const found = words.length > 0 && words.every((word) => text.includes(word));
+        row.toggleAttribute("zia-found", found);
+        row.toggleAttribute("zia-unfound", words.length > 0 && !found);
+        row.toggleAttribute("zia-off", found && row.style.display === "none");
+        any ||= found;
+      }
+      dialog?.toggleAttribute("zia-none", words.length > 0 && !any);
       markCards(doc);
     };
 
@@ -19683,7 +19773,7 @@
           finish();
           heading = row;
           shown = [];
-        } else if (row.style.display !== "none") {
+        } else if (row.hasAttribute("zia-found") || (row.style.display !== "none" && !row.hasAttribute("zia-unfound"))) {
           shown.push(row);
         }
       }
