@@ -319,6 +319,9 @@
         for (const provider of ownProviders?.providers || []) {
           ownProviders.manager.unregisterProvider(provider);
         }
+        if (ownProviders) {
+          unregisterRecentRows(ownProviders.manager);
+        }
       } catch (err) {}
       for (const other of Services.wm.getEnumerator("navigator:browser")) {
         if (other !== window && other.ZiaCommands) {
@@ -367,7 +370,7 @@
     };
   }
 
-  // (and with it the simpler pop-up's Chat row, 14b-pop-up-foot.js)
+  // (and with it the simpler pop-up's Chat row, 14b-pop-up-foot.js, and the list with nothing typed, 14c-recent-rows.js)
   function registerOwnRows() {
     let manager;
     let UrlbarProvider;
@@ -443,6 +446,7 @@
     const provider = new ProviderZiaColour();
     manager.registerProvider(provider);
     const chat = registerChatRow({ manager, UrlbarProvider, UrlbarResult, UrlbarShared });
+    safely("recent rows", () => registerRecentRows({ manager, UrlbarProvider, UrlbarResult, UrlbarShared }));
     return { manager, providers: [provider, chat] };
   }
 

@@ -71,8 +71,9 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - Open tabs are marked **Switch to tab**.
 - A paperclip copies the page's link.
 - The list is short, as Dia's is: up to six suggestions, each just its title, with a bar under them. **Longer pop-up list** in Settings gives you up to ten, each with its address.
+- With nothing typed, it's where you were: the tabs you used last, in any space, then pages you've been to that aren't open now.
 - **Chat**, under what you type, asks the AI in a tab of its own (⌃⌘⏎, or Ctrl+Alt+Enter).
-- The bar's buttons follow what you're doing. With nothing typed: reopen what you closed last, start a split, or see your history. With words typed: search YouTube, pictures, maps or just this site. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
+- The bar's buttons follow what you're doing. With nothing typed: start a chat, reopen what you closed last, start a split, or see your history. With words typed: ask the AI, go straight to the **Top result** (found by DuckDuckGo, whichever search engine you use), or search YouTube, just this site, pictures or maps, as many as fit. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
 
 </details>
 
