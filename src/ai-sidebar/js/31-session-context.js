@@ -229,7 +229,7 @@
           for (const g of groups) {
             const gt = (g?.tabs || g?.tabIds || []).map((x) => (x && x.linkedBrowser ? x : x?.tab)).filter(Boolean);
             if (gt.some((t) => t === src || t === gBrowser.selectedTab)) {
-              return gt.filter((t) => t !== src && t.linkedBrowser && !t.pending);
+              return gt.filter((t) => t !== src && !t.pending && tabHasPage(t));
             }
           }
         }

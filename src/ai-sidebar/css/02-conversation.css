@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* conversation */
   .zia-ai-log {
     flex: 1 1 0%;

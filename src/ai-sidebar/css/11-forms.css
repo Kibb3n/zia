@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   .zia-ai-search {
     display: flex;
     flex: 0 0 auto;

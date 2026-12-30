@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* history / skills sheet */
   .zia-ai-sheet {
     position: absolute;

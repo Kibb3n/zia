@@ -68,6 +68,18 @@
       }
       const old = logEl.querySelector(".zia-ai-empty"),
         now = pageNow();
+      if (full) {
+        if (!old && !reopening) {
+          logEl.append(
+            h(
+              "div",
+              { className: "zia-ai-empty" },
+              h("div", { className: "zia-ai-empty-title", textContent: "What would you like to know?" })
+            )
+          );
+        }
+        return;
+      }
       if (!now) {
         old?.remove();
         return;

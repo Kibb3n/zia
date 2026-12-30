@@ -343,12 +343,20 @@
     console.warn("[Zia] AI sidebar: url bar button", e);
   }
 
+  gBrowser.tabs.forEach(mountIfLoaded); // chats already open in tabs, when the sidebar is turned back on
   window.ziaAiSidebar = {
     toggle,
     ask,
-    canAsk: () => tabHasPage(gBrowser.selectedTab),
+    canAsk: () => !stale(),
+    chats: () => store.chats(),
+    keepsChats: keepHistory,
+    openChat,
+    renameChat,
+    deleteChat,
+    chatRenamed,
+    chatDeleted,
     destroy() {
-      for (const s of [...sessions.values()]) {
+      for (const s of everyChat()) {
         s.close(true);
       }
       try {

@@ -6,6 +6,26 @@
   const AI_SIDEBAR_PREF = "zia.features.ai-sidebar";
   const AI_SIDEBAR_URL = "chrome://sine/content/zia/ai-sidebar/ai-sidebar";
 
+  // A chat with a tab to itself, from the address bar's Chat row (src/ai-sidebar/js/43b-full-chat.js).
+  // The address bar, split panes and hover cards show it by name, as they do an easel.
+  const AI_CHAT_PAGE = "chrome://sine/content/zia/ai-sidebar/chat.html";
+  function isChatURI(uri) {
+    try {
+      return !!uri?.spec?.startsWith(AI_CHAT_PAGE);
+    } catch (err) {
+      return false;
+    }
+  }
+  // its address as it's shown: chat/ and its name
+  function chatAddress(spec) {
+    if (!spec.startsWith(AI_CHAT_PAGE) || !window.gBrowser) {
+      return null;
+    }
+    const tab = gBrowser.tabs.find((one) => one.linkedBrowser?.currentURI?.spec === spec);
+    const name = (tab?.linkedBrowser.contentTitle || "").trim();
+    return name ? `chat/${name}` : "chat";
+  }
+
   // The mod installed on its own as well: both would answer Cmd+E, side by side, so with Zia's
   // on that one is stopped, now or as soon as it starts (either may load first). It's back
   // after a restart with Zia's off.
@@ -52,6 +72,7 @@
         return;
       }
       if (!on) {
+        safely("ai sidebar: library", () => syncChatLibrary(false));
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
         letModBack();
@@ -67,6 +88,7 @@
       } catch (err) {
         console.error("[Zia] Couldn't load the AI sidebar:", err);
       }
+      safely("ai sidebar: library", () => syncChatLibrary(chatLibrary.wanted()));
     };
     watchPrefs(AI_SIDEBAR_PREF, sync);
     sync();

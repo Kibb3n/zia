@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* header: new chat on the left; layout menu and close on the right. No title. */
   .zia-ai-head {
     display: flex;

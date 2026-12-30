@@ -23,7 +23,7 @@
         formats,
         manage,
         memory: memAsk,
-        web: webOn || !!opts.web,
+        web: (webOn && !(full && NO_LOOKUP.test(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
       };
     }
@@ -101,6 +101,7 @@
       dispatch(snap);
     }
     function dispatch(snap) {
+      const settle = full && composerGlide();
       logEl.querySelector(".zia-ai-empty")?.remove();
       const firstMessage = !started;
       const pageAtt = firstMessage && snap.usePage ? pageData() : null;
@@ -136,6 +137,7 @@
         console.log("[Zia] AI sidebar: page relevance:", d.about ? "kept" : "left out", "—", d.why);
       }
       logEl.append(userMsg(entry, pageAtt));
+      settle?.();
       if (!chatTitle) {
         chatTitle = snap.label.slice(0, 60);
         updateTitle();
@@ -167,6 +169,7 @@
       }
       if (!chatId) {
         chatId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        nameTab();
       }
       const strip = (r) => ({
         kind: r.kind,
@@ -200,6 +203,7 @@
                 formats: m.formats,
                 refs: (m.refs || []).map(strip),
                 pageContext: m.pageContext,
+                web: m.web,
               }
             : {
                 role: "assistant",
@@ -259,7 +263,7 @@
           pageSource: true,
           label: page.title || hostOf(page.url),
           url: page.url,
-          image: src.image,
+          image: full ? "page-icon:" + page.url : src.image,
           text: page.text,
         });
       }
@@ -346,7 +350,7 @@
             "div",
             { className: "zia-ai-row-main" },
             h("div", { className: "zia-ai-row-title", textContent: c.title || "Chat" }),
-            h("div", { className: "zia-ai-row-sub", textContent: `${hostOf(c.url) || "no page"} · ${timeAgo(c.ts)}` })
+            h("div", { className: "zia-ai-row-sub", textContent: [hostOf(c.url), timeAgo(c.ts)].filter(Boolean).join(" · ") })
           ),
           h(
             "button",

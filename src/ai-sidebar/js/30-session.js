@@ -1,5 +1,7 @@
   // ---------- per-tab session ----------
-  function makeSession(src) {
+  // host: where the chat goes when it has the whole tab (43b-full-chat.js). Without one it's in the sidebar, beside the page.
+  function makeSession(src, host = null) {
+    const full = !!host;
     let panel,
       logEl,
       input,
@@ -14,6 +16,8 @@
       sheetEl = null,
       hmenuEl = null,
       hmenuKind = "";
+    let reopening = false; // a tab's chat being fetched from the saved ones
+    const openedAt = performance.now();
     let started = false,
       busy = false,
       generating = false,
@@ -192,12 +196,13 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
-      ring?.set(b, src.image);
+      ring?.set(b, full ? "" : src.image);
     };
     const updateTitle = () => {
       if (titleEl) {
         titleEl.textContent = chatTitle || (isVid() ? "Video chat" : "Chat");
       }
+      nameTab();
     };
     // Focus the textarea reliably: when the sidebar opens from a shortcut, keyboard focus is still in
     // the web content (a separate focus scope), so also blur the content browser and raise the window.
@@ -210,6 +215,9 @@
         if (closed || !panel || panel.hidden) {
           return;
         }
+        if (full && (src !== gBrowser.selectedTab || (wantFocus === "later" && gURLBar?.focused))) {
+          return;
+        } // a chat in a tab behind this one, or you've gone on to the address bar meanwhile
         try {
           gBrowser.selectedBrowser?.blur?.();
         } catch (e) {}
@@ -221,6 +229,9 @@
         } catch (e) {}
       };
       go();
+      if (full) {
+        wantFocus = "later";
+      }
       requestAnimationFrame(go);
       for (const ms of [60, 200, 400]) {
         setTimeout(go, ms);
@@ -236,6 +247,9 @@
     };
     // (a tab that was asleep, or came from another window, has a new one: listening to the old one, selections never arrived)
     function watchSelection() {
+      if (full) {
+        return;
+      } // no page to select anything on
       const now = src.linkedBrowser?.messageManager;
       if (!now || now === mm) {
         return;

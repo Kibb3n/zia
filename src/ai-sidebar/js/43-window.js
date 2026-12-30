@@ -68,19 +68,6 @@
     s?.addRef(text.slice(0, 8000));
   }
 
-  // a question typed in the address bar (Zia's "Chat" row), asked beside the page in front
-  function ask(text) {
-    if (stale() || !text) {
-      return;
-    }
-    animateDock = true;
-    try {
-      ensureSession()?.ask(text);
-    } finally {
-      animateDock = false;
-    }
-  }
-
   const onKey = (e) => {
     if (stale()) {
       return;
@@ -95,6 +82,7 @@
   };
   const syncAll = () => {
     sessions.forEach((x) => x.sync());
+    syncFullChats();
     syncButton();
     updateDock();
   }; // the button reflects "is there a page?" even before any sidebar exists
@@ -139,7 +127,7 @@
       await store.saveModels([]);
       setPref("activemodel", HAS_APPLE ? "apple" : "");
       Services.prefs.setBoolPref(PREF + "setupdone", false);
-      sessions.forEach((x) => x.refreshModel());
+      everyChat().forEach((x) => x.refreshModel());
       if (window === Services.wm.getMostRecentWindow("navigator:browser")) {
         ensureSession()?.startOnboarding();
       } // shows at once when a page is open, else on the next open
@@ -153,7 +141,10 @@
     setTimeout(syncAll, 450);
     memWatch();
   };
-  const onTabClose = (e) => sessions.get(e.target)?.close(true);
+  const onTabClose = (e) => {
+    sessions.get(e.target)?.close(true);
+    fullChats.get(e.target)?.close(true);
+  };
   const onResize = () => syncAll();
 
   window.addEventListener("keydown", onKey, true);
@@ -180,7 +171,7 @@
           afmOkAt = 0;
         } // how Apple Intelligence is reached has changed: look again
         syncAll();
-        sessions.forEach((s) => {
+        everyChat().forEach((s) => {
           s.refreshAttach();
           s.refreshModel();
           s.refreshMemory();
@@ -215,6 +206,7 @@
           return;
         }
         const tab = gBrowser.getTabForBrowser(browser);
+        leaveFullChat(tab);
         sessions.get(tab)?.onNav(); // includes YouTube's in-page (same-document) video switches
         if (tab === gBrowser.selectedTab) {
           syncAll();
@@ -222,6 +214,12 @@
         } // leaving for a new tab / internal page hides the sidebar
       } catch (e) {
         console.warn("[Zia] AI sidebar: location listener", e);
+      }
+    },
+    onStateChange(browser, webProgress, _request, flags) {
+      const { STATE_STOP, STATE_IS_NETWORK } = Ci.nsIWebProgressListener;
+      if (webProgress.isTopLevel && flags & STATE_STOP && flags & STATE_IS_NETWORK && isChatPage(browser.currentURI)) {
+        mountFullChat(gBrowser.getTabForBrowser(browser))?.nameTab();
       }
     },
   };

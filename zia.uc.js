@@ -1366,6 +1366,14 @@
       urlbar.setAttribute("zia-has-title", "true");
       return;
     }
+    // and a chat by what it's about
+    if (valid && isChatURI(uri)) {
+      renewEaselAddress(uri.spec);
+      showTitle(titleEl, title || "Chat", "");
+      showTitle(plainEl, title || "Chat", "");
+      urlbar.setAttribute("zia-has-title", "true");
+      return;
+    }
     if (!host || !valid || isErrorPage(browser) || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       urlbar.removeAttribute("zia-has-title");
       return;
@@ -1404,9 +1412,9 @@
     if (typeof value !== "string" || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       return value;
     }
-    const easel = easelAddress(value);
-    if (easel) {
-      return easel;
+    const own = easelAddress(value) || chatAddress(value);
+    if (own) {
+      return own;
     }
     return value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(BARE_SLASH, "$1");
   }
@@ -5996,7 +6004,7 @@
     let isHomePage = false;
     try {
       const uri = browser.currentURI;
-      if (!isMultiviewURI(uri) && !isEaselURI(uri)) {
+      if (!isMultiviewURI(uri) && !isEaselURI(uri) && !isChatURI(uri)) {
         host = /^https?$/.test(uri.scheme) ? uri.displayHost.replace(/^www\./, "") : uri.spec !== "about:blank" ? uri.spec : "";
       }
       isHomePage = (uri.filePath === "/" || uri.filePath === "") && !uri.query && !uri.ref;
@@ -6908,8 +6916,8 @@
   // ---------- The pop-up's foot and Chat row, as in Dia's command bar
   // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
   // things), two to four buttons for what you're doing (footActions), and one that says what
-  // Return will do with the row picked. What's typed can go to the AI sidebar too, from a row of
-  // its own under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
+  // AI sidebar's, 28w-ai-sidebar.js), from a row under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";
@@ -12256,7 +12264,7 @@
   function tabCardDomain(tab) {
     try {
       const uri = tab.linkedBrowser?.currentURI;
-      if (!uri || isMultiviewURI(uri) || isEaselURI(uri)) {
+      if (!uri || isMultiviewURI(uri) || isEaselURI(uri) || isChatURI(uri)) {
         return "";
       }
       if (/^https?$/.test(uri.scheme)) {
@@ -19733,7 +19741,7 @@
 
   // While you search, the first thing found is picked, as in the address bar: the arrows move
   // the pick, Return opens it
-  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section)";
+  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section, zia-library-chats)";
   const libraryRows = (section) =>
     [...section.querySelectorAll(".zen-library-row")]
       .filter((row) => row.getBoundingClientRect().height)
@@ -19794,6 +19802,54 @@
     if (words.every((word) => has.includes(word))) {
       picked.click();
     }
+  }
+
+  // ---------- Sections of Zia's own in the Library: Easels (28zb-easel-library.js) and Chats
+  // (28wb-chat-library.js). own: { id, after (the sections it goes under, the first that's there),
+  // wanted (whether it should be in it now), words (adds its words to the page), section (its class) }
+  function syncLibrarySection(own, on) {
+    const { id } = own;
+    const library = document.querySelector("zen-library");
+    if (!library?.zenLibrarySections) {
+      // not loaded yet. Left open on this section last time, it opens there again: it doesn't
+      // know the section as it loads, and would go to History.
+      const last = Services.prefs.getStringPref("zen.library.last-tab", "");
+      if (on && !own.awaited) {
+        own.awaited = true;
+        customElements.whenDefined("zen-library").then(() => {
+          own.awaited = false;
+          const loaded = document.querySelector("zen-library");
+          if (!loaded?.zenLibrarySections || !own.wanted()) {
+            return;
+          }
+          syncLibrarySection(own, true);
+          if (last === id && loaded.activeTab === "history") {
+            loaded.activeTab = id;
+          }
+        });
+      }
+      return;
+    }
+    const { [id]: there, ...others } = library.zenLibrarySections;
+    if (on) {
+      if (Object.keys(library.zenLibrarySections).includes(id)) {
+        return;
+      }
+      own.words();
+      const Section = own.section();
+      const above = own.after.find((name) => name in others);
+      library.zenLibrarySections = Object.fromEntries(Object.entries(others).flatMap((entry) => (entry[0] === above ? [entry, [id, Section]] : [entry])));
+      library.zenLibrarySections[id] ??= Section;
+    } else if (there) {
+      if (library.activeTab === id) {
+        library.activeTab = "history";
+      }
+      // (a section shown before stays made for a while, and Zen looks it up by name to draw it:
+      // it's left there, out of the rail, till it has gone)
+      Object.defineProperty(others, id, { value: there, enumerable: false });
+      library.zenLibrarySections = others;
+    }
+    library.requestUpdate();
   }
 
   // ---------- The Library button's picture of the last download clears itself
@@ -23992,7 +24048,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "mod.dia-sidebar.camefrom": ["How you got here", "The search or page that led to this one goes with a question: names and search words, never whole addresses."],
     "mod.dia-sidebar.attachselection": ["Attach selected text", ""],
     "mod.dia-sidebar.entersends": ["Send with Enter", "Off: Cmd/Ctrl+Enter sends."],
-    "mod.dia-sidebar.websearch": ["Web search", "Automatic: Gemini and Claude decide."],
+    "mod.dia-sidebar.websearch": ["Web search in the sidebar", "Automatic: Gemini and Claude decide. Chats from the address bar always start with it on."],
     "mod.dia-sidebar.searchmode": ["Search method", "The model's own: Gemini and Claude only."],
     "mod.dia-sidebar.searchengine": ["Search provider", "The others you've set up are backups."],
     "mod.dia-sidebar.searchkey": ["Brave Search API key", ""],
@@ -24466,6 +24522,26 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
   const AI_SIDEBAR_PREF = "zia.features.ai-sidebar";
   const AI_SIDEBAR_URL = "chrome://sine/content/zia/ai-sidebar/ai-sidebar";
 
+  // A chat with a tab to itself, from the address bar's Chat row (src/ai-sidebar/js/43b-full-chat.js).
+  // The address bar, split panes and hover cards show it by name, as they do an easel.
+  const AI_CHAT_PAGE = "chrome://sine/content/zia/ai-sidebar/chat.html";
+  function isChatURI(uri) {
+    try {
+      return !!uri?.spec?.startsWith(AI_CHAT_PAGE);
+    } catch (err) {
+      return false;
+    }
+  }
+  // its address as it's shown: chat/ and its name
+  function chatAddress(spec) {
+    if (!spec.startsWith(AI_CHAT_PAGE) || !window.gBrowser) {
+      return null;
+    }
+    const tab = gBrowser.tabs.find((one) => one.linkedBrowser?.currentURI?.spec === spec);
+    const name = (tab?.linkedBrowser.contentTitle || "").trim();
+    return name ? `chat/${name}` : "chat";
+  }
+
   // The mod installed on its own as well: both would answer Cmd+E, side by side, so with Zia's
   // on that one is stopped, now or as soon as it starts (either may load first). It's back
   // after a restart with Zia's off.
@@ -24512,6 +24588,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         return;
       }
       if (!on) {
+        safely("ai sidebar: library", () => syncChatLibrary(false));
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
         letModBack();
@@ -24527,11 +24604,201 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       } catch (err) {
         console.error("[Zia] Couldn't load the AI sidebar:", err);
       }
+      safely("ai sidebar: library", () => syncChatLibrary(chatLibrary.wanted()));
     };
     watchPrefs(AI_SIDEBAR_PREF, sync);
     sync();
   }
 
+  // ---------- Chats in Zen's Library: a section of its own, as Easels has (28zb-easel-library.js).
+  // Every saved chat, the sidebar's and those with a tab to themselves, by day, in rows like
+  // History's. One opens in a tab. The chats are the AI sidebar's (src/ai-sidebar/js/43b-full-chat.js).
+  const CHAT_SECTION = "zia-library-chats";
+  const CHATS_CHANGED = "zia-chats-changed";
+
+  function addChatWords() {
+    const registry = L10nRegistry.getInstance();
+    if (!registry.hasSource("zia-chats")) {
+      registry.registerSources([new L10nFileSource("zia-chats", "app", Services.locale.appLocalesAsLangTags, "chrome://sine/content/zia/ai-sidebar/l10n/")]);
+    }
+    document.l10n.addResourceIds(["zia-chats.ftl"]);
+  }
+
+  function chatHost(chat) {
+    try {
+      return new URL(chat.url).hostname.replace(/^www\./, "");
+    } catch (err) {
+      return "";
+    }
+  }
+
+  // The words round what's typed, from what was said in a chat, or null
+  function chatLineWith(chat, typed) {
+    for (const message of chat.msgs || []) {
+      const said = ((message.role === "user" && message.label) || message.content || "").replace(/[*_`#>|]+/g, "").replace(/\s+/g, " ").trim();
+      const at = said.toLowerCase().indexOf(typed);
+      if (at >= 0) {
+        const from = at < 24 ? 0 : said.indexOf(" ", at - 24) + 1 || at;
+        return `${from ? "…" : ""}${said.slice(Math.min(from, at), at + typed.length + 80)}`;
+      }
+    }
+    return null;
+  }
+
+  // "Today", "Yesterday", "3 days ago", then the date, as History's days are
+  function chatDay(time) {
+    const midnight = (at) => new Date(at).setHours(0, 0, 0, 0);
+    const ago = Math.round((midnight(Date.now()) - midnight(time)) / 86400000);
+    const name = ago <= 6 ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-ago, "day") : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(time);
+    return name.charAt(0).toLocaleUpperCase() + name.slice(1);
+  }
+
+  function renameChat({ id, title }) {
+    const answer = { value: title };
+    if (Services.prompt.prompt(window, "Rename Chat", "Name", answer, null, {}) && answer.value.trim()) {
+      window.ziaAiSidebar?.renameChat(id, answer.value.trim());
+    }
+  }
+
+  function deleteChat({ id, title }) {
+    const { prompt } = Services;
+    const buttons = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_CANCEL;
+    if (prompt.confirmEx(window, "Delete Chat", `Delete “${title}”? It can't be brought back.`, buttons, "Delete", null, null, null, {}) === 0) {
+      window.ziaAiSidebar?.deleteChat(id);
+    }
+  }
+
+  function chatSection() {
+    const known = customElements.get(CHAT_SECTION);
+    if (known) {
+      return known;
+    }
+    const { html, repeat } = ChromeUtils.importESModule("chrome://global/content/vendor/lit.all.mjs", { global: "current" });
+    const { ZenLibrarySearchSection } = ChromeUtils.importESModule("moz-src:///zen/library/sections/ZenLibrarySearchSection.mjs", { global: "current" });
+
+    class ZiaLibraryChats extends ZenLibrarySearchSection {
+      static id = "chats";
+      static label = "library-chats-section-title";
+      static render(library) {
+        return html`<zia-library-chats class="zen-library-section" data-section="chats" .library=${library}></zia-library-chats>`;
+      }
+
+      // (null till they've been read, so an empty list isn't said to be one too soon)
+      chats = null;
+      observer = { observe: () => this.read() };
+
+      connectedCallback() {
+        super.connectedCallback();
+        Services.obs.addObserver(this.observer, CHATS_CHANGED);
+        this.read();
+      }
+      disconnectedCallback() {
+        super.disconnectedCallback();
+        Services.obs.removeObserver(this.observer, CHATS_CHANGED);
+      }
+      async read() {
+        const saved = (await window.ziaAiSidebar?.chats()) || [];
+        this.chats = saved.map((chat) => ({ ...chat, title: chat.title || "Chat" })).sort((a, b) => b.ts - a.ts);
+        this.requestUpdate();
+      }
+
+      get searchPlaceholderL10nId() {
+        return "library-chats-search-placeholder";
+      }
+      onSearchChanged() {
+        this.requestUpdate();
+      }
+
+      open(id) {
+        window.ziaAiSidebar?.openChat(id);
+        customElements.get("zen-library").close();
+      }
+      openMenu(chat, event) {
+        event.preventDefault();
+        openEaselMenu(
+          [
+            { label: "Open", run: () => this.open(chat.id) },
+            { label: "Rename…", run: () => renameChat(chat) },
+            null,
+            { label: "Delete…", run: () => deleteChat(chat) },
+          ],
+          event.screenX,
+          event.screenY
+        );
+      }
+
+      row(chat) {
+        const host = chatHost(chat);
+        return html`
+          <div class="zen-library-row" title=${[chat.title, host, new Date(chat.ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join("\n")} @click=${() => this.open(chat.id)} @contextmenu=${(event) => this.openMenu(chat, event)}>
+            <img class="zen-library-row-icon" src=${host ? `page-icon:${chat.url}` : CHAT_ICON} decoding="async" alt="" />
+            <div class="zen-library-row-text">
+              <span class="zen-library-row-title">${chat.title}</span>
+              ${chat.line || host ? html`<span class="zen-library-row-subtitle" ?said=${!!chat.line}>${chat.line || host}</span>` : null}
+            </div>
+            <div class="zen-library-row-actions">
+              <toolbarbutton
+                class="toolbarbutton-1"
+                tooltiptext="Delete chat…"
+                @click=${(event) => {
+                  event.stopPropagation();
+                  deleteChat(chat);
+                }}
+              ><img class="toolbarbutton-icon" src="chrome://browser/skin/zen-icons/trash.svg" alt="" /></toolbarbutton>
+            </div>
+          </div>
+        `;
+      }
+
+      renderItems() {
+        if (!this.chats) {
+          return null;
+        }
+        const typed = this.searchQuery.toLowerCase();
+        // (by name or site, or by what was said, with the words it's in)
+        const shown = !typed
+          ? this.chats
+          : this.chats.flatMap((chat) => {
+              if (`${chat.title} ${chatHost(chat)}`.toLowerCase().includes(typed)) {
+                return [chat];
+              }
+              const line = chatLineWith(chat, typed);
+              return line === null ? [] : [{ ...chat, line }];
+            });
+        const days = Map.groupBy(shown, (chat) => chatDay(chat.ts));
+        const none = typed ? "No chats with that" : window.ziaAiSidebar?.keepsChats() ? "No chats yet" : "Chat history is off in Zia's settings";
+        return html`
+          ${
+            typed
+              ? null
+              : html`<div class="zen-library-group"><div class="zen-library-row zia-new-chat" @click=${() => this.open()}>
+                  <img class="zen-library-row-icon" src="chrome://sine/content/zia/icons/ui/plus.svg" alt="" />
+                  <div class="zen-library-row-text"><span class="zen-library-row-title">New Chat</span></div>
+                </div></div>`
+          }
+          ${repeat(
+            days,
+            ([day]) => day,
+            ([day, chats]) => html`<div class="zen-library-group"><h3>${day}</h3>${repeat(chats, (chat) => chat.id, (chat) => this.row(chat))}</div>`
+          )}
+          ${shown.length ? null : html`<div class="zen-library-empty">${none}</div>`}
+        `;
+      }
+    }
+    customElements.define(CHAT_SECTION, ZiaLibraryChats);
+    return ZiaLibraryChats;
+  }
+
+  const chatLibrary = {
+    id: "chats",
+    // (under Easels, whichever of the two is added first: Easels goes straight under Media)
+    after: ["easels", "media"],
+    // (not in private windows, where no chat is kept)
+    wanted: () => featureOn("ai-sidebar") && !window.PrivateBrowsingUtils?.isWindowPrivate(window),
+    words: addChatWords,
+    section: chatSection,
+  };
+  const syncChatLibrary = (on) => syncLibrarySection(chatLibrary, on);
   // ---------- Links in Glance (zia.glance.links, #592): with it on, a plain click on a link
   // opens it in Glance, every link or only those to another site, and Shift+click opens it in
   // a new tab. ZiaChild takes the click in the page; here it's checked again (the setting, a web
@@ -24830,6 +25097,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       for (const url of rows.querySelectorAll(".urlbarView-url")) {
         if (url.textContent.startsWith(EASEL_PAGE)) {
           url.textContent = "easel";
+        } else if (url.textContent.startsWith(AI_CHAT_PAGE)) {
+          url.textContent = "chat";
         }
       }
     }).observe(rows, { childList: true, subtree: true, characterData: true });
@@ -25330,7 +25599,6 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
   // Zen makes its others (a search over a list), with tiles in it: each easel drawn small, and
   // under that its name and when it was last worked on.
   const EASEL_SECTION = "zia-library-easels";
-  let easelLibraryAwaited = false;
   const zenLibrary = () => document.querySelector("zen-library");
   const easelLibraryReady = () => !!zenLibrary() && Services.prefs.getBoolPref("zen.library.enabled", false) && !window.gZenVerticalTabsManager?.hidesTabsToolbar;
 
@@ -25459,49 +25727,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     return ZiaLibraryEasels;
   }
 
-  function syncEaselLibrary(on) {
-    const library = zenLibrary();
-    if (!library?.zenLibrarySections) {
-      // not loaded yet. Left open on Easels last time, it opens there again: it doesn't know
-      // the section as it loads, and would go to History.
-      const last = Services.prefs.getStringPref("zen.library.last-tab", "");
-      if (on && !easelLibraryAwaited) {
-        easelLibraryAwaited = true;
-        customElements.whenDefined("zen-library").then(() => {
-          if (!easelsOn()) {
-            easelLibraryAwaited = false;
-            return;
-          }
-          syncEaselLibrary(true);
-          if (last === "easels" && zenLibrary()?.activeTab === "history") {
-            zenLibrary().activeTab = "easels";
-          }
-        });
-      }
-      return;
-    }
-    const { easels, ...others } = library.zenLibrarySections;
-    if (on) {
-      if (Object.keys(library.zenLibrarySections).includes("easels")) {
-        return;
-      }
-      addEaselWords();
-      const Section = easelSection();
-      // (after Media)
-      library.zenLibrarySections = Object.fromEntries(Object.entries(others).flatMap((entry) => (entry[0] === "media" ? [entry, ["easels", Section]] : [entry])));
-      library.zenLibrarySections.easels ??= Section;
-    } else if (easels) {
-      if (library.activeTab === "easels") {
-        library.activeTab = "history";
-      }
-      // (a section shown before stays made for a while, and Zen looks it up by name to draw it:
-      // it's left there, out of the rail, till it has gone)
-      Object.defineProperty(others, "easels", { value: easels, enumerable: false });
-      library.zenLibrarySections = others;
-    }
-    library.requestUpdate();
-  }
-
+  const easelLibrary = { id: "easels", after: ["media"], wanted: easelsOn, words: addEaselWords, section: easelSection };
+  const syncEaselLibrary = (on) => syncLibrarySection(easelLibrary, on);
   function safely(name, fn) {
     try {
       fn();

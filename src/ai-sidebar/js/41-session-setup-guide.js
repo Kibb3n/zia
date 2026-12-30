@@ -73,13 +73,19 @@
         show(
           0,
           mark(),
-          hero("Meet your new sidebar"),
-          sub("Chat with any page, right next to it. Summarize, fact-check or dig deeper without leaving the tab."),
+          hero(full ? "Before your first chat" : "Meet your new sidebar"),
+          sub(
+            full
+              ? "Choose the AI that answers. Your question is kept for when you're done."
+              : "Chat with any page, right next to it. Summarize, fact-check or dig deeper without leaving the tab."
+          ),
           h(
             "div",
             { className: "zia-ai-onb-rows" },
-            row("page", "Knows the page you're on", "Drag in tabs, files or selected text for more context."),
-            row("globe", "Searches only when you ask", "Press the globe and it looks things up, with sources."),
+            full
+              ? row("page", "Works on pages too", `${SHORTCUT} opens a chat beside the page you're on.`)
+              : row("page", "Knows the page you're on", "Drag in tabs, files or selected text for more context."),
+            row("globe", "Looks things up", "Press the globe to search the web, with sources. Chat in the address bar starts with it on."),
             row(
               "spark",
               "Your AI, your choice",
@@ -256,7 +262,8 @@
             { className: "zia-ai-onb-callout" },
             tile("globe"),
             h("span", {
-              textContent: "Web search stays off until you press the globe. It never goes online on its own.",
+              textContent:
+                "In the sidebar, web search stays off until you press the globe. Chats you start from the address bar have it on; the globe turns it off.",
             })
           ),
           nav(
@@ -332,7 +339,7 @@
       skill = null;
       formats = [];
       manage = false;
-      webOn = false;
+      webOn = full; // a chat with a tab to itself searches the web unless you turn it off
       memChat = true;
       memAsk = false;
       memFacts = memPages = "";
@@ -442,7 +449,9 @@
     }
 
     function build() {
-      ensureDock();
+      if (!full) {
+        ensureDock();
+      }
       modelBtnEl = h(
         "button",
         {
@@ -486,18 +495,22 @@
                 openHeaderMenu();
               },
             },
-            icon("sidebar"),
+            icon(full ? "history" : "sidebar"),
             icon("chevs")
           ),
-          h(
-            "button",
-            {
-              className: "zia-ai-icon zia-ai-close",
-              title: `Hide (${SHORTCUT}), your chat is kept for this tab`,
-              onclick: () => dismiss(),
-            },
-            icon("close")
-          )
+          ...(full
+            ? []
+            : [
+                h(
+                  "button",
+                  {
+                    className: "zia-ai-icon zia-ai-close",
+                    title: `Hide (${SHORTCUT}), your chat is kept for this tab`,
+                    onclick: () => dismiss(),
+                  },
+                  icon("close")
+                ),
+              ])
         )
       );
       refreshModel();
@@ -591,7 +604,8 @@
           title: "Let the assistant search the internet. Without it, it only uses links on the page you're on.",
           onclick: () => setWeb(!webOn),
         },
-        icon("globe")
+        icon("globe"),
+        ...(full ? [h("span", { textContent: "Web" })] : [])
       );
       webBtnEl.setAttribute("aria-label", "Toggle web search");
       webBtnEl.setAttribute("aria-pressed", "false");
@@ -599,7 +613,7 @@
         "button",
         {
           className: "zia-ai-icon zia-ai-tabsbtn",
-          title: "Add tabs and page links as context",
+          title: full ? "Add open tabs as context" : "Add tabs and page links as context",
           onclick: (e) => {
             e.stopPropagation();
             if (picker) {
@@ -629,7 +643,7 @@
           "div",
           { className: "zia-ai-row" },
           h("div", { className: "zia-ai-row-left" }, addBtn, tabsBtn, webBtnEl),
-          h("div", { className: "zia-ai-row-right" }, camBtn, sendBtn)
+          h("div", { className: "zia-ai-row-right" }, ...(full ? [] : [camBtn]), sendBtn)
         )
       );
       ring = makeThinkingRing(composerEl, sendBtn);
@@ -743,11 +757,11 @@
           await addFiles(files);
         }
         if (!tabs.length && !groups.length && !files.length) {
-          flashNote("Drop a file, or drag a tab onto the sidebar.");
+          flashNote("Drop a file, or drag a tab onto the chat.");
         }
         focusInput();
       });
-      panelsEl.append(panel);
+      (host || panelsEl).append(panel);
       setBusy(false);
     }
 
@@ -765,7 +779,7 @@
       userHidden = false;
       sync();
       focusInput();
-      const splitDone = attachSplitTabs(); // grab the other split pane(s), if any
+      const splitDone = full ? Promise.resolve() : attachSplitTabs(); // grab the other split pane(s), if any
       const mode = pref("autosummarize", "youtube"); // "true" = always, "youtube" = only on videos
       const needSetup = !bool("setupdone", false);
       if (needSetup) {

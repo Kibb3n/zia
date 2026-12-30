@@ -167,7 +167,7 @@
     "mod.dia-sidebar.camefrom": ["How you got here", "The search or page that led to this one goes with a question: names and search words, never whole addresses."],
     "mod.dia-sidebar.attachselection": ["Attach selected text", ""],
     "mod.dia-sidebar.entersends": ["Send with Enter", "Off: Cmd/Ctrl+Enter sends."],
-    "mod.dia-sidebar.websearch": ["Web search", "Automatic: Gemini and Claude decide."],
+    "mod.dia-sidebar.websearch": ["Web search in the sidebar", "Automatic: Gemini and Claude decide. Chats from the address bar always start with it on."],
     "mod.dia-sidebar.searchmode": ["Search method", "The model's own: Gemini and Claude only."],
     "mod.dia-sidebar.searchengine": ["Search provider", "The others you've set up are backups."],
     "mod.dia-sidebar.searchkey": ["Brave Search API key", ""],

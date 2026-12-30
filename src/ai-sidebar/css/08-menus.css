@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* popup menu (slash skills, @ mentions, + menu) */
   .zia-ai-menu {
     position: absolute;

@@ -1,0 +1,25 @@
+/* chat.html: the colour of the chat over it, and a line for when there's none */
+:root {
+  color-scheme: light dark;
+  background: light-dark(#ffffff, #18191b);
+  color: light-dark(#5c5c63, #a5a5ad);
+}
+body {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  margin: 0;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+/* (not for the moment it takes the chat to arrive) */
+p {
+  animation: come 0.3s 1.5s both;
+}
+:root[chatting] p {
+  display: none;
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}

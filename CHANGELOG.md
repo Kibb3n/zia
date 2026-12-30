@@ -6,12 +6,22 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The Library has a Chats section, under Easels: every saved chat, the sidebar's too, by day. A search
+  looks in their names, sites and what was said. One opens in a tab, or goes to the tab it's open in,
+  and its right-click menu renames or deletes it.
+
 ### Changed
 
 - The bar under the address bar's list has buttons for what you're doing, in place of your folders.
   With nothing typed: reopen what you closed last, start a split, or see your history. With words
   typed: search YouTube, pictures, maps or just the site you're on for them. With a page picked: open
   it beside this one or in a private window, or copy its link.
+- Chat in the address bar opens a chat in a tab of its own, in place of the sidebar, and works from a
+  new tab too. It searches the web to begin with: the Web button turns that off for the chat. The tab
+  goes by the question, and the chat is still there after a restart. Cmd/Ctrl+E opens the sidebar as
+  before.
 - AI sidebar: Memory picks up far more of what you say about yourself ("we have two kids", "I'm building
   an app", "keep answers short from now on"), up to four things from one message. How you like answers
   is always followed.

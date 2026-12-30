@@ -273,7 +273,7 @@
 
   // While you search, the first thing found is picked, as in the address bar: the arrows move
   // the pick, Return opens it
-  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section)";
+  const LIBRARY_SEARCHED = ":is(zen-library-history-section, zen-library-downloads-section, zen-library-boosts-section, zia-library-chats)";
   const libraryRows = (section) =>
     [...section.querySelectorAll(".zen-library-row")]
       .filter((row) => row.getBoundingClientRect().height)
@@ -334,6 +334,54 @@
     if (words.every((word) => has.includes(word))) {
       picked.click();
     }
+  }
+
+  // ---------- Sections of Zia's own in the Library: Easels (28zb-easel-library.js) and Chats
+  // (28wb-chat-library.js). own: { id, after (the sections it goes under, the first that's there),
+  // wanted (whether it should be in it now), words (adds its words to the page), section (its class) }
+  function syncLibrarySection(own, on) {
+    const { id } = own;
+    const library = document.querySelector("zen-library");
+    if (!library?.zenLibrarySections) {
+      // not loaded yet. Left open on this section last time, it opens there again: it doesn't
+      // know the section as it loads, and would go to History.
+      const last = Services.prefs.getStringPref("zen.library.last-tab", "");
+      if (on && !own.awaited) {
+        own.awaited = true;
+        customElements.whenDefined("zen-library").then(() => {
+          own.awaited = false;
+          const loaded = document.querySelector("zen-library");
+          if (!loaded?.zenLibrarySections || !own.wanted()) {
+            return;
+          }
+          syncLibrarySection(own, true);
+          if (last === id && loaded.activeTab === "history") {
+            loaded.activeTab = id;
+          }
+        });
+      }
+      return;
+    }
+    const { [id]: there, ...others } = library.zenLibrarySections;
+    if (on) {
+      if (Object.keys(library.zenLibrarySections).includes(id)) {
+        return;
+      }
+      own.words();
+      const Section = own.section();
+      const above = own.after.find((name) => name in others);
+      library.zenLibrarySections = Object.fromEntries(Object.entries(others).flatMap((entry) => (entry[0] === above ? [entry, [id, Section]] : [entry])));
+      library.zenLibrarySections[id] ??= Section;
+    } else if (there) {
+      if (library.activeTab === id) {
+        library.activeTab = "history";
+      }
+      // (a section shown before stays made for a while, and Zen looks it up by name to draw it:
+      // it's left there, out of the rail, till it has gone)
+      Object.defineProperty(others, id, { value: there, enumerable: false });
+      library.zenLibrarySections = others;
+    }
+    library.requestUpdate();
   }
 
   // ---------- The Library button's picture of the last download clears itself

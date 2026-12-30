@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* memory: the switch for this chat in the header, the line under an answer when something was remembered, and the Memory sheet */
   .zia-ai-head .zia-ai-membtn {
     position: relative;

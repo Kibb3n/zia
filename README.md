@@ -71,7 +71,7 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - Open tabs are marked **Switch to tab**.
 - A paperclip copies the page's link.
 - The list is short, as Dia's is: up to six suggestions, each just its title, with a bar under them. **Longer pop-up list** in Settings gives you up to ten, each with its address.
-- **Chat**, under what you type, asks the AI sidebar (⌃⌘⏎, or Ctrl+Alt+Enter).
+- **Chat**, under what you type, asks the AI in a tab of its own (⌃⌘⏎, or Ctrl+Alt+Enter).
 - The bar's buttons follow what you're doing. With nothing typed: reopen what you closed last, start a split, or see your history. With words typed: search YouTube, pictures, maps or just this site. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
 
 </details>
@@ -187,11 +187,15 @@ Your easels are in the Library, under **Easels**, and in the address bar: type a
 
 Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens beside the page. Ask about it, summarize it, or drag in tabs, files and selected text. It works with Gemini, Claude, ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac.
 
+For a question that isn't about a page, type it in the address bar and pick **Chat**. The chat opens in a tab of its own and searches the web, with its sources under each answer. The **Web** button turns searching off for that chat. It uses the sidebar's models, history, Skills and memory.
+
+Your chats, the sidebar's too, are in the Library under **Chats**. Search them by name, site or anything said in them, and right-click one to rename or delete it.
+
 <details>
 <summary>Setting it up</summary>
 
 - A short guide helps you choose a model the first time you open it. Add more, or switch, from the name at its top.
-- Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. It only searches the web when you press the globe, unless you change **Web search**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
+- Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. The sidebar only searches the web when you press the globe, unless you change **Web search**. A chat from the address bar searches from the start, until you press **Web**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
 - **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
 - It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.
 - The idea for the sidebar, and the Apple Intelligence (AFM) code it grew from, come from [Page Summary](https://github.com/Adam62342/summary-2) by [Adam62342](https://github.com/Adam62342). Thank you.
@@ -310,7 +314,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | How you got here | Only models on this computer |
 | Attach selected text | On |
 | Send with Enter | On |
-| Web search | Only with the globe on |
+| Web search (in the sidebar) | Only with the globe on |
 | Search method | Sidebar's own (best) |
 | Search provider | Google |
 | Brave Search API key | Empty |

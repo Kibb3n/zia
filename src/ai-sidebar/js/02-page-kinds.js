@@ -207,9 +207,9 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  const systemPrompt = () => {
+  const systemPrompt = (full = false) => {
     const apple = provider() === "apple";
-    let s = apple ? APPLE_SYSTEM : SYSTEM;
+    let s = full ? (apple ? APPLE_CHAT_SYSTEM : CHAT_SYSTEM) : apple ? APPLE_SYSTEM : SYSTEM;
     const style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
     if (style) {
       s += "\n\n" + style;

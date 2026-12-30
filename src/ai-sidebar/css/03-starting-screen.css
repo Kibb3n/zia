@@ -5,7 +5,7 @@
   pointer-events: none;
 }
 
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---------- polish ---------- */
   /* opening and closing: the chat slides on the compositor (transform and opacity only). Blurs stay on throughout: switching
      them off while it moved made them visibly snap back in at the end. */

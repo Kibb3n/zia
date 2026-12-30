@@ -1,35 +1,35 @@
 @media (prefers-reduced-motion: reduce) {
-  #zia-ai-dock .zia-ai-onb-aura,
-  #zia-ai-dock .zia-ai-onb-mark,
-  #zia-ai-dock .zia-ai-onb-status i,
-  #zia-ai-dock .zia-ai-ring > i {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-aura,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-mark,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-status i,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring > i {
     animation: none !important;
   }
-  #zia-ai-dock,
-  #zia-ai-dock * {
+  :is(#zia-ai-dock, .zia-ai-full),
+  :is(#zia-ai-dock, .zia-ai-full) * {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
     transition-duration: 1ms !important;
   }
-  #zia-ai-dock .zia-ai-step.zia-ai-active .zia-ai-step-text,
-  #zia-ai-dock .zia-ai-pill-text,
-  #zia-ai-dock .zia-ai-think.zia-ai-live summary span {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-step.zia-ai-active .zia-ai-step-text,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-pill-text,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-think.zia-ai-live summary span {
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: currentColor;
     color: var(--fg);
   }
-  #zia-ai-dock .zia-ai-memx-label {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-label {
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: currentColor;
   }
-  #zia-ai-dock .zia-ai-memx-ring,
-  #zia-ai-dock .zia-ai-memx-spark {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-ring,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-spark {
     animation: none !important;
     opacity: 0 !important;
   }
-  #zia-ai-dock .zia-ai-memx-mark .zia-ai-svg path {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-mark .zia-ai-svg path {
     animation: none !important;
     stroke-dashoffset: 0 !important;
   }

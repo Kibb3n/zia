@@ -1,6 +1,8 @@
     // ----- Memory -----
     async function memDo(cmd) {
-      const where = "under **Memory** in the sidebar's menu (the button next to ✕)";
+      const where = full
+        ? "under **Memory** in the menu at the top right"
+        : "under **Memory** in the sidebar's menu (the button next to ✕)";
       if (!memoryOn()) {
         return IS_PRIVATE
           ? "Memory isn't used in private windows, so nothing is saved here."
@@ -9,7 +11,7 @@
             : `Memory is off, so I haven't saved anything about you. You can turn it on ${where}.`;
       }
       if (!memChat) {
-        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the sidebar.";
+        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the chat.";
       }
       if (cmd.kind === "remember") {
         const t = memCap(cmd.text.trim().replace(/[.!]+$/, ""));

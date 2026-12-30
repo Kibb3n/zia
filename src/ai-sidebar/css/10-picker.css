@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* tab & link picker */
   .zia-ai-picker {
     display: flex;

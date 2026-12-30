@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* the ring round the message box till the answer is finished (27b-thinking-ring.js): as thick as the open essential's, in the
      colours of the page's icon, over the box's own edge */
   .zia-ai-ring {

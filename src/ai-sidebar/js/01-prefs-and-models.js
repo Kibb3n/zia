@@ -246,7 +246,8 @@
         /^(gpt-5|o\d)/i.test(m.model || ""))
     );
   };
-  // The internet is only ever searched when the globe is on for that message (or @Web). Without it the assistant works from
+  // The internet is only ever searched when the globe is on for that message (or @Web). In the sidebar it's off until you press it; a
+  // chat with a tab to itself starts with it on (43b-full-chat.js). Without it the assistant works from
   // the page that is already loaded and the links on that page, nothing else. (The old Automatic / Only when I ask / Off
   // setting is gone: it is always "manual" now, whatever an older version saved.)
   // "own": the assistant writes the query from the conversation, searches, reads the pages and answers from them (any model).
@@ -300,6 +301,15 @@
     "Do not add details about the page or its topic from memory. " +
     "If the question is about the page and the material doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
     "If the question has nothing to do with the page, forget the page and answer from what you know. " +
+    "Answer every part of the question. Start with the answer itself. Say each thing once.";
+  // the same in a chat with a tab to itself, where there's no page beside it
+  const APPLE_CHAT_SYSTEM =
+    "You are a friendly AI assistant in a chat that fills a tab of the user's web browser. " +
+    "Talk the way a good chatbot does in a normal conversation: warm, natural, plain language, in full sentences and short paragraphs, like a knowledgeable friend explaining something. " +
+    "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
+    "ACCURACY COMES FIRST. When you are given sources or attachments, base every factual claim on them. " +
+    "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
+    "If they don't answer the question, say plainly what is missing instead of filling the gap, then say what you can. " +
     "Answer every part of the question. Start with the answer itself. Say each thing once.";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =

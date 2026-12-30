@@ -243,7 +243,7 @@
       closePicker();
       const count = webTabs().length;
       const items = [
-        { label: "Add tabs & links…", ico: "folder", sub: count ? `${count} open` : "", run: () => openPicker("tabs") },
+        { label: full ? "Add tabs…" : "Add tabs & links…", ico: "folder", sub: count ? `${count} open` : "", run: () => openPicker("tabs") },
         { label: "Attach file or image…", ico: "clip", run: pickFile },
         { label: "Paste clipboard text", ico: "copy", run: pasteCard },
       ];
@@ -300,6 +300,10 @@
       if (!input || !input.parentNode) {
         return;
       }
+      if (full && webOn) {
+        clearWebStatus();
+        return;
+      } // on is how it starts there, and the button says so
       if (!webOn && !offFlash) {
         if (!webOffTimer) {
           clearWebStatus();
@@ -337,7 +341,9 @@
           h("span", {
             textContent: searchesAlone()
               ? "Back to automatic: it searches the web when it needs to."
-              : "Web search is off: it will only use links on this page.",
+              : full
+                ? "Web search is off for this chat."
+                : "Web search is off: it will only use links on this page.",
           })
         );
         webOffTimer = setTimeout(clearWebStatus, 4500);
@@ -356,7 +362,9 @@
         ? "Searching the web for every message in this chat. Click to turn it off."
         : searchesAlone()
           ? "Searches the web by itself when it needs to. Click to make it search for every message."
-          : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
+          : full
+            ? "Web search is off for this chat. Click to turn it back on."
+            : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
       syncWebStatus(offFlash === true);
     }
     function setWeb(on) {

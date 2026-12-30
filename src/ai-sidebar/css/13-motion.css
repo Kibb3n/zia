@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---- polish: small, quick motions (transform and opacity only; all switched off for reduced motion) ---- */
   .zia-ai-sheet {
     animation: zia-ai-sheet-in 0.26s var(--ease) both;

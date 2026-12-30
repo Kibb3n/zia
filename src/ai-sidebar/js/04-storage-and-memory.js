@@ -13,6 +13,15 @@
     };
     let skills = [],
       models = [];
+    // (the Library's Chats, in any window, reads them again when it hears of this)
+    const writeChats = async (list) => {
+      try {
+        await IOUtils.writeJSON(file(FC), list);
+        Services.obs.notifyObservers(null, "zia-chats-changed");
+      } catch (e) {
+        console.warn("[Zia] AI sidebar: save chats", e);
+      }
+    };
     return {
       skills: () => skills,
       models: () => models,
@@ -41,23 +50,20 @@
         }
         cur.sort((a, b) => b.ts - a.ts);
         cur.length = Math.min(cur.length, 200);
-        try {
-          await IOUtils.writeJSON(file(FC), cur);
-        } catch (e) {
-          console.warn("[Zia] AI sidebar: save chat", e);
+        await writeChats(cur);
+      },
+      async rename(id, title) {
+        const cur = await read(FC, []);
+        const c = cur.find((x) => x.id === id);
+        if (c) {
+          c.title = title;
+          await writeChats(cur);
         }
       },
       async remove(id) {
-        const cur = (await read(FC, [])).filter((x) => x.id !== id);
-        try {
-          await IOUtils.writeJSON(file(FC), cur);
-        } catch {}
+        await writeChats((await read(FC, [])).filter((x) => x.id !== id));
       },
-      async clear() {
-        try {
-          await IOUtils.writeJSON(file(FC), []);
-        } catch {}
-      },
+      clear: () => writeChats([]),
       async saveSkills(list) {
         skills = list;
         try {

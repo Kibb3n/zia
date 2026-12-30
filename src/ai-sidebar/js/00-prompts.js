@@ -15,6 +15,14 @@
     "tables and fenced code blocks only when they help). When asked to summarize, reply in 5-8 concise bullet points " +
     "(bold only key terms) with no preamble. If the page does not contain the answer, say so instead of guessing.";
 
+  // the same in a chat with a tab to itself (43b-full-chat.js), where there's no page beside it
+  const CHAT_SYSTEM =
+    "You are an AI assistant in a chat that fills a tab of the user's web browser. There is no web page beside it: " +
+    "use the web sources you are given, anything the user attached (tabs, files, images), and what you know. " +
+    "Be concise and direct: lead with the answer, avoid filler and heavy formatting. Use markdown (short bullets, " +
+    "tables and fenced code blocks only when they help). If you were given sources and they don't contain the answer, " +
+    "say so instead of guessing.";
+
   // ---------- Skills (saved prompts) ----------
   // prompt "" = the configurable summary instruction
   const SKILLS = [
@@ -267,7 +275,7 @@
   // that never finished starting up can't open a second sidebar when you press the shortcut.
   const COPY = (window.__ziaAiSidebarCopy = (window.__ziaAiSidebarCopy || 0) + 1);
   const stale = () => window.__ziaAiSidebarCopy !== COPY;
-  for (const p of document.querySelectorAll("#zia-ai-dock")) {
+  for (const p of document.querySelectorAll("#zia-ai-dock, .zia-ai-full")) {
     p.remove();
   }
 

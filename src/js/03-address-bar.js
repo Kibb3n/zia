@@ -87,6 +87,14 @@
       urlbar.setAttribute("zia-has-title", "true");
       return;
     }
+    // and a chat by what it's about
+    if (valid && isChatURI(uri)) {
+      renewEaselAddress(uri.spec);
+      showTitle(titleEl, title || "Chat", "");
+      showTitle(plainEl, title || "Chat", "");
+      urlbar.setAttribute("zia-has-title", "true");
+      return;
+    }
     if (!host || !valid || isErrorPage(browser) || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       urlbar.removeAttribute("zia-has-title");
       return;
@@ -125,9 +133,9 @@
     if (typeof value !== "string" || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
       return value;
     }
-    const easel = easelAddress(value);
-    if (easel) {
-      return easel;
+    const own = easelAddress(value) || chatAddress(value);
+    if (own) {
+      return own;
     }
     return value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(BARE_SLASH, "$1");
   }

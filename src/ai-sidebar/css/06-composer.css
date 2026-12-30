@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* composer: one big rounded card with context cards, the box, and attachment/search controls */
   .zia-ai-foot {
     flex: none;

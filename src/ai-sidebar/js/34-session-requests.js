@@ -208,7 +208,9 @@
         look = focusOf(lastU);
       const req = lastU?.content || pref("prompt", DEFAULT_PROMPT);
       const noWebNote =
-        "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. " +
+        (full
+          ? "\n\nWeb search is off for this message, so you can't look anything up. Answer from what the user attached and from what you know, and say so when you aren't sure. Never claim to have looked anything up online. "
+          : "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. ") +
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
       // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
       // capital of Peru is)
@@ -309,7 +311,7 @@
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
         const system =
-          systemPrompt() +
+          systemPrompt(full) +
           memNote(true) +
           leadNote +
           (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
@@ -560,7 +562,7 @@
       const nativeWeb =
         isNative() && !searchBroken.has(provider()) && !linkSearch && !webCtx && (forced ? !ownSearch() : autoSearch());
       return {
-        system: systemPrompt() + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
+        system: systemPrompt(full) + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
         pageBlock: "",
         messages: msgs,
         web: nativeWeb,

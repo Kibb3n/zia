@@ -47,6 +47,8 @@
       for (const url of rows.querySelectorAll(".urlbarView-url")) {
         if (url.textContent.startsWith(EASEL_PAGE)) {
           url.textContent = "easel";
+        } else if (url.textContent.startsWith(AI_CHAT_PAGE)) {
+          url.textContent = "chat";
         }
       }
     }).observe(rows, { childList: true, subtree: true, characterData: true });

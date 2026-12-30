@@ -1,4 +1,4 @@
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---- setup guide: soft colour aura, big friendly type, pill buttons, steps that slide in ---- */
   .zia-ai-onb-sheet {
     isolation: isolate;

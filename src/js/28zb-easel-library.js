@@ -2,7 +2,6 @@
   // Zen makes its others (a search over a list), with tiles in it: each easel drawn small, and
   // under that its name and when it was last worked on.
   const EASEL_SECTION = "zia-library-easels";
-  let easelLibraryAwaited = false;
   const zenLibrary = () => document.querySelector("zen-library");
   const easelLibraryReady = () => !!zenLibrary() && Services.prefs.getBoolPref("zen.library.enabled", false) && !window.gZenVerticalTabsManager?.hidesTabsToolbar;
 
@@ -131,46 +130,5 @@
     return ZiaLibraryEasels;
   }
 
-  function syncEaselLibrary(on) {
-    const library = zenLibrary();
-    if (!library?.zenLibrarySections) {
-      // not loaded yet. Left open on Easels last time, it opens there again: it doesn't know
-      // the section as it loads, and would go to History.
-      const last = Services.prefs.getStringPref("zen.library.last-tab", "");
-      if (on && !easelLibraryAwaited) {
-        easelLibraryAwaited = true;
-        customElements.whenDefined("zen-library").then(() => {
-          if (!easelsOn()) {
-            easelLibraryAwaited = false;
-            return;
-          }
-          syncEaselLibrary(true);
-          if (last === "easels" && zenLibrary()?.activeTab === "history") {
-            zenLibrary().activeTab = "easels";
-          }
-        });
-      }
-      return;
-    }
-    const { easels, ...others } = library.zenLibrarySections;
-    if (on) {
-      if (Object.keys(library.zenLibrarySections).includes("easels")) {
-        return;
-      }
-      addEaselWords();
-      const Section = easelSection();
-      // (after Media)
-      library.zenLibrarySections = Object.fromEntries(Object.entries(others).flatMap((entry) => (entry[0] === "media" ? [entry, ["easels", Section]] : [entry])));
-      library.zenLibrarySections.easels ??= Section;
-    } else if (easels) {
-      if (library.activeTab === "easels") {
-        library.activeTab = "history";
-      }
-      // (a section shown before stays made for a while, and Zen looks it up by name to draw it:
-      // it's left there, out of the rail, till it has gone)
-      Object.defineProperty(others, "easels", { value: easels, enumerable: false });
-      library.zenLibrarySections = others;
-    }
-    library.requestUpdate();
-  }
-
+  const easelLibrary = { id: "easels", after: ["media"], wanted: easelsOn, words: addEaselWords, section: easelSection };
+  const syncEaselLibrary = (on) => syncLibrarySection(easelLibrary, on);

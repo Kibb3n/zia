@@ -1,0 +1,3 @@
+library-chats-section-title = Chats
+library-chats-search-placeholder =
+    .placeholder = Search Chats…

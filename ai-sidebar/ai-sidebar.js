@@ -15,6 +15,14 @@
     "tables and fenced code blocks only when they help). When asked to summarize, reply in 5-8 concise bullet points " +
     "(bold only key terms) with no preamble. If the page does not contain the answer, say so instead of guessing.";
 
+  // the same in a chat with a tab to itself (43b-full-chat.js), where there's no page beside it
+  const CHAT_SYSTEM =
+    "You are an AI assistant in a chat that fills a tab of the user's web browser. There is no web page beside it: " +
+    "use the web sources you are given, anything the user attached (tabs, files, images), and what you know. " +
+    "Be concise and direct: lead with the answer, avoid filler and heavy formatting. Use markdown (short bullets, " +
+    "tables and fenced code blocks only when they help). If you were given sources and they don't contain the answer, " +
+    "say so instead of guessing.";
+
   // ---------- Skills (saved prompts) ----------
   // prompt "" = the configurable summary instruction
   const SKILLS = [
@@ -267,7 +275,7 @@
   // that never finished starting up can't open a second sidebar when you press the shortcut.
   const COPY = (window.__ziaAiSidebarCopy = (window.__ziaAiSidebarCopy || 0) + 1);
   const stale = () => window.__ziaAiSidebarCopy !== COPY;
-  for (const p of document.querySelectorAll("#zia-ai-dock")) {
+  for (const p of document.querySelectorAll("#zia-ai-dock, .zia-ai-full")) {
     p.remove();
   }
 
@@ -519,7 +527,8 @@
         /^(gpt-5|o\d)/i.test(m.model || ""))
     );
   };
-  // The internet is only ever searched when the globe is on for that message (or @Web). Without it the assistant works from
+  // The internet is only ever searched when the globe is on for that message (or @Web). In the sidebar it's off until you press it; a
+  // chat with a tab to itself starts with it on (43b-full-chat.js). Without it the assistant works from
   // the page that is already loaded and the links on that page, nothing else. (The old Automatic / Only when I ask / Off
   // setting is gone: it is always "manual" now, whatever an older version saved.)
   // "own": the assistant writes the query from the conversation, searches, reads the pages and answers from them (any model).
@@ -573,6 +582,15 @@
     "Do not add details about the page or its topic from memory. " +
     "If the question is about the page and the material doesn't answer it, say plainly what is missing instead of filling the gap, then say what you can. " +
     "If the question has nothing to do with the page, forget the page and answer from what you know. " +
+    "Answer every part of the question. Start with the answer itself. Say each thing once.";
+  // the same in a chat with a tab to itself, where there's no page beside it
+  const APPLE_CHAT_SYSTEM =
+    "You are a friendly AI assistant in a chat that fills a tab of the user's web browser. " +
+    "Talk the way a good chatbot does in a normal conversation: warm, natural, plain language, in full sentences and short paragraphs, like a knowledgeable friend explaining something. " +
+    "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
+    "ACCURACY COMES FIRST. When you are given sources or attachments, base every factual claim on them. " +
+    "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
+    "If they don't answer the question, say plainly what is missing instead of filling the gap, then say what you can. " +
     "Answer every part of the question. Start with the answer itself. Say each thing once.";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
@@ -1135,9 +1153,9 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  const systemPrompt = () => {
+  const systemPrompt = (full = false) => {
     const apple = provider() === "apple";
-    let s = apple ? APPLE_SYSTEM : SYSTEM;
+    let s = full ? (apple ? APPLE_CHAT_SYSTEM : CHAT_SYSTEM) : apple ? APPLE_SYSTEM : SYSTEM;
     const style = (apple ? APPLE_STYLES : STYLES)[effort() - 1];
     if (style) {
       s += "\n\n" + style;
@@ -1480,6 +1498,15 @@
     };
     let skills = [],
       models = [];
+    // (the Library's Chats, in any window, reads them again when it hears of this)
+    const writeChats = async (list) => {
+      try {
+        await IOUtils.writeJSON(file(FC), list);
+        Services.obs.notifyObservers(null, "zia-chats-changed");
+      } catch (e) {
+        console.warn("[Zia] AI sidebar: save chats", e);
+      }
+    };
     return {
       skills: () => skills,
       models: () => models,
@@ -1508,23 +1535,20 @@
         }
         cur.sort((a, b) => b.ts - a.ts);
         cur.length = Math.min(cur.length, 200);
-        try {
-          await IOUtils.writeJSON(file(FC), cur);
-        } catch (e) {
-          console.warn("[Zia] AI sidebar: save chat", e);
+        await writeChats(cur);
+      },
+      async rename(id, title) {
+        const cur = await read(FC, []);
+        const c = cur.find((x) => x.id === id);
+        if (c) {
+          c.title = title;
+          await writeChats(cur);
         }
       },
       async remove(id) {
-        const cur = (await read(FC, [])).filter((x) => x.id !== id);
-        try {
-          await IOUtils.writeJSON(file(FC), cur);
-        } catch {}
+        await writeChats((await read(FC, [])).filter((x) => x.id !== id));
       },
-      async clear() {
-        try {
-          await IOUtils.writeJSON(file(FC), []);
-        } catch {}
-      },
+      clear: () => writeChats([]),
       async saveSkills(list) {
         skills = list;
         try {
@@ -13090,7 +13114,9 @@
   };
 
   // ---------- per-tab session ----------
-  function makeSession(src) {
+  // host: where the chat goes when it has the whole tab (43b-full-chat.js). Without one it's in the sidebar, beside the page.
+  function makeSession(src, host = null) {
+    const full = !!host;
     let panel,
       logEl,
       input,
@@ -13105,6 +13131,8 @@
       sheetEl = null,
       hmenuEl = null,
       hmenuKind = "";
+    let reopening = false; // a tab's chat being fetched from the saved ones
+    const openedAt = performance.now();
     let started = false,
       busy = false,
       generating = false,
@@ -13283,12 +13311,13 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
-      ring?.set(b, src.image);
+      ring?.set(b, full ? "" : src.image);
     };
     const updateTitle = () => {
       if (titleEl) {
         titleEl.textContent = chatTitle || (isVid() ? "Video chat" : "Chat");
       }
+      nameTab();
     };
     // Focus the textarea reliably: when the sidebar opens from a shortcut, keyboard focus is still in
     // the web content (a separate focus scope), so also blur the content browser and raise the window.
@@ -13301,6 +13330,9 @@
         if (closed || !panel || panel.hidden) {
           return;
         }
+        if (full && (src !== gBrowser.selectedTab || (wantFocus === "later" && gURLBar?.focused))) {
+          return;
+        } // a chat in a tab behind this one, or you've gone on to the address bar meanwhile
         try {
           gBrowser.selectedBrowser?.blur?.();
         } catch (e) {}
@@ -13312,6 +13344,9 @@
         } catch (e) {}
       };
       go();
+      if (full) {
+        wantFocus = "later";
+      }
       requestAnimationFrame(go);
       for (const ms of [60, 200, 400]) {
         setTimeout(go, ms);
@@ -13327,6 +13362,9 @@
     };
     // (a tab that was asleep, or came from another window, has a new one: listening to the old one, selections never arrived)
     function watchSelection() {
+      if (full) {
+        return;
+      } // no page to select anything on
       const now = src.linkedBrowser?.messageManager;
       if (!now || now === mm) {
         return;
@@ -13810,7 +13848,7 @@
           for (const g of groups) {
             const gt = (g?.tabs || g?.tabIds || []).map((x) => (x && x.linkedBrowser ? x : x?.tab)).filter(Boolean);
             if (gt.some((t) => t === src || t === gBrowser.selectedTab)) {
-              return gt.filter((t) => t !== src && t.linkedBrowser && !t.pending);
+              return gt.filter((t) => t !== src && !t.pending && tabHasPage(t));
             }
           }
         }
@@ -14872,7 +14910,7 @@
       closePicker();
       const count = webTabs().length;
       const items = [
-        { label: "Add tabs & links…", ico: "folder", sub: count ? `${count} open` : "", run: () => openPicker("tabs") },
+        { label: full ? "Add tabs…" : "Add tabs & links…", ico: "folder", sub: count ? `${count} open` : "", run: () => openPicker("tabs") },
         { label: "Attach file or image…", ico: "clip", run: pickFile },
         { label: "Paste clipboard text", ico: "copy", run: pasteCard },
       ];
@@ -14929,6 +14967,10 @@
       if (!input || !input.parentNode) {
         return;
       }
+      if (full && webOn) {
+        clearWebStatus();
+        return;
+      } // on is how it starts there, and the button says so
       if (!webOn && !offFlash) {
         if (!webOffTimer) {
           clearWebStatus();
@@ -14966,7 +15008,9 @@
           h("span", {
             textContent: searchesAlone()
               ? "Back to automatic: it searches the web when it needs to."
-              : "Web search is off: it will only use links on this page.",
+              : full
+                ? "Web search is off for this chat."
+                : "Web search is off: it will only use links on this page.",
           })
         );
         webOffTimer = setTimeout(clearWebStatus, 4500);
@@ -14985,7 +15029,9 @@
         ? "Searching the web for every message in this chat. Click to turn it off."
         : searchesAlone()
           ? "Searches the web by itself when it needs to. Click to make it search for every message."
-          : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
+          : full
+            ? "Web search is off for this chat. Click to turn it back on."
+            : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
       syncWebStatus(offFlash === true);
     }
     function setWeb(on) {
@@ -15211,7 +15257,9 @@
         look = focusOf(lastU);
       const req = lastU?.content || pref("prompt", DEFAULT_PROMPT);
       const noWebNote =
-        "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. " +
+        (full
+          ? "\n\nWeb search is off for this message, so you can't look anything up. Answer from what the user attached and from what you know, and say so when you aren't sure. Never claim to have looked anything up online. "
+          : "\n\nYou cannot search or browse the internet in this chat. Work only from the page, what the user attached, and the page's own links listed above (if any). If the answer isn't there, say so plainly in one short sentence and answer what you can. Never claim to have looked anything up online. ") +
         "Only when a good answer really depends on information from the web (current events, prices, dates or facts that aren't in the material above), add [[suggest-web]] on its own line at the very end; the user will be offered a web search. Don't add it when the page, the attachments or general knowledge answer the question, or for summaries, rewrites, translations or explanations of the page.";
       // (the on-device model gets it in half the words: its window is small, and told to work only from the page it wouldn't say what the
       // capital of Peru is)
@@ -15312,7 +15360,7 @@
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
         const system =
-          systemPrompt() +
+          systemPrompt(full) +
           memNote(true) +
           leadNote +
           (webDown && !webCtx ? webDownNote : lastU?.web ? "" : noWebShort + memWork()) +
@@ -15563,7 +15611,7 @@
       const nativeWeb =
         isNative() && !searchBroken.has(provider()) && !linkSearch && !webCtx && (forced ? !ownSearch() : autoSearch());
       return {
-        system: systemPrompt() + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
+        system: systemPrompt(full) + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
         pageBlock: "",
         messages: msgs,
         web: nativeWeb,
@@ -17876,7 +17924,9 @@
 
     // ----- Memory -----
     async function memDo(cmd) {
-      const where = "under **Memory** in the sidebar's menu (the button next to ✕)";
+      const where = full
+        ? "under **Memory** in the menu at the top right"
+        : "under **Memory** in the sidebar's menu (the button next to ✕)";
       if (!memoryOn()) {
         return IS_PRIVATE
           ? "Memory isn't used in private windows, so nothing is saved here."
@@ -17885,7 +17935,7 @@
             : `Memory is off, so I haven't saved anything about you. You can turn it on ${where}.`;
       }
       if (!memChat) {
-        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the sidebar.";
+        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the chat.";
       }
       if (cmd.kind === "remember") {
         const t = memCap(cmd.text.trim().replace(/[.!]+$/, ""));
@@ -18837,7 +18887,7 @@
         formats,
         manage,
         memory: memAsk,
-        web: webOn || !!opts.web,
+        web: (webOn && !(full && NO_LOOKUP.test(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
       };
     }
@@ -18915,6 +18965,7 @@
       dispatch(snap);
     }
     function dispatch(snap) {
+      const settle = full && composerGlide();
       logEl.querySelector(".zia-ai-empty")?.remove();
       const firstMessage = !started;
       const pageAtt = firstMessage && snap.usePage ? pageData() : null;
@@ -18950,6 +19001,7 @@
         console.log("[Zia] AI sidebar: page relevance:", d.about ? "kept" : "left out", "—", d.why);
       }
       logEl.append(userMsg(entry, pageAtt));
+      settle?.();
       if (!chatTitle) {
         chatTitle = snap.label.slice(0, 60);
         updateTitle();
@@ -18981,6 +19033,7 @@
       }
       if (!chatId) {
         chatId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        nameTab();
       }
       const strip = (r) => ({
         kind: r.kind,
@@ -19014,6 +19067,7 @@
                 formats: m.formats,
                 refs: (m.refs || []).map(strip),
                 pageContext: m.pageContext,
+                web: m.web,
               }
             : {
                 role: "assistant",
@@ -19073,7 +19127,7 @@
           pageSource: true,
           label: page.title || hostOf(page.url),
           url: page.url,
-          image: src.image,
+          image: full ? "page-icon:" + page.url : src.image,
           text: page.text,
         });
       }
@@ -19160,7 +19214,7 @@
             "div",
             { className: "zia-ai-row-main" },
             h("div", { className: "zia-ai-row-title", textContent: c.title || "Chat" }),
-            h("div", { className: "zia-ai-row-sub", textContent: `${hostOf(c.url) || "no page"} · ${timeAgo(c.ts)}` })
+            h("div", { className: "zia-ai-row-sub", textContent: [hostOf(c.url), timeAgo(c.ts)].filter(Boolean).join(" · ") })
           ),
           h(
             "button",
@@ -19448,6 +19502,18 @@
       }
       const old = logEl.querySelector(".zia-ai-empty"),
         now = pageNow();
+      if (full) {
+        if (!old && !reopening) {
+          logEl.append(
+            h(
+              "div",
+              { className: "zia-ai-empty" },
+              h("div", { className: "zia-ai-empty-title", textContent: "What would you like to know?" })
+            )
+          );
+        }
+        return;
+      }
       if (!now) {
         old?.remove();
         return;
@@ -20417,13 +20483,19 @@
         show(
           0,
           mark(),
-          hero("Meet your new sidebar"),
-          sub("Chat with any page, right next to it. Summarize, fact-check or dig deeper without leaving the tab."),
+          hero(full ? "Before your first chat" : "Meet your new sidebar"),
+          sub(
+            full
+              ? "Choose the AI that answers. Your question is kept for when you're done."
+              : "Chat with any page, right next to it. Summarize, fact-check or dig deeper without leaving the tab."
+          ),
           h(
             "div",
             { className: "zia-ai-onb-rows" },
-            row("page", "Knows the page you're on", "Drag in tabs, files or selected text for more context."),
-            row("globe", "Searches only when you ask", "Press the globe and it looks things up, with sources."),
+            full
+              ? row("page", "Works on pages too", `${SHORTCUT} opens a chat beside the page you're on.`)
+              : row("page", "Knows the page you're on", "Drag in tabs, files or selected text for more context."),
+            row("globe", "Looks things up", "Press the globe to search the web, with sources. Chat in the address bar starts with it on."),
             row(
               "spark",
               "Your AI, your choice",
@@ -20600,7 +20672,8 @@
             { className: "zia-ai-onb-callout" },
             tile("globe"),
             h("span", {
-              textContent: "Web search stays off until you press the globe. It never goes online on its own.",
+              textContent:
+                "In the sidebar, web search stays off until you press the globe. Chats you start from the address bar have it on; the globe turns it off.",
             })
           ),
           nav(
@@ -20676,7 +20749,7 @@
       skill = null;
       formats = [];
       manage = false;
-      webOn = false;
+      webOn = full; // a chat with a tab to itself searches the web unless you turn it off
       memChat = true;
       memAsk = false;
       memFacts = memPages = "";
@@ -20786,7 +20859,9 @@
     }
 
     function build() {
-      ensureDock();
+      if (!full) {
+        ensureDock();
+      }
       modelBtnEl = h(
         "button",
         {
@@ -20830,18 +20905,22 @@
                 openHeaderMenu();
               },
             },
-            icon("sidebar"),
+            icon(full ? "history" : "sidebar"),
             icon("chevs")
           ),
-          h(
-            "button",
-            {
-              className: "zia-ai-icon zia-ai-close",
-              title: `Hide (${SHORTCUT}), your chat is kept for this tab`,
-              onclick: () => dismiss(),
-            },
-            icon("close")
-          )
+          ...(full
+            ? []
+            : [
+                h(
+                  "button",
+                  {
+                    className: "zia-ai-icon zia-ai-close",
+                    title: `Hide (${SHORTCUT}), your chat is kept for this tab`,
+                    onclick: () => dismiss(),
+                  },
+                  icon("close")
+                ),
+              ])
         )
       );
       refreshModel();
@@ -20935,7 +21014,8 @@
           title: "Let the assistant search the internet. Without it, it only uses links on the page you're on.",
           onclick: () => setWeb(!webOn),
         },
-        icon("globe")
+        icon("globe"),
+        ...(full ? [h("span", { textContent: "Web" })] : [])
       );
       webBtnEl.setAttribute("aria-label", "Toggle web search");
       webBtnEl.setAttribute("aria-pressed", "false");
@@ -20943,7 +21023,7 @@
         "button",
         {
           className: "zia-ai-icon zia-ai-tabsbtn",
-          title: "Add tabs and page links as context",
+          title: full ? "Add open tabs as context" : "Add tabs and page links as context",
           onclick: (e) => {
             e.stopPropagation();
             if (picker) {
@@ -20973,7 +21053,7 @@
           "div",
           { className: "zia-ai-row" },
           h("div", { className: "zia-ai-row-left" }, addBtn, tabsBtn, webBtnEl),
-          h("div", { className: "zia-ai-row-right" }, camBtn, sendBtn)
+          h("div", { className: "zia-ai-row-right" }, ...(full ? [] : [camBtn]), sendBtn)
         )
       );
       ring = makeThinkingRing(composerEl, sendBtn);
@@ -21087,11 +21167,11 @@
           await addFiles(files);
         }
         if (!tabs.length && !groups.length && !files.length) {
-          flashNote("Drop a file, or drag a tab onto the sidebar.");
+          flashNote("Drop a file, or drag a tab onto the chat.");
         }
         focusInput();
       });
-      panelsEl.append(panel);
+      (host || panelsEl).append(panel);
       setBusy(false);
     }
 
@@ -21109,7 +21189,7 @@
       userHidden = false;
       sync();
       focusInput();
-      const splitDone = attachSplitTabs(); // grab the other split pane(s), if any
+      const splitDone = full ? Promise.resolve() : attachSplitTabs(); // grab the other split pane(s), if any
       const mode = pref("autosummarize", "youtube"); // "true" = always, "youtube" = only on videos
       const needSetup = !bool("setupdone", false);
       if (needSetup) {
@@ -21132,6 +21212,14 @@
     // ----- visibility: the sidebar shows only while its tab (or a split sibling) is on screen -----
     function sync() {
       if (!panel || closed) {
+        return;
+      }
+      if (full) {
+        // it's in its tab, and comes and goes with it
+        if (panel.hidden) {
+          panel.hidden = false;
+          autosize();
+        }
         return;
       }
       watchSelection();
@@ -21198,10 +21286,70 @@
       try {
         mm?.removeMessageListener(SEL_MSG, onSelection);
       } catch {}
-      sessions.delete(src);
+      (full ? fullChats : sessions).delete(src);
       panel?.remove();
+      host?.remove();
+      if (full) {
+        try {
+          src.linkedBrowser.contentDocument.documentElement.removeAttribute("chatting");
+        } catch {} // (the tab has gone, or gone on to a web page)
+      }
       updateDock();
       animateDock = false;
+    }
+
+    // ----- a chat with a tab to itself (43b-full-chat.js) -----
+    // The tab goes by the chat's name, and its address says which saved chat it is, so it's the same one after a restart
+    function nameTab() {
+      if (!full || closed || reopening) {
+        return;
+      }
+      try {
+        const doc = src.linkedBrowser.contentDocument;
+        if (!isChatPage(doc?.documentURIObject)) {
+          return;
+        }
+        doc.documentElement.setAttribute("chatting", ""); // (its own words, for when there's no chat over it, are put away)
+        doc.title = chatTitle || "New chat";
+        const at = CHAT_PAGE + (chatId ? "#" + chatId : "");
+        if (doc.documentURI !== at) {
+          doc.defaultView.history.replaceState(null, "", at);
+        }
+      } catch (e) {
+        console.warn("[Zia] AI sidebar: naming a chat's tab", e);
+      }
+    }
+    // the saved chat this tab had before a restart, a reload or a move to another window
+    async function reopen(id) {
+      reopening = true;
+      open();
+      const saved = await store
+        .chats()
+        .then((list) => list.find((c) => c.id === id))
+        .catch(() => null);
+      reopening = false;
+      if (closed || started) {
+        nameTab();
+        return;
+      }
+      if (saved) {
+        loadChatNow(saved);
+      } else {
+        renderEmpty();
+        nameTab();
+      }
+    }
+    // An empty chat has its message box in the middle; the first message sends it to the foot. Call before, then after.
+    function composerGlide() {
+      const foot = composerEl.parentNode;
+      if (!logEl.querySelector(".zia-ai-empty") || performance.now() - openedAt < 300 || !motionOK()) {
+        return null;
+      }
+      const was = foot.getBoundingClientRect().top;
+      return () => {
+        const by = was - foot.getBoundingClientRect().top;
+        foot.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 320, easing: EASE });
+      };
     }
 
     // a question from outside the panel (Zia's address bar). Before the chat is set up, it waits in the box
@@ -21229,6 +21377,17 @@
       refreshMemory,
       addRef,
       ask,
+      reopen,
+      nameTab,
+      focusInput,
+      get id() {
+        return chatId;
+      },
+      // renamed in the Library
+      retitle(title) {
+        chatTitle = title;
+        updateTitle();
+      },
       startOnboarding: () => openOnboarding(),
       has: (t) => isMember(t),
       get src() {
@@ -21311,19 +21470,6 @@
     s?.addRef(text.slice(0, 8000));
   }
 
-  // a question typed in the address bar (Zia's "Chat" row), asked beside the page in front
-  function ask(text) {
-    if (stale() || !text) {
-      return;
-    }
-    animateDock = true;
-    try {
-      ensureSession()?.ask(text);
-    } finally {
-      animateDock = false;
-    }
-  }
-
   const onKey = (e) => {
     if (stale()) {
       return;
@@ -21338,6 +21484,7 @@
   };
   const syncAll = () => {
     sessions.forEach((x) => x.sync());
+    syncFullChats();
     syncButton();
     updateDock();
   }; // the button reflects "is there a page?" even before any sidebar exists
@@ -21382,7 +21529,7 @@
       await store.saveModels([]);
       setPref("activemodel", HAS_APPLE ? "apple" : "");
       Services.prefs.setBoolPref(PREF + "setupdone", false);
-      sessions.forEach((x) => x.refreshModel());
+      everyChat().forEach((x) => x.refreshModel());
       if (window === Services.wm.getMostRecentWindow("navigator:browser")) {
         ensureSession()?.startOnboarding();
       } // shows at once when a page is open, else on the next open
@@ -21396,7 +21543,10 @@
     setTimeout(syncAll, 450);
     memWatch();
   };
-  const onTabClose = (e) => sessions.get(e.target)?.close(true);
+  const onTabClose = (e) => {
+    sessions.get(e.target)?.close(true);
+    fullChats.get(e.target)?.close(true);
+  };
   const onResize = () => syncAll();
 
   window.addEventListener("keydown", onKey, true);
@@ -21423,7 +21573,7 @@
           afmOkAt = 0;
         } // how Apple Intelligence is reached has changed: look again
         syncAll();
-        sessions.forEach((s) => {
+        everyChat().forEach((s) => {
           s.refreshAttach();
           s.refreshModel();
           s.refreshMemory();
@@ -21458,6 +21608,7 @@
           return;
         }
         const tab = gBrowser.getTabForBrowser(browser);
+        leaveFullChat(tab);
         sessions.get(tab)?.onNav(); // includes YouTube's in-page (same-document) video switches
         if (tab === gBrowser.selectedTab) {
           syncAll();
@@ -21467,9 +21618,146 @@
         console.warn("[Zia] AI sidebar: location listener", e);
       }
     },
+    onStateChange(browser, webProgress, _request, flags) {
+      const { STATE_STOP, STATE_IS_NETWORK } = Ci.nsIWebProgressListener;
+      if (webProgress.isTopLevel && flags & STATE_STOP && flags & STATE_IS_NETWORK && isChatPage(browser.currentURI)) {
+        mountFullChat(gBrowser.getTabForBrowser(browser))?.nameTab();
+      }
+    },
   };
   gBrowser.addTabsProgressListener(progressListener);
 
+  // ---------- a chat with a tab to itself ----------
+  // "Chat" in Zia's address bar opens one: the same chat as the sidebar's, over the whole of a tab, with web search on to begin with.
+  // Only that and the Library's Chats (28wb-chat-library.js) open one (Cmd/Ctrl+E is still the sidebar). The tab is on ai-sidebar/chat.html, an empty page that gives it a name, an icon
+  // and an address (chat.html#the saved chat's id); the chat itself is laid over it, in the tab's own box, so it comes and goes with the
+  // tab, in split view too. Its look is in 17-full-chat.css.
+  const CHAT_PAGE = "chrome://sine/content/zia/ai-sidebar/chat.html";
+  const fullChats = new Map(); // tab -> session
+  const everyChat = () => [...sessions.values(), ...fullChats.values()];
+  const isChatPage = (uri) => {
+    try {
+      return !!uri && uri.specIgnoringRef === CHAT_PAGE;
+    } catch {
+      return false;
+    }
+  };
+  // Messages there's nothing to look up for: a hello, a thank you, or doing something to the last answer or to what's attached
+  const NO_LOOKUP = new RegExp(
+    "^\\s*(?:" +
+      "(?:hi|hiya|hey|hello|good (?:morning|afternoon|evening|night)|bye|goodbye|thanks|thank you|thx|ta|cheers|ok(?:ay)?|great|perfect|nice|cool|lovely|got it|never ?mind)(?: (?:there|so much|very much|a lot|again))?" +
+      "|(?:please |now |can you |could you )*(?:make (?:it|this|that) (?:shorter|longer|simpler|clearer|friendlier|nicer|(?:more|less) \\w+)|(?:shorten|rephrase|reword|rewrite|proofread|translate) (?:it|this|that)\\b[^?]{0,60})" +
+      ")[\\s.!?]*$",
+    "i"
+  );
+
+  function dressFullChat(host) {
+    host.dataset.accent = pref("accent", "space") === "neutral" ? "neutral" : "space";
+    host.style.setProperty("--zia-ai-fs", { small: "14px", large: "17px" }[pref("textsize", "medium")] || "15px");
+  }
+
+  // the chat for a tab that is on the chat page: the one it has, or a new one. id: the saved chat to go on with, as its address names it
+  function mountFullChat(tab, id = tab?.linkedBrowser?.currentURI?.ref || "") {
+    if (stale() || !tab || tab.closing) {
+      return null;
+    }
+    const there = fullChats.get(tab);
+    if (there?.mounted) {
+      return there;
+    }
+    there?.close(true); // the tab was put to sleep, and its box went with it
+    const box = tab.linkedBrowser?.closest(".browserStack");
+    if (!box) {
+      return null;
+    }
+    const host = h("div", { className: "zia-ai-full" });
+    dressFullChat(host);
+    box.append(host);
+    const s = makeSession(tab, host);
+    Object.defineProperty(s, "mounted", { get: () => host.isConnected });
+    s.dress = () => dressFullChat(host);
+    fullChats.set(tab, s);
+    if (id) {
+      s.reopen(id);
+    } else {
+      s.open();
+    }
+    return s;
+  }
+  function mountIfLoaded(tab) {
+    if (!tab.hasAttribute("pending") && isChatPage(tab.linkedBrowser?.currentURI)) {
+      mountFullChat(tab);
+    }
+  }
+  // the tab in front may have come from another window, or been asleep
+  let fullInFront = null;
+  function syncFullChats() {
+    const tab = gBrowser.selectedTab;
+    mountIfLoaded(tab);
+    fullChats.forEach((s) => s.dress());
+    if (fullInFront !== tab) {
+      fullInFront = tab;
+      fullChats.get(tab)?.focusInput();
+    }
+  }
+  // the tab went on to another page (a new one is on about:blank until its own has loaded)
+  function leaveFullChat(tab) {
+    const uri = tab?.linkedBrowser?.currentURI;
+    if (fullChats.has(tab) && uri && uri.spec !== "about:blank" && !isChatPage(uri)) {
+      fullChats.get(tab).close(true);
+    }
+  }
+
+  // a question typed in the address bar (Zia's "Chat" row)
+  function ask(text) {
+    if (stale() || !text) {
+      return;
+    }
+    try {
+      const tab = gBrowser.addTrustedTab(CHAT_PAGE);
+      const s = mountFullChat(tab, "");
+      gBrowser.selectedTab = tab;
+      s?.ask(text);
+    } catch (e) {
+      console.error("[Zia] AI sidebar: couldn't open a chat:", e);
+    }
+  }
+
+  // ----- for the Library's Chats: the saved ones, from the sidebar and from tabs -----
+  // the tabs a saved chat is open in, asleep ones too
+  const tabsOfChat = (id) =>
+    gBrowser.tabs.filter((t) => !t.closing && (fullChats.has(t) ? fullChats.get(t).id === id : t.linkedBrowser?.currentURI?.spec === `${CHAT_PAGE}#${id}`));
+  // a saved chat, in the tab it's open in or a new one; without an id, an empty chat
+  function openChat(id = "") {
+    if (stale()) {
+      return;
+    }
+    let tab = id && tabsOfChat(id)[0];
+    if (!tab) {
+      tab = gBrowser.addTrustedTab(id ? `${CHAT_PAGE}#${id}` : CHAT_PAGE);
+      mountFullChat(tab, id);
+    }
+    gBrowser.selectedTab = tab;
+  }
+  const inEveryWindow = (run) => {
+    for (const win of Services.wm.getEnumerator("navigator:browser")) {
+      if (win.ziaAiSidebar) {
+        run(win.ziaAiSidebar);
+      }
+    }
+  };
+  async function renameChat(id, title) {
+    // (the ones open first: each saves its chat under the name it has)
+    inEveryWindow((there) => there.chatRenamed(id, title));
+    await store.rename(id, title);
+  }
+  // takes its tabs with it, as deleting an easel does
+  async function deleteChat(id) {
+    inEveryWindow((there) => there.chatDeleted(id));
+    await store.remove(id);
+  }
+  const chatRenamed = (id, title) => everyChat().forEach((s) => s.id === id && s.retitle(title));
+  const chatDeleted = (id) => tabsOfChat(id).forEach((t) => gBrowser.removeTab(t));
   // ---------- Memory: the pages you spend time on ----------
   // A page counts once it has been the tab in front for a few seconds, not on the way past it. Its title, its own description and its
   // opening lines are read here, and nothing is sent anywhere. Pages with a password box are left out, like sign-in pages.
@@ -21815,12 +22103,20 @@
     console.warn("[Zia] AI sidebar: url bar button", e);
   }
 
+  gBrowser.tabs.forEach(mountIfLoaded); // chats already open in tabs, when the sidebar is turned back on
   window.ziaAiSidebar = {
     toggle,
     ask,
-    canAsk: () => tabHasPage(gBrowser.selectedTab),
+    canAsk: () => !stale(),
+    chats: () => store.chats(),
+    keepsChats: keepHistory,
+    openChat,
+    renameChat,
+    deleteChat,
+    chatRenamed,
+    chatDeleted,
     destroy() {
-      for (const s of [...sessions.values()]) {
+      for (const s of everyChat()) {
         s.close(true);
       }
       try {

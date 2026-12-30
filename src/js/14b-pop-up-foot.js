@@ -1,8 +1,8 @@
   // ---------- The pop-up's foot and Chat row, as in Dia's command bar
   // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
   // things), two to four buttons for what you're doing (footActions), and one that says what
-  // Return will do with the row picked. What's typed can go to the AI sidebar too, from a row of
-  // its own under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
+  // AI sidebar's, 28w-ai-sidebar.js), from a row under the first, or with the keys it shows. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";

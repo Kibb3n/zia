@@ -1,6 +1,6 @@
 /* ---------- AI sidebar: its colours and the dock itself, as they are in Zen AI Sidebar. These parts build
    ai-sidebar/ai-sidebar.css, a sheet of its own that is only loaded while the sidebar is on (28w-ai-sidebar.js). ---------- */
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* Colours come from Zen's own tokens, so the sidebar follows every space (--zen-primary-color) and Zen's own
      light/dark setting (light-dark). The fallbacks keep it neutral in plain Firefox. */
   --fg: var(--toolbar-color, light-dark(#18181b, #f2f2f4));
@@ -21,6 +21,8 @@
     --tint: light-dark(#5b6b86, #b8c4d9);
     --panel: light-dark(#f4f4f5, #1a1a1c);
   }
+}
+#zia-ai-dock {
   /* a real sidebar: an in-flow flex item next to the tab box, styled like Zen's own page card */
   /* The dock's height comes only from its row (align-self: stretch), never from its content. Without "contain: size" the
      chat's content height leaks into Zen's #zen-tabbox-wrapper (min-height: auto), the dock grows taller than the window,
@@ -126,6 +128,8 @@
     border-radius: inherit;
     overflow: hidden;
   }
+}
+:is(#zia-ai-dock, .zia-ai-full) {
   .zia-ai-panel {
     flex: 1 1 0%;
     min-height: 0;

@@ -1,6 +1,6 @@
 /* ---------- AI sidebar: its colours and the dock itself, as they are in Zen AI Sidebar. These parts build
    ai-sidebar/ai-sidebar.css, a sheet of its own that is only loaded while the sidebar is on (28w-ai-sidebar.js). ---------- */
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* Colours come from Zen's own tokens, so the sidebar follows every space (--zen-primary-color) and Zen's own
      light/dark setting (light-dark). The fallbacks keep it neutral in plain Firefox. */
   --fg: var(--toolbar-color, light-dark(#18181b, #f2f2f4));
@@ -21,6 +21,8 @@
     --tint: light-dark(#5b6b86, #b8c4d9);
     --panel: light-dark(#f4f4f5, #1a1a1c);
   }
+}
+#zia-ai-dock {
   /* a real sidebar: an in-flow flex item next to the tab box, styled like Zen's own page card */
   /* The dock's height comes only from its row (align-self: stretch), never from its content. Without "contain: size" the
      chat's content height leaks into Zen's #zen-tabbox-wrapper (min-height: auto), the dock grows taller than the window,
@@ -126,6 +128,8 @@
     border-radius: inherit;
     overflow: hidden;
   }
+}
+:is(#zia-ai-dock, .zia-ai-full) {
   .zia-ai-panel {
     flex: 1 1 0%;
     min-height: 0;
@@ -155,7 +159,7 @@
     stroke: none;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* header: new chat on the left; layout menu and close on the right. No title. */
   .zia-ai-head {
     display: flex;
@@ -270,7 +274,7 @@
     height: 13px;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* conversation */
   .zia-ai-log {
     flex: 1 1 0%;
@@ -692,7 +696,7 @@
   pointer-events: none;
 }
 
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---------- polish ---------- */
   /* opening and closing: the chat slides on the compositor (transform and opacity only). Blurs stay on throughout: switching
      them off while it moved made them visibly snap back in at the end. */
@@ -879,7 +883,7 @@
     background: color-mix(in srgb, var(--accent) 32%, transparent);
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* memory: the switch for this chat in the header, the line under an answer when something was remembered, and the Memory sheet */
   .zia-ai-head .zia-ai-membtn {
     position: relative;
@@ -1108,7 +1112,7 @@
     padding-top: 12px;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* jump to latest */
   .zia-ai-foot {
     position: relative;
@@ -1547,7 +1551,7 @@
     align-items: center;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* composer: one big rounded card with context cards, the box, and attachment/search controls */
   .zia-ai-foot {
     flex: none;
@@ -1986,7 +1990,7 @@
     cursor: default;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* the ring round the message box till the answer is finished (27b-thinking-ring.js): as thick as the open essential's, in the
      colours of the page's icon, over the box's own edge */
   .zia-ai-ring {
@@ -2042,7 +2046,7 @@
     transform: translate(-50%, -50%) rotate(1turn);
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* web sources */
   .zia-ai-sources {
     margin-top: 12px;
@@ -2160,7 +2164,7 @@
     transform: none;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* popup menu (slash skills, @ mentions, + menu) */
   .zia-ai-menu {
     position: absolute;
@@ -2353,7 +2357,7 @@
     color: var(--fg);
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* history / skills sheet */
   .zia-ai-sheet {
     position: absolute;
@@ -2411,7 +2415,7 @@
     gap: 2px;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* tab & link picker */
   .zia-ai-picker {
     display: flex;
@@ -2671,7 +2675,7 @@
     animation: zia-ai-shimmer 1.7s linear infinite;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   .zia-ai-search {
     display: flex;
     flex: 0 0 auto;
@@ -2830,7 +2834,7 @@
     color: var(--mute);
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---- setup guide: soft colour aura, big friendly type, pill buttons, steps that slide in ---- */
   .zia-ai-onb-sheet {
     isolation: isolate;
@@ -3280,7 +3284,7 @@
     display: inline-block;
   }
 }
-#zia-ai-dock {
+:is(#zia-ai-dock, .zia-ai-full) {
   /* ---- polish: small, quick motions (transform and opacity only; all switched off for reduced motion) ---- */
   .zia-ai-sheet {
     animation: zia-ai-sheet-in 0.26s var(--ease) both;
@@ -3773,38 +3777,153 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #zia-ai-dock .zia-ai-onb-aura,
-  #zia-ai-dock .zia-ai-onb-mark,
-  #zia-ai-dock .zia-ai-onb-status i,
-  #zia-ai-dock .zia-ai-ring > i {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-aura,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-mark,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-status i,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring > i {
     animation: none !important;
   }
-  #zia-ai-dock,
-  #zia-ai-dock * {
+  :is(#zia-ai-dock, .zia-ai-full),
+  :is(#zia-ai-dock, .zia-ai-full) * {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
     transition-duration: 1ms !important;
   }
-  #zia-ai-dock .zia-ai-step.zia-ai-active .zia-ai-step-text,
-  #zia-ai-dock .zia-ai-pill-text,
-  #zia-ai-dock .zia-ai-think.zia-ai-live summary span {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-step.zia-ai-active .zia-ai-step-text,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-pill-text,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-think.zia-ai-live summary span {
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: currentColor;
     color: var(--fg);
   }
-  #zia-ai-dock .zia-ai-memx-label {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-label {
     animation: none !important;
     background: none !important;
     -webkit-text-fill-color: currentColor;
   }
-  #zia-ai-dock .zia-ai-memx-ring,
-  #zia-ai-dock .zia-ai-memx-spark {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-ring,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-spark {
     animation: none !important;
     opacity: 0 !important;
   }
-  #zia-ai-dock .zia-ai-memx-mark .zia-ai-svg path {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-memx-mark .zia-ai-svg path {
     animation: none !important;
     stroke-dashoffset: 0 !important;
+  }
+}
+/* ---------- a chat with a tab to itself (43b-full-chat.js): the sidebar's own chat, laid over the tab's page. The messages and the
+   message box keep to a column in the middle, as wide as is easy to read; what scrolls is the whole tab. ---------- */
+/* (the :not() gives these rules the weight of the shared ones, which name the dock by its id) */
+.zia-ai-full:not(#zia-ai-dock) {
+  --column: 760px;
+  --side: max(24px, calc((100% - var(--column)) / 2));
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+  /* sized by its tab, never by the chat in it (as the dock is) */
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  color: var(--fg);
+  --fg: light-dark(#18181b, #f2f2f4);
+  background: light-dark(color-mix(in srgb, var(--tint) 3%, #ffffff), color-mix(in srgb, var(--tint) 5%, #18191b));
+  font:
+    var(--zia-ai-fs, 15px)/1.65 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+
+  .zia-ai-log {
+    gap: 28px;
+    padding: 16px var(--side) 28px;
+  }
+  .zia-ai-foot {
+    padding: 6px max(16px, calc((100% - var(--column) - 28px) / 2)) 20px;
+  }
+  .zia-ai-ug {
+    max-width: 80%;
+  }
+
+  /* web search is on to begin with, so its button says what it is */
+  .zia-ai-webbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    padding: 0 13px 0 9px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .zia-ai-webbtn .zia-ai-svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .zia-ai-webbtn.on {
+    color: color-mix(in srgb, var(--accent) 45%, var(--fg));
+  }
+
+  /* nothing said yet: the question and the message box in the middle of the tab, a little above it */
+  .zia-ai-panel:has(.zia-ai-empty) {
+    .zia-ai-head {
+      margin-bottom: auto;
+    }
+    .zia-ai-log {
+      flex: none;
+      padding-bottom: 14px;
+    }
+    .zia-ai-foot {
+      margin-bottom: auto;
+      padding-bottom: 14cqh;
+    }
+  }
+  .zia-ai-empty {
+    margin: 0;
+    padding: 0;
+    text-align: center;
+  }
+  .zia-ai-empty-title {
+    font-size: calc(var(--zia-ai-fs, 15px) + 11px);
+    letter-spacing: -0.02em;
+  }
+
+  /* menus on the message box stay beside its buttons, and the lists keep to the column */
+  .zia-ai-composer > .zia-ai-menu {
+    right: auto;
+    width: min(420px, 100%);
+    box-sizing: border-box;
+  }
+  /* (under it while it's in the middle, where there's more room) */
+  .zia-ai-panel:has(.zia-ai-empty) .zia-ai-composer > .zia-ai-menu {
+    top: calc(100% + 8px);
+    bottom: auto;
+    max-height: min(320px, 35cqh);
+    transform-origin: 50% 0;
+    animation-name: zia-ai-menu-down;
+  }
+  .zia-ai-sheet > .zia-ai-search {
+    margin-inline: var(--side);
+  }
+  .zia-ai-sheet {
+    background: inherit;
+  }
+  .zia-ai-sheet-head {
+    padding-inline: var(--side);
+  }
+  .zia-ai-sheet-body {
+    padding-inline: max(12px, calc((100% - var(--column) - 12px) / 2));
+  }
+  .zia-ai-onb {
+    padding-inline: max(22px, calc((100% - 420px) / 2));
+  }
+  .zia-ai-dropzone {
+    inset: 12px;
   }
 }
