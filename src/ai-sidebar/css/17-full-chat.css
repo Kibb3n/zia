@@ -24,6 +24,48 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
 
+  /* The space's own gradient and grain, fitted to the tab, a shade lighter or darker than the window round it ("Chat tab background").
+     A soft light of the space's accent goes over the gradient, so a space of one colour has some depth too, and the grain over both.
+     The copy of Zen's background they're drawn on comes from 43b-full-chat.js. */
+  &:not([data-back="plain"]) {
+    /* (light or dark as the space is, not as pages are) */
+    color-scheme: var(--toolbar-color-scheme, inherit);
+  }
+  &[data-back="lighter"] {
+    --shade: light-dark(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05));
+  }
+  &[data-back="darker"] {
+    --shade: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.25));
+  }
+  &[data-back="plain"] .zia-ai-back {
+    display: none;
+  }
+  .zia-ai-back {
+    --zen-gradient-width: 100cqw;
+    --zen-gradient-height: 100cqh;
+    border-radius: inherit;
+  }
+  .zia-ai-glow {
+    color-scheme: var(--toolbar-color-scheme, inherit); /* (Zen gives what it's in the window's) */
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      radial-gradient(90% 70% at 85% 0%, color-mix(in srgb, var(--tint) 11%, transparent), transparent),
+      radial-gradient(80% 60% at 10% 100%, color-mix(in srgb, var(--tint) 8%, transparent), transparent),
+      var(--shade);
+  }
+  /* a space with no colour of its own has only the shade */
+  :root[zen-default-theme="true"] & .zia-ai-back::after {
+    display: none;
+  }
+  :root[zen-default-theme="true"] & .zia-ai-glow {
+    background: var(--shade);
+  }
+  .zia-ai-panel {
+    z-index: 1;
+  }
+
   .zia-ai-log {
     gap: 28px;
     padding: 16px var(--side) 28px;
@@ -97,8 +139,9 @@
   .zia-ai-sheet > .zia-ai-search {
     margin-inline: var(--side);
   }
+  /* (the chat fades out under it, so what's behind is the space's colours) */
   .zia-ai-sheet {
-    background: inherit;
+    background: transparent;
   }
   .zia-ai-sheet-head {
     padding-inline: var(--side);

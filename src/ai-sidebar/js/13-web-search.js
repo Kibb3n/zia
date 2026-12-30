@@ -250,6 +250,7 @@
     /^(?:search|google)\s+(?:the\s+)?(?:web|internet|online)\s+/i,
     /^(?:find\s+out|find|look\s+up|check)\s+(?:about\s+|online\s+|out\s+)?/i,
     /^(?:what|who|which)\s+(?:is|are|was|were)\s+(?:the\s+)?/i,
+    /^(?:(?:what|who)['’]s|whats(?!\s+app\b))\s+(?:the\s+)?/i,
   ];
   const QGENERIC = new Set(
     "and the for with from what which who how why are was were has have had can does did you your com www http https org net".split(
@@ -304,6 +305,19 @@
       s += " " + new Date().getFullYear();
     }
     return s;
+  }
+  // a year the model added by itself (it's told today's date): on a question time doesn't change, it only finds the wrong pages
+  const TIMELY =
+    /\b(?:latest|newest|new|current(?:ly)?|now|today|tonight|yesterday|tomorrow|recent(?:ly)?|upcoming|next|last|this (?:year|season|month|week)|news|price|prices|cost|costs|how much|cheap(?:est)?|deals?|release[ds]?|version|update[ds]?|scores?|standings|schedule|season|election|weather|best|top|when|still|yet)\b/i;
+  function dropGuessedYear(q, msg, known) {
+    if (TIMELY.test(msg) || TIMELY.test(q)) {
+      return q;
+    }
+    const s = q
+      .replace(/\b20\d\d\b/g, (y) => (known.includes(y) ? y : " "))
+      .replace(/\s+/g, " ")
+      .trim();
+    return s || q;
   }
   // when the model gives no query, build one from the message (with the page's subject when the message only says "it"/"this")
   function fallbackQuery(msg, page) {

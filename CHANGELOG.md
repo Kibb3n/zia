@@ -22,6 +22,9 @@ Every release of Zia, newest first. The format follows
   new tab too. It searches the web to begin with: the Web button turns that off for the chat. The tab
   goes by the question, and the chat is still there after a restart. Cmd/Ctrl+E opens the sidebar as
   before.
+- A chat in a tab has your space's gradient and grain behind it, a little lighter than the window. "Chat
+  tab background" in Settings makes it a little darker instead, or plain.
+- A chat in a tab starts by searching for your question in its own words, not a rewrite of it.
 - AI sidebar: Memory picks up far more of what you say about yourself ("we have two kids", "I'm building
   an app", "keep answers short from now on"), up to four things from one message. How you like answers
   is always followed.

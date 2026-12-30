@@ -167,6 +167,13 @@
     },
     ["say", "query"]
   );
+  // (with no page there's nothing to say first: see QUERY_WRITER_CHAT)
+  const QUERY_TOOL_CHAT = tool(
+    QUERY_TOOL.function.name,
+    QUERY_TOOL.function.description,
+    { query: QUERY_TOOL.function.parameters.properties.query, alt: QUERY_TOOL.function.parameters.properties.alt },
+    ["query"]
+  );
   const ROUTE_TOOL = tool(
     "choose_next_step",
     "Say what to do next to answer the user's latest message.",
@@ -215,6 +222,14 @@
     const last = [...convo].reverse().find((m) => m.role === "user");
     const msg = (last?.label || last?.content || "").replace(/\s+/g, " ").slice(0, 500);
     const small = provider() === "apple";
+    const noPage = !page || page.none || !(page.title || page.text);
+    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search
+    if (noPage && convo.length === 1 && msg.split(" ").length <= 14 && !/[.?!]\s+\S/.test(msg)) {
+      const own = fallbackQuery(msg, null);
+      if (qterms(own).length) {
+        return { query: own, alt: "", say: "" };
+      }
+    }
     const line = (m) =>
       `${m.role === "assistant" ? "Assistant" : "User"}: ${(m.label || m.content || "").replace(/\s+/g, " ").slice(0, m.role === "assistant" ? (small ? 220 : 500) : small ? 160 : 320)}`;
     const history = convo
@@ -234,7 +249,13 @@
       `Latest user message: ${msg}`;
     let r;
     try {
-      r = await askStructured(QUERY_WRITER_SYSTEM + TOOL_HINT(QUERY_TOOL.function.name), ctx, QUERY_TOOL, signal);
+      const asked = noPage ? QUERY_TOOL_CHAT : QUERY_TOOL;
+      r = await askStructured(
+        (noPage ? QUERY_WRITER_CHAT : QUERY_WRITER_SYSTEM) + TOOL_HINT(asked.function.name),
+        ctx,
+        asked,
+        signal
+      );
     } catch (e) {
       if (signal?.aborted) {
         throw e;
@@ -246,10 +267,11 @@
     if (!q) {
       return null;
     }
-    q = datedGameQuery(anchorQuery(q, msg, page), page);
+    const known = `${msg}\n${history}\n${page?.title || ""}\n${excerpt}`;
+    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known), msg, page), page);
     let alt = tidyQuery(r.args?.alt || out.match(/ALT:\s*(.+)/i)?.[1], msg);
     if (alt) {
-      alt = datedGameQuery(alt, page);
+      alt = datedGameQuery(dropGuessedYear(alt, msg, known), page);
     }
     if (alt && sameQuery(alt, q)) {
       alt = "";
@@ -257,7 +279,7 @@
     if (!alt && game) {
       alt = `${game.q} answer ${game.day.query}`;
     } // a second angle: hint pages usually also give the answer
-    return { query: q, alt, say: cleanSay(r.args?.say || out.match(/SAY:\s*(.+)/i)?.[1]) };
+    return { query: q, alt, say: noPage ? "" : cleanSay(r.args?.say || out.match(/SAY:\s*(.+)/i)?.[1]) };
   }
   // Asks the model whether to search the web or open some of the page's links; returns { query } or { links }.
   // Only a short, locally ranked candidate list is shown (never all of the page's links), which is what lets a 4,096-token

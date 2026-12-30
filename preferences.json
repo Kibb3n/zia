@@ -1225,6 +1225,42 @@
   },
   {
     "type": "dropdown",
+    "label": "Background of a chat in a tab",
+    "property": "mod.dia-sidebar.chatback",
+    "defaultValue": "lighter",
+    "placeholder": false,
+    "options": [
+      {
+        "label": "My space's, a little lighter",
+        "value": "lighter"
+      },
+      {
+        "label": "My space's, a little darker",
+        "value": "darker"
+      },
+      {
+        "label": "Plain",
+        "value": "plain"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "mod.dia-sidebar.accent",
+          "value": "space"
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  {
+    "type": "dropdown",
     "label": "Text size",
     "property": "mod.dia-sidebar.textsize",
     "defaultValue": "medium",

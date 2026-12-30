@@ -110,6 +110,15 @@
     "Reply with exactly two lines. First line: SAY: one short, casual first-person sentence (max 25 words) spoken to the user as \"you\" (never describing the user or the page's author in the third person) about what the page already tells them, if anything, and that you're looking further. Second line: SEARCH: followed by the query. " +
     QUERY_RULES +
     " Never add anything else.";
+  // The same in a chat with no page (43b-full-chat.js). It isn't asked for a sentence to say first: with no page to tell of, the small
+  // model made one up ("the page says Paris is the capital"), and put its own answer in the query
+  const QUERY_WRITER_CHAT =
+    "You write the web search query for a chat assistant. You are given the conversation so far and the user's latest message. There is no web page. " +
+    "Work out what the latest message asks for, using the conversation for what 'it', 'that', 'them', 'the second one', 'more' or 'what about X' refers to, and write the query that finds it. " +
+    "Never put your own answer or a guess at it in the query, and never add a year the user didn't mention unless they ask about something latest, current or new. " +
+    "Reply with exactly one line: SEARCH: followed by the query. " +
+    QUERY_RULES +
+    " Never add anything else.";
   // For models without a built-in search tool: one quick call decides whether (and what) to search
   const ROUTER_SYSTEM =
     "You help a browser assistant decide whether it must look further than the page the user is viewing to answer their latest message. " +
@@ -6451,6 +6460,7 @@
     /^(?:search|google)\s+(?:the\s+)?(?:web|internet|online)\s+/i,
     /^(?:find\s+out|find|look\s+up|check)\s+(?:about\s+|online\s+|out\s+)?/i,
     /^(?:what|who|which)\s+(?:is|are|was|were)\s+(?:the\s+)?/i,
+    /^(?:(?:what|who)['’]s|whats(?!\s+app\b))\s+(?:the\s+)?/i,
   ];
   const QGENERIC = new Set(
     "and the for with from what which who how why are was were has have had can does did you your com www http https org net".split(
@@ -6505,6 +6515,19 @@
       s += " " + new Date().getFullYear();
     }
     return s;
+  }
+  // a year the model added by itself (it's told today's date): on a question time doesn't change, it only finds the wrong pages
+  const TIMELY =
+    /\b(?:latest|newest|new|current(?:ly)?|now|today|tonight|yesterday|tomorrow|recent(?:ly)?|upcoming|next|last|this (?:year|season|month|week)|news|price|prices|cost|costs|how much|cheap(?:est)?|deals?|release[ds]?|version|update[ds]?|scores?|standings|schedule|season|election|weather|best|top|when|still|yet)\b/i;
+  function dropGuessedYear(q, msg, known) {
+    if (TIMELY.test(msg) || TIMELY.test(q)) {
+      return q;
+    }
+    const s = q
+      .replace(/\b20\d\d\b/g, (y) => (known.includes(y) ? y : " "))
+      .replace(/\s+/g, " ")
+      .trim();
+    return s || q;
   }
   // when the model gives no query, build one from the message (with the page's subject when the message only says "it"/"this")
   function fallbackQuery(msg, page) {
@@ -9763,6 +9786,13 @@
     },
     ["say", "query"]
   );
+  // (with no page there's nothing to say first: see QUERY_WRITER_CHAT)
+  const QUERY_TOOL_CHAT = tool(
+    QUERY_TOOL.function.name,
+    QUERY_TOOL.function.description,
+    { query: QUERY_TOOL.function.parameters.properties.query, alt: QUERY_TOOL.function.parameters.properties.alt },
+    ["query"]
+  );
   const ROUTE_TOOL = tool(
     "choose_next_step",
     "Say what to do next to answer the user's latest message.",
@@ -9811,6 +9841,14 @@
     const last = [...convo].reverse().find((m) => m.role === "user");
     const msg = (last?.label || last?.content || "").replace(/\s+/g, " ").slice(0, 500);
     const small = provider() === "apple";
+    const noPage = !page || page.none || !(page.title || page.text);
+    // a chat's first question, short and with no page behind it, says all there is to go on: its own words are the search
+    if (noPage && convo.length === 1 && msg.split(" ").length <= 14 && !/[.?!]\s+\S/.test(msg)) {
+      const own = fallbackQuery(msg, null);
+      if (qterms(own).length) {
+        return { query: own, alt: "", say: "" };
+      }
+    }
     const line = (m) =>
       `${m.role === "assistant" ? "Assistant" : "User"}: ${(m.label || m.content || "").replace(/\s+/g, " ").slice(0, m.role === "assistant" ? (small ? 220 : 500) : small ? 160 : 320)}`;
     const history = convo
@@ -9830,7 +9868,13 @@
       `Latest user message: ${msg}`;
     let r;
     try {
-      r = await askStructured(QUERY_WRITER_SYSTEM + TOOL_HINT(QUERY_TOOL.function.name), ctx, QUERY_TOOL, signal);
+      const asked = noPage ? QUERY_TOOL_CHAT : QUERY_TOOL;
+      r = await askStructured(
+        (noPage ? QUERY_WRITER_CHAT : QUERY_WRITER_SYSTEM) + TOOL_HINT(asked.function.name),
+        ctx,
+        asked,
+        signal
+      );
     } catch (e) {
       if (signal?.aborted) {
         throw e;
@@ -9842,10 +9886,11 @@
     if (!q) {
       return null;
     }
-    q = datedGameQuery(anchorQuery(q, msg, page), page);
+    const known = `${msg}\n${history}\n${page?.title || ""}\n${excerpt}`;
+    q = datedGameQuery(anchorQuery(dropGuessedYear(q, msg, known), msg, page), page);
     let alt = tidyQuery(r.args?.alt || out.match(/ALT:\s*(.+)/i)?.[1], msg);
     if (alt) {
-      alt = datedGameQuery(alt, page);
+      alt = datedGameQuery(dropGuessedYear(alt, msg, known), page);
     }
     if (alt && sameQuery(alt, q)) {
       alt = "";
@@ -9853,7 +9898,7 @@
     if (!alt && game) {
       alt = `${game.q} answer ${game.day.query}`;
     } // a second angle: hint pages usually also give the answer
-    return { query: q, alt, say: cleanSay(r.args?.say || out.match(/SAY:\s*(.+)/i)?.[1]) };
+    return { query: q, alt, say: noPage ? "" : cleanSay(r.args?.say || out.match(/SAY:\s*(.+)/i)?.[1]) };
   }
   // Asks the model whether to search the web or open some of the page's links; returns { query } or { links }.
   // Only a short, locally ranked candidate list is shown (never all of the page's links), which is what lets a 4,096-token
@@ -21652,8 +21697,61 @@
   );
 
   function dressFullChat(host) {
-    host.dataset.accent = pref("accent", "space") === "neutral" ? "neutral" : "space";
+    const neutral = pref("accent", "space") === "neutral";
+    const back = pref("chatback", "lighter");
+    host.dataset.accent = neutral ? "neutral" : "space";
+    host.dataset.back = neutral || !["lighter", "darker"].includes(back) ? "plain" : back;
     host.style.setProperty("--zia-ai-fs", { small: "14px", large: "17px" }[pref("textsize", "medium")] || "15px");
+  }
+
+  // Behind the chat: the space's own gradient and grain. Zen keeps them on one element behind the whole window, so each chat has a copy
+  // of it, under Zen's class for it: Zen's rules draw it, and any grain it has or gets. It follows the original, through a swipe
+  // between spaces and as the space's colours are picked.
+  const SPACE_PAINT = [
+    "--zen-main-browser-background",
+    "--zen-main-browser-background-old",
+    "--zen-background-opacity",
+    "--zen-grainy-background-opacity",
+    "--zen-grainy-background-opacity-old",
+  ];
+  const SPACE_GRAIN = ["zen-grain-texture", "zen-grain-texture-old", "zen-show-grainy-background", "animating-background"];
+  const spaceBack = document.getElementById("zen-browser-background");
+  function paintBack(back) {
+    for (const name of SPACE_PAINT) {
+      const value = spaceBack.style.getPropertyValue(name);
+      if (back.style.getPropertyValue(name) !== value) {
+        back.style.setProperty(name, value); // (an empty one takes it away)
+      }
+    }
+    for (const name of SPACE_GRAIN) {
+      const value = spaceBack.getAttribute(name);
+      if (value === null) {
+        back.removeAttribute(name);
+      } else if (back.getAttribute(name) !== value) {
+        back.setAttribute(name, value);
+      }
+    }
+  }
+  const backWatch = new MutationObserver(() => {
+    for (const tab of fullChats.keys()) {
+      const back = tab.linkedBrowser?.closest(".browserStack")?.querySelector(".zia-ai-back");
+      if (back) {
+        paintBack(back);
+      }
+    }
+  });
+  if (spaceBack) {
+    backWatch.observe(spaceBack, { attributes: true, attributeFilter: ["style", ...SPACE_GRAIN] });
+  }
+  function makeBack() {
+    const back = h(
+      "div",
+      { className: "zia-ai-back zen-browser-generic-background" },
+      h("div", { className: "zia-ai-glow" }),
+      h("div", { className: "zen-browser-grain" })
+    );
+    paintBack(back);
+    return back;
   }
 
   // the chat for a tab that is on the chat page: the one it has, or a new one. id: the saved chat to go on with, as its address names it
@@ -21672,6 +21770,9 @@
     }
     const host = h("div", { className: "zia-ai-full" });
     dressFullChat(host);
+    if (spaceBack) {
+      host.append(makeBack());
+    }
     box.append(host);
     const s = makeSession(tab, host);
     Object.defineProperty(s, "mounted", { get: () => host.isConnected });
@@ -22128,6 +22229,7 @@
       if (btnTimer) {
         clearInterval(btnTimer);
       }
+      backWatch.disconnect();
       memLeave();
       urlBtn?.remove();
       dock?.remove();

@@ -368,6 +368,7 @@
       if (btnTimer) {
         clearInterval(btnTimer);
       }
+      backWatch.disconnect();
       memLeave();
       urlBtn?.remove();
       dock?.remove();

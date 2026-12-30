@@ -23,8 +23,61 @@
   );
 
   function dressFullChat(host) {
-    host.dataset.accent = pref("accent", "space") === "neutral" ? "neutral" : "space";
+    const neutral = pref("accent", "space") === "neutral";
+    const back = pref("chatback", "lighter");
+    host.dataset.accent = neutral ? "neutral" : "space";
+    host.dataset.back = neutral || !["lighter", "darker"].includes(back) ? "plain" : back;
     host.style.setProperty("--zia-ai-fs", { small: "14px", large: "17px" }[pref("textsize", "medium")] || "15px");
+  }
+
+  // Behind the chat: the space's own gradient and grain. Zen keeps them on one element behind the whole window, so each chat has a copy
+  // of it, under Zen's class for it: Zen's rules draw it, and any grain it has or gets. It follows the original, through a swipe
+  // between spaces and as the space's colours are picked.
+  const SPACE_PAINT = [
+    "--zen-main-browser-background",
+    "--zen-main-browser-background-old",
+    "--zen-background-opacity",
+    "--zen-grainy-background-opacity",
+    "--zen-grainy-background-opacity-old",
+  ];
+  const SPACE_GRAIN = ["zen-grain-texture", "zen-grain-texture-old", "zen-show-grainy-background", "animating-background"];
+  const spaceBack = document.getElementById("zen-browser-background");
+  function paintBack(back) {
+    for (const name of SPACE_PAINT) {
+      const value = spaceBack.style.getPropertyValue(name);
+      if (back.style.getPropertyValue(name) !== value) {
+        back.style.setProperty(name, value); // (an empty one takes it away)
+      }
+    }
+    for (const name of SPACE_GRAIN) {
+      const value = spaceBack.getAttribute(name);
+      if (value === null) {
+        back.removeAttribute(name);
+      } else if (back.getAttribute(name) !== value) {
+        back.setAttribute(name, value);
+      }
+    }
+  }
+  const backWatch = new MutationObserver(() => {
+    for (const tab of fullChats.keys()) {
+      const back = tab.linkedBrowser?.closest(".browserStack")?.querySelector(".zia-ai-back");
+      if (back) {
+        paintBack(back);
+      }
+    }
+  });
+  if (spaceBack) {
+    backWatch.observe(spaceBack, { attributes: true, attributeFilter: ["style", ...SPACE_GRAIN] });
+  }
+  function makeBack() {
+    const back = h(
+      "div",
+      { className: "zia-ai-back zen-browser-generic-background" },
+      h("div", { className: "zia-ai-glow" }),
+      h("div", { className: "zen-browser-grain" })
+    );
+    paintBack(back);
+    return back;
   }
 
   // the chat for a tab that is on the chat page: the one it has, or a new one. id: the saved chat to go on with, as its address names it
@@ -43,6 +96,9 @@
     }
     const host = h("div", { className: "zia-ai-full" });
     dressFullChat(host);
+    if (spaceBack) {
+      host.append(makeBack());
+    }
     box.append(host);
     const s = makeSession(tab, host);
     Object.defineProperty(s, "mounted", { get: () => host.isConnected });
