@@ -3,7 +3,7 @@
 // EaselStore.sys.mjs; x is measured from the title's middle, so an easel is centred however wide
 // the page is, and y from a little over the title. The canvas goes on every way from there.
 import { dressOf, gridOf, isDark, lookOf } from "./themes.js";
-import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, endsOf, lineOf, middleOf, routeOf, smooth, solidOf, spotOf, spun, tieTo, wayOf } from "./shapes.js";
+import { LINES, SOLIDS, WIDTHS, boundsOf, boxed, dashOf, endsOf, lineOf, middleOf, routeOf, smooth, solidOf, spotOf, spun, tieTo, touches, wayOf } from "./shapes.js";
 import { HOLDERS, canOf, lookRows, styleOf, styleRows } from "./panels.js";
 import { glyph, hasGlyph } from "./glyphs.js";
 import { asList, boldened, boxAt, drawLines, isBlank, isBold, pasted, readLines, ticked, typeIn } from "./lists.js";
@@ -1375,26 +1375,24 @@ scroller.addEventListener("pointerdown", (event) => {
       const on = upright(at, from);
       const slip = grab === "start" || grab === "end" ? { x: 0, y: 0 } : { x: grab.includes("e") ? on.x - from.x - from.w : on.x - from.x, y: grab.includes("s") ? on.y - from.y - from.h : on.y - from.y };
       drag = { kind: grab === "turn" ? "turn" : "resize", at, grab, from, slip, items: structuredClone(items), before: snapshot() };
-    } else if (which === "title") {
-      held = true;
-      startEditing("title", easel.title === store.UNTITLED);
-      return;
-    } else if (which && event.shiftKey) {
+    } else if (which && which !== "title" && event.shiftKey) {
       const group = itemOf(which).group;
       const those = easel.items.filter((item) => item.id === which || (group && item.group === group)).map((item) => item.id);
       pick(picks.has(which) ? [...picks].filter((one) => !those.includes(one)) : [...picks, ...those]);
       held = true;
       scroller.focus({ preventScroll: true });
       return;
-    } else if (which) {
+    } else if (which && which !== "title") {
       const again = picked === which;
       if (!picks.has(which)) {
         pick(which);
       }
       drag = { kind: "move", at, which, copies: event.altKey, from: around(pickedItems()), was: placesOf(pickedItems()), before: snapshot(), again, web: event.altKey ? null : web };
     } else {
+      // (the title's box is far wider than its words: a drag from there is one from the canvas, and
+      // only a click goes into it)
       stopEditing();
-      drag = { kind: "marquee", at, kept: event.shiftKey ? [...picks] : [] };
+      drag = { kind: "marquee", at, title: which === "title", kept: event.shiftKey ? [...picks] : [] };
       pick(drag.kept);
     }
   } else if (tool === "text") {
@@ -1470,15 +1468,12 @@ scroller.addEventListener("pointermove", (event) => {
   }
 });
 
-// everything wholly inside the box dragged out, and what was picked before with Shift held
+// everything the box dragged out touches, and what was picked before with Shift held
 function sweepUp(at) {
   const box = { x: Math.min(at.x, drag.at.x), y: Math.min(at.y, drag.at.y), w: Math.abs(at.x - drag.at.x), h: Math.abs(at.y - drag.at.y) };
   drag.box = box;
-  const inside = easel.items.filter((item) => {
-    const { x, y, w, h } = boundsOf(item);
-    return !item.locked && x >= box.x && y >= box.y && x + w <= box.x + box.w && y + h <= box.y + box.h;
-  });
-  choose([...drag.kept, ...inside.map((item) => item.id)]);
+  const touched = easel.items.filter((item) => !item.locked && touches(box, item));
+  choose([...drag.kept, ...touched.map((item) => item.id)]);
   place();
 }
 
@@ -1865,7 +1860,7 @@ function endDrag() {
   if (!drag) {
     return;
   }
-  const { kind, before, at, again, moved, gone, web } = drag;
+  const { kind, before, at, again, moved, gone, web, title } = drag;
   const which = kind === "move" ? drag.which : drag.id;
   drag = null;
   guides = [];
@@ -1875,6 +1870,9 @@ function endDrag() {
   }
   if (kind === "marquee") {
     place();
+    if (title && !moved) {
+      startEditing("title", easel.title === store.UNTITLED);
+    }
     return;
   }
   if (kind === "erase") {

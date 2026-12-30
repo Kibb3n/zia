@@ -4,6 +4,15 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Dragging a box on an easel picks everything it touches. It picked only what was wholly inside it, so
+  a box across a few things did nothing.
+- That box can be started beside an easel's title too, where a drag did nothing. A click there still
+  edits the title.
+
 ## [2.129.0] — 2026-12-30
 
 ### Added

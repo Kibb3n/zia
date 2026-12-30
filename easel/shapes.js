@@ -91,6 +91,40 @@ export function endsOf(route, [a, b], [boxA, boxB], gap) {
   return [boxA ? edgeOf(boxA, towards(a, b), a, gap) : a, boxB ? edgeOf(boxB, towards(b, a), b, gap) : b];
 }
 
+// ---------- Whether an upright box dragged out on the canvas touches a thing, by what's drawn of it:
+// a line's or a drawing's own way, a shape's edge, and what's within that unless it's hollow
+const crosses = (box, a, b) => {
+  let [from, to] = [0, 1];
+  for (const [start, end, low, high] of [[a[0], b[0], box.x, box.x + box.w], [a[1], b[1], box.y, box.y + box.h]]) {
+    const by = end - start;
+    if (!by) {
+      if (start < low || start > high) {
+        return false;
+      }
+      continue;
+    }
+    const cuts = [(low - start) / by, (high - start) / by];
+    from = Math.max(from, Math.min(...cuts));
+    to = Math.min(to, Math.max(...cuts));
+  }
+  return from <= to;
+};
+export function touches(box, item) {
+  const { type, x, y, w, h } = item;
+  const drawn = LINES.has(type) || type === "freehand";
+  const edge = type === "ellipse" ? round(w, h, 48) : type === "diamond" ? [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]] : [[0, 0], [w, 0], [w, h], [0, h]];
+  const ways = LINES.has(type) ? [wayOf(item)] : drawn ? item.paths : [[...edge, edge[0]]];
+  const placed = (point) => {
+    const there = [point[0] + x, point[1] + y];
+    return item.turn ? spun(there, middleOf(item), item.turn) : there;
+  };
+  if (ways.some((way) => way.map(placed).some((point, i, all) => crosses(box, all[Math.max(0, i - 1)], point)))) {
+    return true;
+  }
+  // (none of its edge: then the box is all within it, or all outside)
+  return !drawn && !(SOLIDS.has(type) && item.fill === "none") && holds(item, inside(item, [box.x, box.y]));
+}
+
 // lines on the canvas as a box, and their points from that box's corner
 export function boxed(paths) {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
