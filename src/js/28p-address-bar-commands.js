@@ -221,14 +221,19 @@
         return original.call(this, queryContext, addCallback);
       }
       let next = 1;
+      // (with the simpler pop-up, the best two of each: they go above the pages, and in a
+      // list that short would leave them no room)
+      const most = simplePopUp() ? 2 : Infinity;
+      let commands = 0;
       await original.call(this, queryContext, (from, result) => {
-        if (namesCommand(queryContext.searchString || "", result)) {
+        if (commands < most && namesCommand(queryContext.searchString || "", result)) {
+          commands++;
           next = Math.max(next, (result.suggestedIndex || 0) + 1);
           addCallback(from, result);
         }
       });
       // your easels, under the commands
-      for (const result of await easelResults(queryContext, next)) {
+      for (const result of (await easelResults(queryContext, next)).slice(0, most)) {
         addCallback(this, result);
       }
     };

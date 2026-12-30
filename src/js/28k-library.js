@@ -173,6 +173,79 @@
     }
   }
 
+  // ---------- The simpler Library: long days folded
+  // With "Simpler Library", a day's (or a site's) pages in History past the latest five wait
+  // behind "Show more" at its foot (24-library.css hides them while the group holds that
+  // button and isn't unfolded). A search shows all it finds.
+  const LIBRARY_SIMPLE_PREF = "zia.library.simple";
+  const librarySimple = () => Services.prefs.getBoolPref(LIBRARY_SIMPLE_PREF, false) && !libraryZenLook();
+  const FOLDED_ROWS = 5;
+
+  function foldLibraryDays(library) {
+    const section = library.querySelector("zen-library-history-section");
+    if (!section) {
+      return;
+    }
+    const on = librarySimple() && !section.searchQuery;
+    let rows = 0;
+    for (const group of section.querySelectorAll(".zen-library-group")) {
+      const count = group.querySelectorAll(":scope > .zen-library-row").length;
+      rows += count;
+      let more = group.querySelector(":scope > .zia-library-more");
+      // (one or two over aren't worth a button)
+      if (!on || count <= FOLDED_ROWS + 2 || !group.querySelector(":scope > h3")) {
+        more?.remove();
+        continue;
+      }
+      if (!more) {
+        more = document.createElementNS(XHTML_NS, "button");
+        more.className = "zia-library-more";
+        more.addEventListener("click", () => {
+          group.toggleAttribute("zia-unfolded");
+          foldLibraryDays(library);
+        });
+        group.appendChild(more);
+      }
+      const unfolded = group.hasAttribute("zia-unfolded");
+      const label = unfolded ? "Show less" : `Show ${count - FOLDED_ROWS} more`;
+      if (more.textContent !== label) {
+        more.textContent = label;
+        more.setAttribute("aria-expanded", String(unfolded));
+      }
+    }
+    // Zen fetches the next hundred pages as the list's end comes into view, once each time it
+    // does. Folded, a hundred can leave the end in view still, and no more came: asked for here,
+    // whenever the last ask brought some (it stops by itself once there are none left).
+    if (!on || section.ziaFoldedRows === rows) {
+      section.ziaFoldedRows = on ? rows : null;
+      return;
+    }
+    section.ziaFoldedRows = rows;
+    const list = section.querySelector(".zen-library-search-results")?.getBoundingClientRect();
+    const end = section.querySelector(".zen-library-search-sentinel")?.getBoundingClientRect();
+    if (list?.height && end && end.top < list.bottom + 200) {
+      section.onListScrolledToEnd();
+    }
+  }
+
+  // What a single line leaves out (the whole title, the address, when), as the row's tooltip,
+  // set as it's pointed at rather than on hundreds of rows at once
+  function tipLibraryRow(event) {
+    const row = event.target.closest?.(":is(zen-library-history-section, zen-library-downloads-section) .zen-library-row");
+    if (!row) {
+      return;
+    }
+    if (!librarySimple()) {
+      row.removeAttribute("title");
+      return;
+    }
+    const parts = [".zen-library-row-title", ".zen-library-visit-url", ".zen-library-visit-date", ".zen-library-download-status", ".zen-library-download-url"];
+    const tip = parts.map((part) => row.querySelector(part)?.textContent.trim()).filter(Boolean).join("\n");
+    if (row.getAttribute("title") !== tip) {
+      row.setAttribute("title", tip);
+    }
+  }
+
   // ---------- The Library button's picture of the last download clears itself
   // Zen leaves a small picture of the last download on the Library button
   // until the button is next hovered. It shows as the file flies in, then
@@ -263,6 +336,7 @@
       addButtons(watched);
       safely("library: space inks", () => inkLibrarySpaces(watched));
       safely("library: group icons", () => iconLibraryGroups(watched));
+      safely("library: fold days", () => foldLibraryDays(watched));
       if (!records.every((record) => record.target.classList?.contains("zia-library-rail"))) {
         safely("library: rail", () => railLibrarySections(watched));
       }
@@ -281,6 +355,7 @@
       sectionWatcher.observe(library, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "active"] });
       addButtons(library);
       safely("library: lift media", () => liftMediaUnderCursor(library));
+      library.addEventListener("mouseover", tipLibraryRow);
     };
     const toolbox = document.getElementById("navigator-toolbox");
     if (toolbox?.parentNode) {
@@ -291,9 +366,10 @@
     // (and before the downloads fan out above the Library button)
     document.getElementById("zen-library-button")?.addEventListener("mouseenter", () => safely("library: rows", matchLibraryRowsToTabs));
     safely("library: rows", matchLibraryRowsToTabs);
-    watchPrefs(LIBRARY_ZEN_LOOK_PREF, () => {
+    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LIBRARY_SIMPLE_PREF], () => {
       if (watched) {
         addButtons(watched);
+        safely("library: fold days", () => foldLibraryDays(watched));
         safely("library: rail", () => railLibrarySections(watched));
       }
     });

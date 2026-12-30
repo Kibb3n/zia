@@ -4,6 +4,17 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- "Simpler pop-up" in Zia Settings, for an address bar list as short and plain as Dia's: up to six
+  suggestions, each just its title, its address beside it on the one you point at or pick. Commands
+  and easels take two places each at most. Off unless you turn it on.
+- "Simpler Library" in Zia Settings: History and Downloads in single lines, the page's address and
+  when you were there on a hover. Each day shows its latest five pages, with "Show more" for the
+  rest; a search always shows everything it finds. Off unless you turn it on.
+
 ## [2.127.0] — 2026-12-30
 
 ### Added

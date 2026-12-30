@@ -18,6 +18,16 @@
     watchPrefs(URLBAR_POSITION_PREF, apply);
   }
 
+  // "Simpler pop-up": the address bar's list as short and plain as Dia's (02-address-bar.css
+  // has its look). Zia's pop-up only, never Zen's own.
+  const SIMPLE_POP_UP_PREF = "zia.urlbar.simple";
+  const SIMPLE_POP_UP_ROWS = 6;
+  const FIREFOX_POP_UP_ROWS = 10;
+  const simplePopUp = () =>
+    Services.prefs.getBoolPref(SIMPLE_POP_UP_PREF, false) &&
+    Services.prefs.getBoolPref("zia.urlbar.dia-style", true) &&
+    Services.prefs.getBoolPref("zia.urlbar.zia-look", true);
+
   // Options in Sine's settings that are on by default (the rest are set
   // one by one in applyZenDefaults), and the ones watched as they change.
   const ZIA_OPTIONS = [
@@ -28,7 +38,7 @@
     "zia.split.drop-cards",
     "zia.page.rounding",
   ];
-  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
+  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", SIMPLE_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
 
   function watchOptions() {
     const urlbar = gURLBar?.textbox || document.getElementById("urlbar");
@@ -47,6 +57,8 @@
         // with it off: Zia's setting decides, #618)
         Services.prefs.clearUserPref("zen.urlbar.replace-newtab");
         defaults.setBoolPref("zen.splitView.enable-tab-drop", !Services.prefs.getBoolPref("zia.split.drop-cards", true));
+        // (the default only: a number of your own in about:config stays)
+        defaults.setIntPref("browser.urlbar.maxRichResults", simplePopUp() ? SIMPLE_POP_UP_ROWS : FIREFOX_POP_UP_ROWS);
       } catch (err) {
         noteError("options: apply (2)", err);
       }

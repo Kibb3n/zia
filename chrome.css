@@ -1370,6 +1370,30 @@
   }
 }
 
+/* "Simpler pop-up": each page by its title alone, as in Dia, its address coming beside it on
+   the row pointed at or picked, so two pages of one name can still be told apart. (Six rows
+   at most: 18-options.js.) */
+@media -moz-pref("zia.urlbar.simple") {
+  #urlbar[breakout-extend]:not([zia-classic]) {
+    & .urlbarView-row[has-url]:not(:hover, [selected]) {
+      & .urlbarView-url,
+      &:not([has-action]) .urlbarView-title-separator {
+        display: none !important;
+      }
+    }
+
+    & .urlbarView-tags {
+      display: none !important;
+    }
+
+    /* the tag on an open tab, words only */
+    & .urlbarView-row[type="switchtab"] .urlbarView-row-inner::after {
+      background-color: transparent;
+      padding-inline: 0;
+    }
+  }
+}
+
 /* Zen's own address bar: Zia's parts of it put away, Zen's back */
 @media not -moz-pref("zia.urlbar.zia-look") {
   #urlbar :is(#zia-url-title, #zia-url-plain, #zia-copy-link-button) {
@@ -10077,6 +10101,93 @@ zen-folder .tab-reset-button {
 
   #zen-sidebar-foot-buttons #zen-library-button:is(:hover, [open]) .zen-library-sprite {
     opacity: 1;
+  }
+}
+
+/* "Simpler Library": History and Downloads by name alone, in rows a tab tall, as Dia's lists
+   are, with room between the days. What's left out is in the row's tooltip, and a long day's
+   older pages are behind "Show more" (28k-library.js). A download under way keeps its second
+   line, for its progress. */
+@media -moz-pref("zia.library.simple") and (not -moz-pref("zia.library.zen-look")) {
+  zen-library :is(zen-library-history-section, zen-library-downloads-section) {
+    & .zen-library-row:not([pending]) {
+      box-sizing: border-box !important;
+      height: var(--zia-tab-height) !important;
+      padding-block: 0 !important;
+
+      & .zen-library-row-text {
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 8px !important;
+      }
+
+      & .zen-library-row-title {
+        flex: 0 1 auto;
+        min-width: 0;
+      }
+
+      /* (that a download failed, was cancelled or has gone, at the end of its row) */
+      & .zen-library-row-subtitle {
+        flex: none;
+        max-width: 50%;
+        margin-inline-start: auto;
+      }
+
+      /* (the row's buttons take its place) */
+      &:is(:hover, [menu-open]) .zen-library-row-subtitle {
+        display: none !important;
+      }
+    }
+  }
+
+  /* (nothing for one that's there: only it has a button to show its file) */
+  zen-library zen-library-downloads-section .zen-library-row:has([data-l10n-id="library-downloads-show-button"]) .zen-library-row-subtitle {
+    display: none !important;
+  }
+
+  zen-library zen-library-history-section {
+    & .zen-library-row-subtitle {
+      display: none !important;
+    }
+
+    & .zen-library-group + .zen-library-group h3 {
+      margin-top: 22px !important;
+    }
+
+    /* (the heading is the first child, so the sixth row is the seventh) */
+    & .zen-library-group:has(> .zia-library-more):not([zia-unfolded]) > .zen-library-row:nth-child(n + 7) {
+      display: none !important;
+    }
+
+    & .zia-library-more {
+      appearance: none;
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      height: var(--zia-tab-height);
+      margin: var(--zia-tab-gap) 0 0;
+      /* (in line with the names above it) */
+      padding: 0 10px 0 calc(var(--zia-lib-row-pad, 10px) + 16px + var(--zia-lib-icon-gap, 8px));
+      border: none;
+      border-radius: var(--zia-tab-radius);
+      background: none;
+      color: color-mix(in srgb, var(--zia-lib-ink) 55%, transparent);
+      font: inherit;
+      font-size: var(--zia-text-size) !important;
+      font-weight: var(--zia-tab-weight) !important;
+      text-align: start;
+      -moz-window-dragging: no-drag;
+
+      &:hover {
+        background: var(--zia-tab-hover-bg);
+        color: var(--zia-lib-ink);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--zia-loading-color);
+        outline-offset: -2px;
+      }
+    }
   }
 }
 

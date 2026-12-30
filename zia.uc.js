@@ -7573,6 +7573,16 @@
     watchPrefs(URLBAR_POSITION_PREF, apply);
   }
 
+  // "Simpler pop-up": the address bar's list as short and plain as Dia's (02-address-bar.css
+  // has its look). Zia's pop-up only, never Zen's own.
+  const SIMPLE_POP_UP_PREF = "zia.urlbar.simple";
+  const SIMPLE_POP_UP_ROWS = 6;
+  const FIREFOX_POP_UP_ROWS = 10;
+  const simplePopUp = () =>
+    Services.prefs.getBoolPref(SIMPLE_POP_UP_PREF, false) &&
+    Services.prefs.getBoolPref("zia.urlbar.dia-style", true) &&
+    Services.prefs.getBoolPref("zia.urlbar.zia-look", true);
+
   // Options in Sine's settings that are on by default (the rest are set
   // one by one in applyZenDefaults), and the ones watched as they change.
   const ZIA_OPTIONS = [
@@ -7583,7 +7593,7 @@
     "zia.split.drop-cards",
     "zia.page.rounding",
   ];
-  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
+  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", SIMPLE_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
 
   function watchOptions() {
     const urlbar = gURLBar?.textbox || document.getElementById("urlbar");
@@ -7602,6 +7612,8 @@
         // with it off: Zia's setting decides, #618)
         Services.prefs.clearUserPref("zen.urlbar.replace-newtab");
         defaults.setBoolPref("zen.splitView.enable-tab-drop", !Services.prefs.getBoolPref("zia.split.drop-cards", true));
+        // (the default only: a number of your own in about:config stays)
+        defaults.setIntPref("browser.urlbar.maxRichResults", simplePopUp() ? SIMPLE_POP_UP_ROWS : FIREFOX_POP_UP_ROWS);
       } catch (err) {
         noteError("options: apply (2)", err);
       }
@@ -19250,6 +19262,79 @@
     }
   }
 
+  // ---------- The simpler Library: long days folded
+  // With "Simpler Library", a day's (or a site's) pages in History past the latest five wait
+  // behind "Show more" at its foot (24-library.css hides them while the group holds that
+  // button and isn't unfolded). A search shows all it finds.
+  const LIBRARY_SIMPLE_PREF = "zia.library.simple";
+  const librarySimple = () => Services.prefs.getBoolPref(LIBRARY_SIMPLE_PREF, false) && !libraryZenLook();
+  const FOLDED_ROWS = 5;
+
+  function foldLibraryDays(library) {
+    const section = library.querySelector("zen-library-history-section");
+    if (!section) {
+      return;
+    }
+    const on = librarySimple() && !section.searchQuery;
+    let rows = 0;
+    for (const group of section.querySelectorAll(".zen-library-group")) {
+      const count = group.querySelectorAll(":scope > .zen-library-row").length;
+      rows += count;
+      let more = group.querySelector(":scope > .zia-library-more");
+      // (one or two over aren't worth a button)
+      if (!on || count <= FOLDED_ROWS + 2 || !group.querySelector(":scope > h3")) {
+        more?.remove();
+        continue;
+      }
+      if (!more) {
+        more = document.createElementNS(XHTML_NS, "button");
+        more.className = "zia-library-more";
+        more.addEventListener("click", () => {
+          group.toggleAttribute("zia-unfolded");
+          foldLibraryDays(library);
+        });
+        group.appendChild(more);
+      }
+      const unfolded = group.hasAttribute("zia-unfolded");
+      const label = unfolded ? "Show less" : `Show ${count - FOLDED_ROWS} more`;
+      if (more.textContent !== label) {
+        more.textContent = label;
+        more.setAttribute("aria-expanded", String(unfolded));
+      }
+    }
+    // Zen fetches the next hundred pages as the list's end comes into view, once each time it
+    // does. Folded, a hundred can leave the end in view still, and no more came: asked for here,
+    // whenever the last ask brought some (it stops by itself once there are none left).
+    if (!on || section.ziaFoldedRows === rows) {
+      section.ziaFoldedRows = on ? rows : null;
+      return;
+    }
+    section.ziaFoldedRows = rows;
+    const list = section.querySelector(".zen-library-search-results")?.getBoundingClientRect();
+    const end = section.querySelector(".zen-library-search-sentinel")?.getBoundingClientRect();
+    if (list?.height && end && end.top < list.bottom + 200) {
+      section.onListScrolledToEnd();
+    }
+  }
+
+  // What a single line leaves out (the whole title, the address, when), as the row's tooltip,
+  // set as it's pointed at rather than on hundreds of rows at once
+  function tipLibraryRow(event) {
+    const row = event.target.closest?.(":is(zen-library-history-section, zen-library-downloads-section) .zen-library-row");
+    if (!row) {
+      return;
+    }
+    if (!librarySimple()) {
+      row.removeAttribute("title");
+      return;
+    }
+    const parts = [".zen-library-row-title", ".zen-library-visit-url", ".zen-library-visit-date", ".zen-library-download-status", ".zen-library-download-url"];
+    const tip = parts.map((part) => row.querySelector(part)?.textContent.trim()).filter(Boolean).join("\n");
+    if (row.getAttribute("title") !== tip) {
+      row.setAttribute("title", tip);
+    }
+  }
+
   // ---------- The Library button's picture of the last download clears itself
   // Zen leaves a small picture of the last download on the Library button
   // until the button is next hovered. It shows as the file flies in, then
@@ -19340,6 +19425,7 @@
       addButtons(watched);
       safely("library: space inks", () => inkLibrarySpaces(watched));
       safely("library: group icons", () => iconLibraryGroups(watched));
+      safely("library: fold days", () => foldLibraryDays(watched));
       if (!records.every((record) => record.target.classList?.contains("zia-library-rail"))) {
         safely("library: rail", () => railLibrarySections(watched));
       }
@@ -19358,6 +19444,7 @@
       sectionWatcher.observe(library, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "active"] });
       addButtons(library);
       safely("library: lift media", () => liftMediaUnderCursor(library));
+      library.addEventListener("mouseover", tipLibraryRow);
     };
     const toolbox = document.getElementById("navigator-toolbox");
     if (toolbox?.parentNode) {
@@ -19368,9 +19455,10 @@
     // (and before the downloads fan out above the Library button)
     document.getElementById("zen-library-button")?.addEventListener("mouseenter", () => safely("library: rows", matchLibraryRowsToTabs));
     safely("library: rows", matchLibraryRowsToTabs);
-    watchPrefs(LIBRARY_ZEN_LOOK_PREF, () => {
+    watchPrefs([LIBRARY_ZEN_LOOK_PREF, LIBRARY_SIMPLE_PREF], () => {
       if (watched) {
         addButtons(watched);
+        safely("library: fold days", () => foldLibraryDays(watched));
         safely("library: rail", () => railLibrarySections(watched));
       }
     });
@@ -20157,14 +20245,19 @@
         return original.call(this, queryContext, addCallback);
       }
       let next = 1;
+      // (with the simpler pop-up, the best two of each: they go above the pages, and in a
+      // list that short would leave them no room)
+      const most = simplePopUp() ? 2 : Infinity;
+      let commands = 0;
       await original.call(this, queryContext, (from, result) => {
-        if (namesCommand(queryContext.searchString || "", result)) {
+        if (commands < most && namesCommand(queryContext.searchString || "", result)) {
+          commands++;
           next = Math.max(next, (result.suggestedIndex || 0) + 1);
           addCallback(from, result);
         }
       });
       // your easels, under the commands
-      for (const result of await easelResults(queryContext, next)) {
+      for (const result of (await easelResults(queryContext, next)).slice(0, most)) {
         addCallback(this, result);
       }
     };
@@ -23291,12 +23384,14 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.sidebar-panels.style": ["Zia-style panels", "Bookmarks, History and Synced Tabs."],
     "zia.sidebar-panels.beside": ["Panels beside the page", "Full height, as a second sidebar."],
     "zia.library.zen-look": ["Zen's Library look", "Off: Zia's."],
+    "zia.library.simple": ["Simpler Library", "History and Downloads in single lines. Each day shows its latest five pages, the rest a click away."],
     "zia.compact.sidebar-blur": ["See-through compact sidebar", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.compact.hide-toolbar": ["Hide toolbar with sidebar out", "In compact mode, while the sidebar is showing."],
     "zia.compact.toolbar-over-page": ["Toolbar over the page", "The hidden toolbar fades in over the page. Off: it opens in the gap above, as Zen's does."],
     "zia.compact.hold-to-peek": ["Hold Cmd/Ctrl for the sidebar", "In compact mode: held for half a second, the hidden sidebar comes out till you let go."],
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
+    "zia.urlbar.simple": ["Simpler pop-up", "Up to six suggestions, each just its title. The address shows as you point at one."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.urlbar.site-color": ["Site-coloured pop-up", "Takes the toolbar's colour as it opens."],
     "zia.urlbar.title-only": ["Title only", "Shows the page's title in the domain's colour until clicked."],

@@ -477,6 +477,21 @@
   },
   {
     "type": "checkbox",
+    "label": "A simpler Library: History and Downloads in single lines, each day's latest five pages with the rest a click away",
+    "property": "zia.library.simple",
+    "defaultValue": false,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.library.zen-look",
+          "value": false
+        }
+      }
+    ],
+    "since": "2.128.0"
+  },
+  {
+    "type": "checkbox",
     "label": "Compact mode: the sidebar is see-through, the page blurred behind",
     "property": "zia.compact.sidebar-blur",
     "defaultValue": true
@@ -532,6 +547,21 @@
         }
       }
     ]
+  },
+  {
+    "type": "checkbox",
+    "label": "A simpler pop-up, as Dia's: up to six suggestions, each just its title (its address shows as you point at it)",
+    "property": "zia.urlbar.simple",
+    "defaultValue": false,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.urlbar.dia-style",
+          "value": true
+        }
+      }
+    ],
+    "since": "2.128.0"
   },
   {
     "type": "checkbox",
