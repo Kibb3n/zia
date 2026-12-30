@@ -6,6 +6,12 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- In the address bar, ⇧⌘⏎ (Ctrl+Shift+Enter) searches for what you typed, whichever row is picked, even when
+  it's the address of a page. The search row shows the keys, as Chat's does. It opened the picked row in a
+  background tab before, which "Longer pop-up list" still has.
+
 ### Changed
 
 - In the Library, Chats' and Easels' icons move when you click them, as the other sections' do: three

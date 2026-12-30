@@ -111,6 +111,23 @@
       }
     }
 
+    /* the keys that search for what's typed, on the row that does (14b-pop-up-foot.js) */
+    & .urlbarView-row > .urlbarView-row-inner[zia-keys] {
+      position: relative;
+      padding-inline-end: 130px !important;
+
+      &::after {
+        content: attr(zia-keys);
+        position: absolute;
+        inset-inline-end: 14px;
+        top: 50%;
+        translate: 0 -50%;
+        font-size: var(--zia-text-size);
+        color: color-mix(in srgb, currentColor 34%, transparent);
+        white-space: nowrap;
+      }
+    }
+
     /* the Chat row: what's typed, where it goes, and its keys at the end */
     & .urlbarView-row[dynamicType="ziaChat"] {
       & .urlbarView-row-inner {

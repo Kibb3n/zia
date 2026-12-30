@@ -6917,10 +6917,13 @@
   // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
   // things), a few buttons for what you're doing (footActions), and one that says what
   // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
-  // AI sidebar's, 28w-ai-sidebar.js), from the last row, or with the keys it shows. The look is in 18b-simple-pop-up.css.
+  // AI sidebar's, 28w-ai-sidebar.js), from the last row, or with the keys it shows; the row that searches for it has keys too. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";
+  // (Dia's own on a Mac)
+  const SEARCH_KEYS = POP_MAC ? "⇧⌘⏎" : "Ctrl+Shift+Enter";
+  const CHAT_KEYS = POP_MAC ? "⌃⌘⏎" : "Ctrl+Alt+Enter";
 
   // the foot, when it's showing
   function popUpFoot(urlbar) {
@@ -7174,6 +7177,47 @@
     return foot;
   }
 
+  // Which row's keys these are, whichever row is picked: "search", "chat" or ""
+  function popUpKeys(event) {
+    if (event.key !== "Enter" || !(POP_MAC ? event.metaKey : event.ctrlKey)) {
+      return "";
+    }
+    const { shiftKey: shift, altKey: alt } = event;
+    const other = POP_MAC ? event.ctrlKey : event.metaKey;
+    if (shift && !alt && !other) {
+      return "search";
+    }
+    return !shift && (POP_MAC ? other && !alt : alt && !other) ? "chat" : "";
+  }
+
+  // The row that searches for what's typed itself, not a suggestion: the first, or under an address
+  const searchRow = (results) =>
+    [...results.querySelectorAll('.urlbarView-row[type="search"]')].find(({ result }) => result?.payload.engine && !result.payload.suggestion);
+
+  function searchForTyped(results) {
+    const typed = (gURLBar.userTypedValue || "").trim();
+    if (!typed) {
+      return false;
+    }
+    // (opened as Return alone would: with these keys held, it'd be a tab in the background)
+    const enter = new KeyboardEvent("keydown", { key: "Enter", keyCode: KeyEvent.DOM_VK_RETURN });
+    const row = searchRow(results);
+    const { keyword, query } = row?.result.payload || {};
+    // (typed fast, the list can be a letter or two behind)
+    if (row && [keyword, query].filter(Boolean).join(" ").trim() === typed) {
+      gURLBar.pickElement(row.querySelector("[selectable]") || row, enter);
+      return true;
+    }
+    const address = engineAddress(typed);
+    if (!address) {
+      return false;
+    }
+    footOpensTab = urlbarInNewTab() || gBrowser.selectedTab.hasAttribute("zen-empty-tab");
+    closePopUp();
+    openFromFoot(address.spec, enter);
+    return true;
+  }
+
   function watchPopUpFoot() {
     const urlbar = gURLBar.textbox || document.getElementById("urlbar");
     const results = document.getElementById("urlbar-results");
@@ -7196,24 +7240,39 @@
       if (foot && urlbar.hasAttribute("breakout-extend")) {
         safely("pop-up foot", foot.ziaWord);
         safely("pop-up foot: buttons", foot.ziaActions);
+        const search = searchRow(results)?.querySelector(".urlbarView-row-inner");
+        for (const inner of results.querySelectorAll("[zia-keys]")) {
+          if (inner !== search) {
+            inner.removeAttribute("zia-keys");
+          }
+        }
+        search?.setAttribute("zia-keys", SEARCH_KEYS);
       }
     };
     new MutationObserver(refresh).observe(results, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "type"] });
     new MutationObserver(refresh).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
 
-    // the Chat row's keys, whichever row is picked
     urlbar.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Enter" || !event.ctrlKey || event.shiftKey || !(POP_MAC ? event.metaKey && !event.altKey : event.altKey && !event.metaKey)) {
+        const keys = simplePopUp() && popUpKeys(event);
+        if (!keys) {
           return;
         }
-        const row = results.querySelector('.urlbarView-row[dynamicType="ziaChat"]');
-        const chat = row?.getBoundingClientRect().height && (row.querySelector("[selectable]") || row);
-        if (chat) {
+        let done = false;
+        if (keys === "search") {
+          done = event.repeat || searchForTyped(results);
+        } else {
+          const row = results.querySelector('.urlbarView-row[dynamicType="ziaChat"]');
+          const chat = row?.getBoundingClientRect().height && (row.querySelector("[selectable]") || row);
+          if (chat) {
+            done = true;
+            gURLBar.pickElement(chat, event);
+          }
+        }
+        if (done) {
           event.preventDefault();
           event.stopPropagation();
-          gURLBar.pickElement(chat, event);
         }
       },
       true
@@ -7258,7 +7317,7 @@
         return {
           asked: { textContent: result.payload.asked },
           where: { textContent: "— Chat" },
-          keys: { textContent: POP_MAC ? "⌃⌘⏎" : "Ctrl+Alt+Enter" },
+          keys: { textContent: CHAT_KEYS },
         };
       }
 
