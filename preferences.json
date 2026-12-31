@@ -756,7 +756,7 @@
   },
   {
     "type": "checkbox",
-    "label": "PDFs in Zia's viewer look (reopen a PDF to see it)",
+    "label": "PDFs in your space's colours, with page tools on Option-click (Alt) of ⋮ (reopen a PDF to see it)",
     "property": "zia.pdf.dia-style",
     "defaultValue": true
   },

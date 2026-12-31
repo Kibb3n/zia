@@ -11,9 +11,17 @@ Every release of Zia, newest first. The format follows
 - The Library has a Chats section, under Easels: every saved chat, the sidebar's too, by day. A search
   looks in their names, sites and what was said. One opens in a tab, or goes to the tab it's open in,
   and its right-click menu renames or deletes it.
+- PDFs have page tools: Option-click (Alt) the viewer's ⋮ button. For all the pages, or ones like "1-3, 5":
+  save them as their own PDF, split them up, delete them, reverse them, save them as pictures or text, save a smaller
+  copy, number them or watermark them. It also adds other PDFs and pictures, saves with notes and forms
+  fixed in, and has dark pages. It all happens on your computer, and the file you opened isn't changed.
 
 ### Changed
 
+- The PDF viewer looks like Firefox's own again, with its buttons where Firefox has them, and wears your space
+  as easels and a chat in a tab do: its gradient and grain, a little lighter in light mode and a little darker
+  in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat
+  against the edge rather than a card, and narrower; "Manage" shows along its foot once a page is ticked.
 - The bar under the address bar's list has buttons for what you're doing, in place of your folders.
   With nothing typed: start a chat, reopen what you closed last, start a split, or see your history.
   With words typed: ask the AI, go straight to the top result (DuckDuckGo finds it), or search YouTube,

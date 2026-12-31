@@ -1,434 +1,674 @@
-/* Zia: Firefox's PDF viewer in Dia's look. Loaded into each PDF viewer page
- * by actors/ZiaPdf.sys.mjs, which also moves PDF.js's controls into Dia's
- * order and adds the few Dia has that PDF.js doesn't. The viewer only lets
- * pictures in as data: URLs, so the icons are written out below. */
+/* Zia: Firefox's PDF viewer in the space's colours. The viewer is laid out as Firefox has it, with
+ * round buttons as in Zia's address bar; its sidebar is flat against the edge, to leave the page more room.
+ * Loaded into each PDF viewer page by actors/ZiaPdfChild.sys.mjs, which sets the space's colours on
+ * the page (--zia-pdf-paint and the rest below, and data-zia-look) and follows them as they change.
+ * The viewer only lets pictures in as data: URLs, so the icons (Tabler's) are written out below.
+ *
+ * On screen only: print and high contrast are left to PDF.js. */
 
-html.ziaPdf {
-  --zia-pdf-toolbar: 39px;
-  --zia-pdf-tools: 36px;
-  --zia-pdf-blue: #8ab4f5;
+@media screen and (forced-colors: none) {
+  html.ziaPdf {
+    color-scheme: light dark;
 
-  color-scheme: dark !important;
-  --toolbar-height: var(--zia-pdf-toolbar) !important;
-  --toolbar-bg-color: #3d3d3d !important;
-  --body-bg-color: #282828 !important;
-  --main-color: #fff !important;
-  --toolbar-icon-bg-color: #fff !important;
-  --toolbar-icon-hover-bg-color: #fff !important;
-  --toolbar-icon-opacity: 1 !important;
-  --toolbar-box-shadow: none !important;
-  --toolbar-border-bottom: none !important;
-  --toolbar-border-color: transparent !important;
-  --separator-color: rgba(255, 255, 255, 0.18) !important;
-  --field-color: #fff !important;
-  --field-bg-color: #1e1e1e !important;
-  --field-border-color: transparent !important;
+    /* the space's paint, its average as one solid colour, and its accent (a grey until they come) */
+    --zia-pdf-paint: none;
+    --zia-pdf-flat: light-dark(#f3f3f5, #262628);
+    --zia-pdf-accent: light-dark(#5a5f6e, #a9afc0);
+    /* the light over the paint, and the space's grain (Zen's own picture of it): none until they come */
+    --zia-pdf-glow: transparent;
+    --zia-pdf-grain: none;
+    --zia-pdf-grain-tile: 155px;
+    --zia-pdf-grain-rendering: auto;
+    --zia-pdf-grain-opacity: 0;
 
-  --toolbarButton-viewsManagerToggle-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 7h16M4 12h16M4 17h16%22/%3E%3C/svg%3E") !important;
-  --toolbarButton-zoomOut-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12h14%22/%3E%3C/svg%3E") !important;
-  --toolbarButton-zoomIn-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 5v14M5 12h14%22/%3E%3C/svg%3E") !important;
-  --toolbarButton-download-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2%22/%3E%3Cpath d=%22M7 11l5 5l5 -5M12 4v12%22/%3E%3C/svg%3E") !important;
-  --toolbarButton-print-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2%22/%3E%3Cpath d=%22M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4%22/%3E%3Crect x=%227%22 y=%2213%22 width=%2210%22 height=%228%22 rx=%222%22/%3E%3C/svg%3E") !important;
-  --toolbarButton-secondaryToolbarToggle-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23000%22%3E%3Ccircle cx=%2212%22 cy=%225%22 r=%221.6%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%221.6%22/%3E%3Ccircle cx=%2212%22 cy=%2219%22 r=%221.6%22/%3E%3C/svg%3E") !important;
-}
+    --zia-pdf-ink: light-dark(#17171b, #fff);
+    /* a little lighter than the space in light mode, a little darker in dark: easels' and the chat tab's shade */
+    --zia-pdf-shade: light-dark(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.25));
+    /* the accent's hue, always as light or as deep as it takes to be seen on the space it comes from */
+    --zia-pdf-lit: light-dark(oklch(from var(--zia-pdf-accent) 0.5 min(c, 0.17) h), oklch(from var(--zia-pdf-accent) 0.82 min(c, 0.09) h));
+    /* as the address bar's main button (18b-simple-pop-up.css) */
+    --zia-pdf-main: color-mix(in srgb, var(--zia-pdf-accent) 30%, white);
+    /* cards and menus: a step up from the space's own colour */
+    --zia-pdf-card: light-dark(color-mix(in srgb, var(--zia-pdf-flat) 45%, white), color-mix(in srgb, var(--zia-pdf-flat) 88%, white));
+    --zia-pdf-line: color-mix(in srgb, var(--zia-pdf-ink) 13%, transparent);
+    --zia-pdf-soft: color-mix(in srgb, var(--zia-pdf-ink) 8%, transparent);
+    --zia-pdf-softer: color-mix(in srgb, var(--zia-pdf-ink) 5%, transparent);
+    --zia-pdf-picked: color-mix(in srgb, var(--zia-pdf-lit) 26%, transparent);
+    --zia-pdf-shadow: 0 10px 30px light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.4)), 0 2px 6px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.25));
 
-html.ziaPdf.ziaPdfToolsOpen {
-  --toolbar-height: calc(var(--zia-pdf-toolbar) + var(--zia-pdf-tools)) !important;
-}
+    /* PDF.js's own */
+    --toolbar-height: 44px;
+    --toolbar-horizontal-padding: 8px;
+    --toolbar-vertical-padding: 7px;
+    --main-color: var(--zia-pdf-ink);
+    --text-color: var(--zia-pdf-ink);
+    --toolbar-bg-color: transparent;
+    --toolbar-border-color: transparent;
+    --toolbar-box-shadow: none;
+    --toolbar-icon-opacity: 0.85;
+    --toolbar-icon-bg-color: var(--zia-pdf-ink);
+    --toolbar-icon-hover-bg-color: var(--zia-pdf-ink);
+    --button-hover-color: var(--zia-pdf-soft);
+    --button-hover-text-color: var(--zia-pdf-ink);
+    --toggled-btn-color: var(--zia-pdf-lit);
+    --toggled-btn-text-color: var(--zia-pdf-lit);
+    --toggled-btn-bg-color: var(--zia-pdf-picked);
+    --toggled-hover-active-btn-color: var(--zia-pdf-picked);
+    --dropdown-btn-bg-color: transparent;
+    --separator-color: var(--zia-pdf-line);
+    --field-color: var(--zia-pdf-ink);
+    --field-bg-color: var(--zia-pdf-soft);
+    --field-border-color: transparent;
+    --doorhanger-bg-color: var(--zia-pdf-card);
+    --doorhanger-border-color: var(--zia-pdf-line);
+    --doorhanger-hover-color: var(--zia-pdf-ink);
+    --doorhanger-separator-color: var(--zia-pdf-line);
+    --progressBar-color: var(--zia-pdf-lit);
+    --progressBar-bg-color: transparent;
+    --progressBar-blend-color: var(--zia-pdf-picked);
+    --scrollbar-color: color-mix(in srgb, var(--zia-pdf-ink) 38%, transparent);
+    --scrollbar-bg-color: transparent;
+    --background-color-box: var(--zia-pdf-card);
+    --focus-outline-color: var(--zia-pdf-lit);
+    --color-accent-primary: var(--zia-pdf-lit);
+    --link-color: var(--zia-pdf-lit);
+    --link-color-hover: var(--zia-pdf-lit);
 
-/* ------------------------------------------------------------------ */
-/* The toolbar: title | page, zoom, fit, rotate, pen, undo, redo |       */
-/* download, print, more                                                */
-/* ------------------------------------------------------------------ */
-
-html.ziaPdf #toolbarContainer {
-  height: var(--toolbar-height) !important;
-  padding: 0 8px !important;
-  background-color: #3d3d3d !important;
-}
-
-html.ziaPdf #toolbarViewer {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  height: var(--zia-pdf-toolbar) !important;
-}
-
-html.ziaPdf #toolbarViewer > * {
-  display: flex !important;
-  align-items: center;
-  justify-content: flex-start !important;
-  gap: 2px;
-  margin: 0 !important;
-  min-width: 0;
-}
-
-html.ziaPdf #toolbarViewerRight {
-  justify-content: flex-end !important;
-}
-
-/* the ⋮ sits in a box of its own; centre it like the rest */
-html.ziaPdf #secondaryToolbarToggle {
-  display: flex !important;
-  align-items: center;
-  height: 100%;
-}
-
-/* what Dia doesn't have in the bar (the find button and its bar, the
- * page arrows, "of 2", the zoom menu; Ctrl+F still finds) */
-html.ziaPdf #toolbarViewerLeft > :is(.toolbarButtonSpacer, .toolbarButtonWithContainer:has(#viewFindButton), .hiddenSmallView:has(#previous), .toolbarHorizontalGroup:has(> #numPages)),
-html.ziaPdf #toolbarViewerMiddle > :not(.ziaPdfCentre),
-html.ziaPdf #toolbarViewerRight .verticalToolbarSeparator,
-html.ziaPdf #numPages {
-  display: none !important;
-}
-
-html.ziaPdf .ziaPdfTitle {
-  margin-inline-start: 8px;
-  overflow: hidden;
-  color: #fff;
-  font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-html.ziaPdf .ziaPdfCentre {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-html.ziaPdf .ziaPdfSep {
-  flex: none;
-  width: 1px;
-  height: 18px;
-  margin: 0 8px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-/* round toolbar buttons (not the items in the ⋮ menu, which live inside
-   the toolbar too and keep pdf.js's full-width rows) */
-html.ziaPdf #toolbarContainer .toolbarButton:not(#secondaryToolbar *) {
-  flex: none;
-  width: 30px !important;
-  min-width: 30px !important;
-  height: 30px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  border-radius: 50% !important;
-  background-color: transparent !important;
-  outline-offset: -2px;
-}
-
-html.ziaPdf #toolbarContainer .toolbarButton:not(#secondaryToolbar *):hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-html.ziaPdf #toolbarContainer .toolbarButton:not(#secondaryToolbar *)::before {
-  width: 17px !important;
-  height: 17px !important;
-  mask-size: 17px 17px !important;
-  mask-position: center !important;
-  mask-repeat: no-repeat !important;
-  background-color: #fff !important;
-  opacity: 1 !important;
-}
-
-html.ziaPdf #toolbarContainer .toolbarButton:not(#secondaryToolbar *):disabled::before {
-  opacity: 0.35 !important;
-}
-
-html.ziaPdf .ziaPdfButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-html.ziaPdf .ziaPdfButton::before {
-  content: "";
-  display: block;
-}
-
-html.ziaPdf .ziaPdfFit::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%227%22 y=%223%22 width=%2210%22 height=%2218%22 rx=%221.5%22/%3E%3Cpath d=%22M10 9l2 -2l2 2M10 15l2 2l2 -2%22/%3E%3C/svg%3E"); }
-html.ziaPdf .ziaPdfRotate::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5%22/%3E%3C/svg%3E"); }
-html.ziaPdf .ziaPdfPen::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 17c3 -3 5 -8 8 -8c2.5 0 1 5 3 5c1.5 0 2.5 -3 4 -3c1 0 1.5 1 2.5 2%22/%3E%3Cpath d=%22M14 20h7%22/%3E%3C/svg%3E"); }
-html.ziaPdf .ziaPdfUndo::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9 14l-4 -4l4 -4%22/%3E%3Cpath d=%22M5 10h11a4 4 0 1 1 0 8h-1%22/%3E%3C/svg%3E"); }
-html.ziaPdf .ziaPdfRedo::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 14l4 -4l-4 -4%22/%3E%3Cpath d=%22M19 10h-11a4 4 0 1 0 0 8h1%22/%3E%3C/svg%3E"); }
-
-html.ziaPdf #toolbarContainer .ziaPdfPen[aria-pressed="true"],
-html.ziaPdf #toolbarContainer .ziaPdfPen[aria-pressed="true"]:hover {
-  background-color: rgba(138, 180, 245, 0.25) !important;
-}
-
-html.ziaPdf #toolbarContainer .ziaPdfPen[aria-pressed="true"]::before {
-  background-color: #cfe0fb !important;
-}
-
-/* the page: a dark box with "/ 2" beside it */
-html.ziaPdf .ziaPdfCentre .loadingInput {
-  display: flex;
-  align-items: center;
-}
-
-html.ziaPdf #pageNumber {
-  appearance: textfield !important;
-  box-sizing: border-box;
-  width: 30px !important;
-  height: 20px !important;
-  margin: 0 !important;
-  padding: 0 3px !important;
-  border: none !important;
-  border-radius: 2px !important;
-  background: #1e1e1e !important;
-  color: #fff !important;
-  font: 12.5px/20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif !important;
-  font-variant-numeric: tabular-nums;
-  text-align: center !important;
-}
-
-html.ziaPdf #pageNumber::-moz-number-spin-box {
-  display: none;
-}
-
-html.ziaPdf .ziaPdfCount,
-html.ziaPdf .ziaPdfZoom {
-  color: #fff;
-  font: 12.5px/20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-html.ziaPdf .ziaPdfCount {
-  margin-inline-start: 6px;
-}
-
-/* the zoom: a dark box between − and + */
-html.ziaPdf .ziaPdfZoom {
-  min-width: 44px;
-  height: 20px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border-radius: 2px;
-  background: #1e1e1e;
-  text-align: center;
-}
-
-/* the pen's row: Firefox's tools, centred under the toolbar */
-html.ziaPdf .ziaPdfTools {
-  position: absolute;
-  top: var(--zia-pdf-toolbar);
-  left: 0;
-  right: 0;
-  height: var(--zia-pdf-tools);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: #333;
-}
-
-html.ziaPdf.ziaPdfToolsOpen .ziaPdfTools {
-  display: flex;
-}
-
-html.ziaPdf .ziaPdfTools #editorModeButtons {
-  display: flex !important;
-  align-items: center;
-  gap: 2px;
-}
-
-html.ziaPdf .ziaPdfTools .toolbarButton {
-  width: 28px !important;
-  min-width: 28px !important;
-  height: 28px !important;
-  border-radius: 7px !important;
-}
-
-html.ziaPdf .ziaPdfTools .toolbarButton.toggled,
-html.ziaPdf .ziaPdfTools .toolbarButton.toggled:hover {
-  background-color: rgba(138, 180, 245, 0.25) !important;
-}
-
-html.ziaPdf .ziaPdfTools .toolbarButton.toggled::before {
-  background-color: #cfe0fb !important;
-}
-
-/* ------------------------------------------------------------------ */
-/* The sidebar: thumbnails only, flush left, Dia's blue square frame      */
-/* ------------------------------------------------------------------ */
-
-html.ziaPdf #viewsManager {
-  --sidebar-width: 213px !important;
-  --sidebar-block-padding: 0px !important;
-  --sidebar-bg-color: #27292b !important;
-  --sidebar-backdrop-filter: none !important;
-  --image-outline: none !important;
-  --image-shadow: none !important;
-  --image-hover-shadow: 0 0 0 4px rgba(255, 255, 255, 0.22) !important;
-  --image-current-shadow: 0 0 0 4px var(--zia-pdf-blue) !important;
-  --image-current-focused-outline-color: var(--zia-pdf-blue) !important;
-
-  inset-block-start: 100% !important;
-  height: var(--viewer-container-height) !important;
-  padding: 0 !important;
-  border: none !important;
-  border-inline-end: 1px solid #585a5a !important;
-  border-radius: 0 !important;
-  background: #27292b !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-}
-
-html.ziaPdf #outerContainer.viewsManagerOpen #viewsManager {
-  inset-inline-start: 0 !important;
-}
-
-/* Dia's sidebar is just the pages */
-html.ziaPdf #viewsManagerHeader {
-  display: none !important;
-}
-
-html.ziaPdf #thumbnailsView {
-  --thumbnail-width: 86px !important;
-  gap: 34px !important;
-  padding: 16px 12px 34px !important;
-}
-
-html.ziaPdf #thumbnailsView > .thumbnail {
-  --input-dim: 0px !important;
-  --gap-between-input-and-thumbnail: 0px !important;
-}
-
-html.ziaPdf #thumbnailsView > .thumbnail > input {
-  display: none !important;
-}
-
-html.ziaPdf #thumbnailsView .thumbnailImageContainer,
-html.ziaPdf #thumbnailsView .thumbnailImageContainer img {
-  border-radius: 0 !important;
-}
-
-/* PDF.js sizes each thumbnail's height for its own, wider thumbnails; at
- * Dia's narrower width the height follows the page's own shape instead. */
-html.ziaPdf #thumbnailsView .thumbnailImageContainer {
-  height: auto !important;
-}
-
-html.ziaPdf #thumbnailsView .thumbnailImageContainer img {
-  display: block;
-  height: auto !important;
-}
-
-/* the page number under each page, not on it */
-html.ziaPdf #thumbnailsView > .thumbnail > .thumbnailImageContainer::after {
-  top: calc(100% + 8px) !important;
-  bottom: auto !important;
-  min-width: 0 !important;
-  height: auto !important;
-  padding: 0 !important;
-  border: none !important;
-  outline: none !important;
-  background: none !important;
-  color: #fff !important;
-  font-size: 12px !important;
-}
-
-/* ------------------------------------------------------------------ */
-/* The pages: on Dia's dark grey, without PDF.js's drop shadow            */
-/* ------------------------------------------------------------------ */
-
-html.ziaPdf #viewerContainer {
-  background-color: #282828;
-}
-
-html.ziaPdf .pdfViewer .page {
-  border-image: none !important;
-  box-shadow: none !important;
-}
-
-/* ------------------------------------------------------------------ */
-/* The ⋮ menu (and the pen tools' pop-ups): Zia's dark glass panel,     */
-/* rounded, without PDF.js's caret, its rows rounded inside it          */
-/* ------------------------------------------------------------------ */
-
-html.ziaPdf #toolbarContainer {
-  /* PDF.js sizes its rows from the toolbar's height, which is taller
-     with the pen's row open */
-  --menuitem-height: 30px !important;
-}
-
-html.ziaPdf #toolbarContainer :is(.doorHanger, .doorHangerRight) {
-  margin-top: 2px;
-  border: none !important;
-  border-radius: 12px !important;
-  background-color: rgba(36, 37, 39, 0.94) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 10px 30px rgba(0, 0, 0, 0.45),
-    0 2px 6px rgba(0, 0, 0, 0.3) !important;
-  backdrop-filter: blur(24px) saturate(1.6);
-  color: #fff;
-
-  &::before,
-  &::after {
-    display: none !important;
-  }
-}
-
-html.ziaPdf #secondaryToolbar {
-  width: 232px !important;
-  padding: 5px !important;
-  box-sizing: border-box;
-  inset-inline-end: 0 !important;
-}
-
-html.ziaPdf #secondaryToolbar .horizontalToolbarSeparator {
-  width: auto;
-  margin: 5px 8px !important;
-  border-top-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-html.ziaPdf #secondaryToolbar .toolbarButton.labeled {
-  min-height: 30px !important;
-  height: 30px;
-  gap: 10px !important;
-  padding-inline: 9px !important;
-  border: none !important;
-  border-radius: 7px !important;
-  outline: none !important;
-  background-color: transparent !important;
-  color: rgba(255, 255, 255, 0.88) !important;
-  font: 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif !important;
-
-  &::before {
-    flex: none;
-    width: 16px !important;
-    height: 16px !important;
-    mask-size: 16px 16px !important;
-    mask-position: center !important;
-    mask-repeat: no-repeat !important;
-    background-color: currentColor !important;
-    opacity: 0.75 !important;
+    --toolbarButton-viewsManagerToggle-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2zM9 4v16%22/%3E%3C/svg%3E");
+    --toolbarButton-pageUp-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 15l6 -6l6 6%22/%3E%3C/svg%3E");
+    --toolbarButton-pageDown-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 9l6 6l6 -6%22/%3E%3C/svg%3E");
+    --toolbarButton-menuArrow-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 9l6 6l6 -6%22/%3E%3C/svg%3E");
+    --toolbarButton-zoomOut-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12h14%22/%3E%3C/svg%3E");
+    --toolbarButton-zoomIn-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 5v14M5 12h14%22/%3E%3C/svg%3E");
+    --toolbarButton-editorComment-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 21v-13a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-9zM8 9h8M8 13h6%22/%3E%3C/svg%3E");
+    --toolbarButton-editorSignature-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2%22/%3E%3C/svg%3E");
+    --toolbarButton-editorHighlight-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 19h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M12.5 5.5l4 4M4.5 13.5l4 4M21 15v4h-8l4 -4z%22/%3E%3C/svg%3E");
+    --toolbarButton-editorFreeText-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 7v-2h14v2M12 5v14M9 19h6%22/%3E%3C/svg%3E");
+    --toolbarButton-editorInk-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M13.5 6.5l4 4%22/%3E%3C/svg%3E");
+    --toolbarButton-editorStamp-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 8h.01M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3%22/%3E%3C/svg%3E");
+    --toolbarButton-print-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z%22/%3E%3C/svg%3E");
+    --toolbarButton-download-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2M7 11l5 5l5 -5M12 4v12%22/%3E%3C/svg%3E");
+    --toolbarButton-secondaryToolbarToggle-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 5h.01M12 12h.01M12 19h.01%22/%3E%3C/svg%3E");
   }
 
-  &:is(:hover, :focus-visible) {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    color: #fff !important;
+  html.ziaPdf[data-zia-look="dark"] {
+    color-scheme: dark;
   }
 
-  /* the cursor, scrolling and spread chosen: Zia blue, no box */
-  &.toggled {
-    color: var(--zia-pdf-blue) !important;
+  html.ziaPdf[data-zia-look="light"] {
+    color-scheme: light;
+  }
 
-    &::before {
-      opacity: 1 !important;
+  html.ziaPdf[data-toolbar-density="compact"] {
+    --toolbar-height: 38px;
+    --toolbar-vertical-padding: 5px;
+  }
+
+  html.ziaPdf[data-toolbar-density="touch"] {
+    --toolbar-height: 52px;
+    --toolbar-vertical-padding: 8px;
+  }
+
+  /* one sheet of the space's paint behind it all, toolbar and pages alike, as a chat in a tab has
+     (src/ai-sidebar/css/17-full-chat.css): its shade, a soft light of the accent, and the grain over them */
+  html.ziaPdf body {
+    background:
+      radial-gradient(90% 70% at 85% 0%, color-mix(in srgb, var(--zia-pdf-glow) 11%, transparent), transparent),
+      radial-gradient(80% 60% at 10% 100%, color-mix(in srgb, var(--zia-pdf-glow) 8%, transparent), transparent),
+      linear-gradient(var(--zia-pdf-shade), var(--zia-pdf-shade)),
+      var(--zia-pdf-paint),
+      var(--zia-pdf-flat);
+  }
+
+  html.ziaPdf body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--zia-pdf-grain) 0 0 / var(--zia-pdf-grain-tile);
+    image-rendering: var(--zia-pdf-grain-rendering);
+    opacity: var(--zia-pdf-grain-opacity);
+    pointer-events: none;
+  }
+
+  /* ---------- the toolbar ---------- */
+
+  html.ziaPdf #toolbarContainer {
+    & .toolbarHorizontalGroup {
+      gap: 2px;
+    }
+
+    & #toolbarViewer #toolbarViewerLeft {
+      margin-inline-start: 0;
+    }
+
+    & #toolbarViewer .toolbarButtonSpacer {
+      width: 8px;
+    }
+
+    /* round, wherever it's an icon alone (a menu's rows are .labeled) */
+    & .toolbarButton:not(.labeled, .viewsManagerButton) {
+      border-radius: 999px;
+
+      &::before {
+        width: 17px;
+        height: 17px;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--zia-pdf-lit);
+        outline-offset: -2px;
+      }
+    }
+
+    /* (the pairs, up and down, − and +: round buttons side by side need no line between) */
+    & .splitToolbarButtonSeparator {
+      display: none;
+    }
+
+    & .verticalToolbarSeparator {
+      height: 18px;
+      margin-inline: 6px;
+    }
+
+    & #pageNumber {
+      box-sizing: border-box;
+      width: 44px;
+      height: 100%;
+      margin: 0 0 0 4px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+
+      &:focus {
+        border-color: var(--zia-pdf-lit);
+      }
+    }
+
+    & #numPages {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.75;
+    }
+
+    & .dropdownToolbarButton {
+      height: 100%;
+      min-width: 132px;
+      margin-inline-start: 6px;
+      overflow: hidden;
+      border: 1px solid var(--zia-pdf-line);
+      border-radius: 999px;
+
+      & > select {
+        height: 100%;
+        padding-block: 0;
+        padding-inline: 13px 32px;
+        border-radius: inherit;
+
+        &:focus-visible {
+          outline: 2px solid var(--zia-pdf-lit);
+          outline-offset: -2px;
+        }
+      }
+
+      &::after {
+        width: 14px;
+        height: 14px;
+        inset-inline-end: 11px;
+        opacity: 0.7;
+      }
+
+      /* (the button and its list both lit on hover, twice as bright as the rest) */
+      &:hover {
+        background-color: transparent;
+      }
+    }
+
+    & #loadingBar {
+      height: 2px;
+      border-bottom: none;
     }
   }
 
-  &:is([disabled="disabled"], [disabled]) {
-    opacity: 0.35 !important;
+  /* ---------- menus and the tools' pop-ups: Zia's rounded panel, no arrow ---------- */
+
+  html.ziaPdf #toolbarContainer {
+    --menuitem-height: 32px;
+  }
+
+  html.ziaPdf :is(.doorHanger, .doorHangerRight) {
+    inset-block-start: calc(100% + 6px);
+    border: 1px solid var(--zia-pdf-line);
+    border-radius: 16px;
+    box-shadow: var(--zia-pdf-shadow);
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  html.ziaPdf .doorHangerRight {
+    inset-inline-end: 0;
+  }
+
+  html.ziaPdf #toolbarContainer .menu .menuContainer {
+    padding-inline: 6px;
+  }
+
+  html.ziaPdf #toolbarContainer #secondaryToolbar {
+    width: 240px;
+    padding-block: 6px;
+
+    & .horizontalToolbarSeparator {
+      width: auto;
+      margin: 5px 10px;
+    }
+  }
+
+  html.ziaPdf #toolbarContainer .toolbarButton.labeled {
+    flex: none;
+    gap: 10px;
+    padding-inline: 11px;
+    border-radius: 999px;
+
+    &::before {
+      flex: none;
+      opacity: 0.75;
+    }
+
+    /* (chosen is its colour, not a filled row: the menu always has three of them) */
+    &.toggled {
+      background-color: transparent;
+
+      &::before {
+        opacity: 1;
+      }
+
+      &:is(:hover, :focus-visible) {
+        background-color: var(--button-hover-color);
+        color: var(--zia-pdf-lit);
+
+        &::before {
+          background-color: var(--zia-pdf-lit);
+        }
+      }
+    }
+  }
+
+  html.ziaPdf #toolbarContainer .editorParamsSlider {
+    &::-moz-range-track {
+      background-color: var(--zia-pdf-line);
+    }
+
+    &::-moz-range-progress {
+      background-color: var(--zia-pdf-lit);
+    }
+
+    &::-moz-range-thumb {
+      border-color: transparent;
+      background-color: var(--zia-pdf-lit);
+    }
+  }
+
+  html.ziaPdf .popupMenu {
+    --menu-bg: var(--zia-pdf-card);
+    --menu-text-color: var(--zia-pdf-ink);
+    --menu-border-color: var(--zia-pdf-line);
+    --menu-box-shadow: var(--zia-pdf-shadow);
+    --menuitem-border-radius: 999px;
+    --menuitem-focus-outline-color: var(--zia-pdf-lit);
+
+    border-radius: 16px;
+  }
+
+  /* ---------- the sidebars: pages, outline, attachments and layers; and comments ---------- */
+
+  html.ziaPdf .sidebar {
+    --sidebar-bg-color: var(--zia-pdf-card);
+    --sidebar-border-color: var(--zia-pdf-line);
+    --sidebar-box-shadow: none;
+    --sidebar-border-radius: 16px;
+    --resizer-hover-bg-color: var(--zia-pdf-lit);
+  }
+
+  /* part of the viewer rather than a card over it: against its edge, from the toolbar to the foot, and only
+     as wide as the pages in it (it can still be dragged wider) */
+  html.ziaPdf #viewsManager {
+    --sidebar-bg-color: transparent;
+    --sidebar-backdrop-filter: none;
+    --sidebar-border-radius: 0px;
+    --sidebar-block-padding: 0px;
+    --sidebar-width: 190px;
+    padding-block: 0;
+    border-width: 0;
+    border-inline-end-width: 1px;
+    --views-text-color: var(--zia-pdf-ink);
+    --header-bg: transparent;
+    --header-shadow: 0 1px 0 var(--zia-pdf-line);
+    --status-actions-bg: transparent;
+    --status-undo-bg: var(--zia-pdf-softer);
+    --button-bg: transparent;
+    --button-hover-bg: var(--zia-pdf-soft);
+    --button-active-bg: var(--zia-pdf-line);
+    --button-border-radius: 999px;
+    --button-focus-outline-color: var(--zia-pdf-lit);
+    --indicator-color: var(--zia-pdf-lit);
+    --image-border-width: 3px;
+    --image-border-color: var(--zia-pdf-line);
+    --image-hover-border-color: color-mix(in srgb, var(--zia-pdf-ink) 28%, transparent);
+    --image-current-border-color: var(--zia-pdf-lit);
+    --image-page-number-bg: var(--zia-pdf-card);
+    --image-current-page-number-fg: contrast-color(var(--zia-pdf-lit));
+
+    /* the two with words on them, outlined as the address bar's are */
+    & :is(#viewsManagerStatusActionButton, #viewsManagerStatusUndoButton) {
+      border-color: var(--zia-pdf-line);
+    }
+
+    & #viewsManagerHeader #viewsManagerStatus #viewsManagerStatusAction #viewsManagerStatusActionButton {
+      gap: 4px;
+      padding-inline: 12px 8px;
+    }
+
+    & #viewsManagerHeader .viewsManagerLabel {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    & #viewsManagerHeader .viewsManagerStatusLabel {
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    & .sidebarResizer {
+      inset-inline-start: calc(100% - 3px);
+      border-color: transparent;
+    }
+
+    & #viewsManagerHeader #viewsManagerTitle {
+      padding: 5px 4px;
+    }
+
+    & #viewsManagerContent {
+      scrollbar-width: thin;
+    }
+
+    & #viewsManagerContent #thumbnailsView {
+      --gap-between-input-and-thumbnail: 8px;
+      gap: 22px;
+      padding: 16px 0 64px;
+    }
+
+    /* what's done with ticked pages, along the foot: Firefox has it under the title, there or not */
+    & #viewsManagerHeader #viewsManagerStatus {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 2;
+      border: none;
+      border-top: 1px solid var(--zia-pdf-line);
+      background: var(--zia-pdf-card);
+
+      & > div {
+        min-height: 48px;
+        padding-inline: 12px 8px;
+      }
+
+      & #viewsManagerStatusAction #actionSelector {
+        position: relative;
+        min-width: 0;
+
+        & > .popupMenu {
+          position: absolute;
+          width: max-content;
+          inset-block: auto calc(100% + 6px);
+          inset-inline: auto 0;
+        }
+      }
+    }
+
+    &:not(:has(#thumbnailsView input:checked)) #viewsManagerStatus:has(> #viewsManagerStatusAction:not(.hidden)) {
+      display: none;
+    }
+
+    & #outlinesView,
+    & #layersView,
+    & #attachmentsView > ul {
+      padding: 6px;
+    }
+
+    & #attachmentsView > ul {
+      margin: 0;
+    }
+
+    & #attachmentsView > ul > li > a,
+    & .treeItem > a {
+      box-sizing: border-box;
+      min-width: 100%;
+      padding: 6px 10px;
+      border-radius: 14px;
+    }
+  }
+
+  /* (over the pages in a narrow pane, rather than beside them) */
+  @media (max-width: 840px) {
+    html.ziaPdf #viewsManager {
+      --sidebar-bg-color: var(--zia-pdf-card);
+      --sidebar-box-shadow: var(--zia-pdf-shadow);
+    }
+  }
+
+  html.ziaPdf #outerContainer.viewsManagerOpen #viewsManager {
+    inset-inline-start: 0;
+  }
+
+  html.ziaPdf :is(#editorCommentsSidebar, .commentPopup) {
+    --comment-bg-color: var(--zia-pdf-soft);
+    --comment-border-color: transparent;
+    --comment-count-bg-color: var(--zia-pdf-picked);
+    --button-comment-hover-bg: var(--zia-pdf-soft);
+    --button-comment-active-bg: var(--zia-pdf-line);
+  }
+
+  /* (over the page it's on: solid) */
+  html.ziaPdf .commentPopup {
+    --comment-bg-color: var(--zia-pdf-card);
+    --comment-border-color: var(--zia-pdf-line);
+  }
+
+  html.ziaPdf #editorCommentsSidebar {
+    --sidebar-box-shadow: var(--zia-pdf-shadow);
+
+    & #editorCommentsSidebarCloseButton,
+    & #editorCommentsSidebarCount {
+      border-radius: 999px;
+    }
+
+    & #editorCommentsSidebarList .sidebarComment {
+      border-radius: 12px;
+    }
+  }
+
+  /* ---------- the pages ---------- */
+
+  html.ziaPdf .pdfViewer .page:not(#viewerContainer.pdfPresentationMode *) {
+    border-image: none;
+
+    /* the paper's edge (inside its clear border), for a space nearly as white as it is */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 1px 5px rgba(0, 0, 0, 0.07);
+      pointer-events: none;
+    }
+  }
+
+  /* ---------- Firefox's news: the strip about new features, the "New" by the pages, and the dot
+     on the sidebar's button ---------- */
+
+  html.ziaPdf {
+    --pfn-bar-height: 0px !important;
+
+    & #pdfFeaturesNotification,
+    & .newBadge,
+    & .pdfSidebarNotification::after {
+      display: none !important;
+    }
+  }
+
+  /* ---------- the page tools (zia-pdf-tools.js) ---------- */
+
+  html.ziaPdf .ziaPdfTools {
+    position: absolute;
+    z-index: 30000;
+    box-sizing: border-box;
+    width: 270px;
+    max-height: calc(var(--viewer-container-height) - 16px);
+    padding: 6px;
+    overflow-y: auto;
+    color: var(--zia-pdf-ink);
+    font: message-box;
+    font-size: 13px;
+    cursor: default;
+
+    & input {
+      box-sizing: border-box;
+      min-width: 0;
+      height: 28px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      outline: none;
+      background: var(--zia-pdf-soft);
+      color: inherit;
+      font: inherit;
+
+      &:focus {
+        border-color: var(--zia-pdf-lit);
+      }
+    }
+
+    & .ziaPdfPages {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 4px 8px 11px;
+      font-weight: 600;
+
+      & input {
+        flex: 1;
+        font-weight: 400;
+      }
+    }
+
+    & .ziaPdfTool {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+
+      & input {
+        width: 120px;
+        margin-inline-end: 4px;
+      }
+    }
+
+    & button {
+      flex: 1;
+      height: 32px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 999px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+
+      &:hover {
+        background: var(--zia-pdf-soft);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--zia-pdf-lit);
+        outline-offset: -2px;
+      }
+
+      &[aria-pressed="true"] {
+        color: var(--zia-pdf-lit);
+      }
+    }
+
+    & .ziaPdfLine {
+      margin: 5px 10px;
+      border-top: 1px solid var(--zia-pdf-line);
+    }
+
+    & .ziaPdfSaid {
+      padding: 8px 11px 6px;
+      line-height: 1.35;
+      opacity: 0.8;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    &[busy] :is(.ziaPdfPages, .ziaPdfToolList) {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+  }
+
+  /* dark pages: the paper dark and the ink light, colours keeping their hue */
+  html.ziaPdf.ziaPdfDark .pdfViewer .page {
+    background-color: #1a1a1a;
+
+    & .canvasWrapper {
+      filter: invert(0.9) hue-rotate(180deg);
+    }
+  }
+
+  /* ---------- dialogs ---------- */
+
+  html.ziaPdf dialog:not(.dialog) {
+    padding: 20px;
+    border: 1px solid var(--zia-pdf-line);
+    border-radius: 18px;
+    box-shadow: var(--zia-pdf-shadow);
+  }
+
+  html.ziaPdf dialog .toolbarField {
+    padding-inline: 12px;
+    border-radius: 999px;
+  }
+
+  html.ziaPdf dialog.dialog {
+    border-radius: 18px;
+  }
+
+  html.ziaPdf :is(.primaryButton, .secondaryButton) {
+    border-radius: 999px;
+    padding-inline: 16px;
+  }
+
+  html.ziaPdf .primaryButton:not(:disabled) {
+    border-color: transparent;
+    background: var(--zia-pdf-main);
+    color: #000;
+  }
+
+  html.ziaPdf .secondaryButton {
+    border: 1px solid var(--zia-pdf-line);
+    background: transparent;
+    color: var(--zia-pdf-ink);
+
+    &:hover {
+      background: var(--zia-pdf-soft);
+    }
   }
 }

@@ -142,7 +142,7 @@
     "zia.swipe.dia-arrow": ["Swipe arrow", "Dia's round arrow when swiping back or forward. Hold it to list the pages."],
     "zia.split.pane-bars": ["Address bar on each pane", "In split view. Off: one address bar, for the pane you're in."],
     "zia.split.drop-cards": ["Split drop cards", "When dragging a tab onto the page to split it. Off: Zen's."],
-    "zia.pdf.dia-style": ["Zia PDF viewer", "Reopen a PDF to see it."],
+    "zia.pdf.dia-style": ["Zia PDF viewer", "In your space's colours, with page tools: Option-click (Alt) its ⋮. Reopen a PDF to see it."],
     "zia.status-bar": ["Link previews", "Shows where a link goes, at the foot of the page, as you hover it."],
     "zia.window-buttons.hide": ["Hide window buttons", "For keyboard users."],
     "zia.window-buttons.dim": ["Dimmed window buttons", "They just dim on hover. Off: Windows' own."],
