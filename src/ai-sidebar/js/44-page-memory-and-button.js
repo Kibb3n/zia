@@ -375,6 +375,11 @@
       }
       clearInterval(sweepTimer);
       backWatch.disconnect();
+      orbWatch.disconnect();
+      window.removeEventListener("activate", onWindowFront);
+      window.removeEventListener("deactivate", onWindowFront);
+      clearTimeout(orbWearTimer);
+      [...chatOrbs].forEach((o) => o.destroy());
       memLeave();
       urlBtn?.remove();
       dock?.remove();

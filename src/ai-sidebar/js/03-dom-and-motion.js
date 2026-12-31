@@ -5,13 +5,18 @@
     el.append(...kids);
     return el;
   };
-  const icon = (name) => {
+  const icon = (name, onButton = false) => {
     const s = document.createElementNS(SVG_NS, "svg");
     s.setAttribute("viewBox", "0 0 16 16");
-    s.setAttribute("class", FILLED.has(name) ? "zia-ai-svg zia-ai-svg-fill" : "zia-ai-svg");
-    const p = document.createElementNS(SVG_NS, "path");
-    p.setAttribute("d", ICONS[name] || "");
-    s.append(p);
+    const crossing = onButton && IN_CROSSING_PARTS.has(name);
+    const kind = (FILLED.has(name) ? " zia-ai-svg-fill" : "") + (crossing ? " zia-ai-svg-solid" : "");
+    s.setAttribute("class", `zia-ai-svg zia-ai-i-${name}${kind}`);
+    const d = ICONS[name] || "";
+    for (const part of crossing || IN_PARTS.has(name) ? d.split(/(?=M)/) : [d]) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", part);
+      s.append(p);
+    }
     return s;
   };
   // ---------- motion ----------
@@ -171,6 +176,55 @@
     while (parent.children.length > nodes.length) {
       parent.lastElementChild.remove();
     }
+  }
+  // A line that comes into the message box, and goes again: room opens for it as it fades in, and closes after it, so what's round it
+  // slides instead of jumping. Both give back how long they take, in ms
+  const FOLD_MS = 240;
+  function foldFrames(el) {
+    const gap = parseFloat(getComputedStyle(el.parentNode).rowGap) || 0;
+    return [
+      { height: "0px", marginBottom: -gap + "px", opacity: 0, filter: "blur(3px)", overflow: "clip" },
+      { opacity: 0.35, offset: 0.45, filter: "blur(2px)" },
+      { height: el.getBoundingClientRect().height + "px", marginBottom: "0px", opacity: 1, filter: "blur(0)", overflow: "clip" },
+    ];
+  }
+  function foldIn(el) {
+    if (!motionOK() || !el.isConnected) {
+      return 0;
+    }
+    el._fold = el.animate(foldFrames(el), { duration: FOLD_MS, easing: EASE });
+    return FOLD_MS;
+  }
+  function foldOut(el) {
+    if (el._leaving) {
+      return 0;
+    }
+    el._leaving = true;
+    if (!motionOK() || !el.isConnected || !el.getClientRects().length) {
+      el.remove();
+      return 0;
+    }
+    const frames = foldFrames(el).reverse(); // (from the height it's at, if it was still coming in)
+    frames[1].offset = 0.55;
+    el._fold?.cancel();
+    el.style.pointerEvents = "none";
+    el.animate(frames, { duration: FOLD_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" }).onfinish = () =>
+      el.remove();
+    return FOLD_MS;
+  }
+  // a menu closing: it goes back towards what it came out of (its transform-origin) instead of vanishing
+  function closeCard(el) {
+    if (!motionOK() || !el.isConnected) {
+      el.remove();
+      return;
+    }
+    el.style.pointerEvents = "none";
+    el.inert = true;
+    el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], {
+      duration: 110,
+      easing: "ease-out",
+      fill: "forwards",
+    }).onfinish = () => el.remove();
   }
   // FLIP: run `change`, and if it moved `el` up or down, let `el` glide from where it was instead of jumping
   function glide(el, change, ms = 240) {

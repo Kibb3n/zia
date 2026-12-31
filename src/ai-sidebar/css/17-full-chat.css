@@ -86,25 +86,12 @@
     max-width: 80%;
   }
 
-  /* web search is on to begin with, so its button says what it is */
-  .zia-ai-webbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: auto;
-    padding: 0 13px 0 9px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 550;
+  /* (more room for the light round the message box) */
+  .zia-ai-ring-glow {
+    --reach: 26px;
   }
-  .zia-ai-webbtn .zia-ai-svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .zia-ai-webbtn.on {
-    color: color-mix(in srgb, var(--accent) 45%, var(--fg));
+  .zia-ai-ring-glow > div {
+    filter: blur(9px);
   }
 
   /* nothing said yet: the question and the message box in the middle of the tab, a little above it */

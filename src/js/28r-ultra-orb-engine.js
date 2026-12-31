@@ -35,7 +35,7 @@
   // Use:
   //   const orb = ziaOrb(document.createElementNS(XHTML_NS, "canvas"), { state: "searching", size: 16 });
   //   box.append(orb.canvas);
-  //   orb.setState("connecting"); orb.setDark(false); orb.destroy();
+  //   orb.setState("connecting"); orb.setDark(false); orb.rest(true); orb.destroy();
   //
   // Options: state (one of ORB_STATES, default "working"); size in CSS px
   // (default 64; 64, 32 and 20 are the package's tunings, sizes between
@@ -1024,7 +1024,7 @@
       return;
     }
     for (const orb of orbLive) {
-      if (orb.visible || !orb.canvas.isConnected) {
+      if ((orb.visible && orb.heldAt === null) || !orb.canvas.isConnected) {
         orbLoop = requestAnimationFrame(orbTick);
         return;
       }
@@ -1047,10 +1047,11 @@
         orbDrop(orb);
         continue;
       }
-      if (!orb.visible) {
+      if (!orb.visible || orb.heldAt !== null) {
         continue;
       }
       drawing = true;
+      orbSettle(orb, now);
       orbDraw(orb, now, frames, copies);
     }
     if (drawing) {
@@ -1070,6 +1071,23 @@
     }, Math.max(0, ORB_FRAME_MS - (performance.now() - orbLast) - 4));
   }
 
+  // (Zia's own, not the package's) an orb asked to rest slows to a stop over half a second, and
+  // picks up from there: it runs behind the shared clock by what it has missed (late)
+  const ORB_SETTLE_MS = 500;
+  function orbSettle(orb, now) {
+    if (orb.rate === orb.goal) {
+      return;
+    }
+    const dt = Math.max(0, now - orb.settledAt);
+    orb.settledAt = now;
+    const step = dt / ORB_SETTLE_MS;
+    orb.rate = orb.goal ? Math.min(1, orb.rate + step) : Math.max(0, orb.rate - step);
+    orb.late += dt * (1 - orb.rate);
+    if (!orb.rate) {
+      orb.heldAt = now;
+    }
+  }
+
   // one frame onto the orb's canvas: the package's shared clock (seconds
   // times the preset's speed), or its still frame under reduced motion
   function orbDraw(orb, now, frames, copies) {
@@ -1084,7 +1102,8 @@
       canvas.height = Math.round(orb.size * dpr);
     }
     const dark = orb.dark ?? orbSystemDark();
-    const shape = `${orb.state}|${orb.size}|${orb.speed}`;
+    const at = (orb.heldAt ?? now) - orb.late;
+    const shape = `${orb.state}|${orb.size}|${orb.speed}|${orb.weight}|${at}`;
     const look = `${shape}|${dark}|${orb.tintKey}|${dpr}`;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1095,7 +1114,7 @@
     }
     let frame = frames?.get(shape);
     if (!frame) {
-      const t = orbStill() ? ORB_STILL_T : (now / 1000) * orb.speed;
+      const t = orbStill() ? ORB_STILL_T : (at / 1000) * orb.speed;
       frame = ORB_FRAMES[orb.mode](orb.size, t, orb.opts);
       frames?.set(shape, frame);
     }
@@ -1130,11 +1149,24 @@
     orbWake();
   }
 
+  // (Zia's own) bigger dots, with the far and unlit ones less faint, to sit among line icons
+  function orbHeavier(opts, weight) {
+    const out = orbScaleRadii(opts, weight);
+    if (out.dimBase != null) {
+      out.dimBase = 1 - (1 - out.dimBase) / weight ** 2;
+    }
+    if (out.inkFar != null) {
+      out.inkFar /= weight;
+      out.inkSpan /= weight;
+    }
+    return out;
+  }
+
   function orbApplyState(orb, state) {
     const resolved = orbResolve(state, orb.size);
     orb.state = state;
     orb.mode = resolved.mode;
-    orb.opts = resolved.opts;
+    orb.opts = orb.weight === 1 ? resolved.opts : orbHeavier(resolved.opts, orb.weight);
     orb.speed = resolved.speed * orb.pace;
     if (orb.canvas.getAttribute("aria-hidden") !== "true") {
       orb.canvas.setAttribute("role", "img");
@@ -1143,7 +1175,7 @@
   }
 
   // ziaOrb(canvas, { state, size, dark, speed, color, label })
-  //   -> { canvas, setState(name), setDark(bool or null), destroy() }
+  //   -> { canvas, setState(name), setDark(bool or null), rest(bool), destroy() }
   function ziaOrb(canvas, options = {}) {
     canvas ||= document.createElementNS(ORB_XHTML, "canvas");
     orbHook();
@@ -1155,6 +1187,7 @@
       size,
       dark: typeof options.dark === "boolean" ? options.dark : null,
       pace: Number(options.speed) > 0 ? Number(options.speed) : 1,
+      weight: Number(options.weight) > 0 ? Number(options.weight) : 1,
       tint: orbParseTint(options.color),
       tintKey: options.color ? String(options.color) : "",
       label: options.label || "",
@@ -1163,6 +1196,11 @@
       live: false,
       dropped: false,
       gone: false,
+      rate: 1,
+      goal: 1,
+      late: 0,
+      settledAt: 0,
+      heldAt: null,
     };
     orbApplyState(orb, ORB_STATE_MODE[options.state] ? options.state : "working");
     canvas.style.width = `${size}px`;
@@ -1183,6 +1221,21 @@
       // light one, null: follow prefers-color-scheme)
       setDark(value) {
         orb.dark = typeof value === "boolean" ? value : null;
+        orbShow(orb);
+      },
+      // (true: slow to a stop and stay there, costing nothing; false: go on)
+      rest(value) {
+        const goal = value ? 0 : 1;
+        if (goal === orb.goal) {
+          return;
+        }
+        const now = performance.now();
+        orb.goal = goal;
+        orb.settledAt = now;
+        if (orb.heldAt !== null) {
+          orb.late += now - orb.heldAt;
+          orb.heldAt = null;
+        }
         orbShow(orb);
       },
       destroy() {

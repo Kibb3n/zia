@@ -1,0 +1,212 @@
+:is(#zia-ai-dock, .zia-ai-full) {
+  /* ---- the buttons' icons, each with a movement of its own as the pointer comes onto it (27d-button-motion.js plays it once
+     through). Origins are in the icons' own units, 16 across; the parts are numbered as they're drawn (ICONS, 00-prompts.js) ---- */
+  /* (icons whose parts cross: as faint as the ones beside them, but as a whole, or each crossing would show) */
+  .zia-ai-svg-solid {
+    color: var(--fg);
+    opacity: 0.52; /* --mute's */
+    transition:
+      opacity 0.18s ease,
+      transform 0.42s var(--ease);
+  }
+  .zia-ai-icon:is(:hover, .zia-ai-open) .zia-ai-svg-solid {
+    opacity: 1;
+  }
+  .zia-ai-webbtn.on .zia-ai-svg-solid {
+    color: inherit;
+    opacity: 1;
+  }
+  .zia-ai-webbtn.zia-ai-has-orb.on .zia-ai-svg-solid {
+    opacity: 0;
+  }
+
+  .zia-ai-add .zia-ai-svg {
+    transition: transform 0.38s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .zia-ai-add:hover .zia-ai-svg {
+    transform: rotate(90deg);
+  }
+  /* (a cross while its menu is open) */
+  .zia-ai-add.zia-ai-open .zia-ai-svg {
+    transform: rotate(135deg);
+  }
+  .zia-ai-add.zia-ai-open {
+    background: var(--soft);
+    color: var(--fg);
+  }
+
+  /* tabs: the bar along the top dips and comes back, its two dots hopping after it */
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(2) {
+    animation: zia-ai-tabs-bar 0.5s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(n + 3) {
+    animation: zia-ai-tabs-dot 0.4s ease-in-out 0.06s;
+  }
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(4) {
+    animation-delay: 0.14s;
+  }
+
+  /* the globe turns on its axis: the line down its middle narrows, and opens out again the other way round */
+  .zia-ai-play .zia-ai-i-globe path:nth-child(3) {
+    transform-origin: 8px 8px;
+    animation: zia-ai-globe-turn 0.65s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+
+  /* the camera takes a picture: a small press down, and the lens closes and opens */
+  .zia-ai-play .zia-ai-i-camera {
+    animation: zia-ai-camera-press 0.45s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-camera path:nth-child(2) {
+    transform-origin: 8px 8.5px;
+    animation: zia-ai-camera-lens 0.45s ease-in-out;
+  }
+
+  /* send: the arrow leaves by the top and comes back in from below. Pause: its bars take turns */
+  .zia-ai-send {
+    overflow: clip;
+  }
+  .zia-ai-play .zia-ai-i-send {
+    animation: zia-ai-send-off 0.46s;
+  }
+  .zia-ai-play .zia-ai-i-pause path {
+    transform-origin: 8px 8px;
+    animation: zia-ai-pause-bar 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-pause path:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+
+  /* along the top: the pencil writes, the clock's hands go back, the panel's edge slides, the arrows part, the cross turns */
+  .zia-ai-play .zia-ai-i-new path:nth-child(2) {
+    animation: zia-ai-pencil 0.6s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-history path:nth-child(3) {
+    transform-origin: 8px 8px;
+    animation: zia-ai-clock-back 0.65s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-sidebar path:nth-child(n + 2) {
+    animation: zia-ai-panel-edge 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-chevs path {
+    animation: zia-ai-chev-up 0.45s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-chevs path:nth-child(2) {
+    animation-name: zia-ai-chev-down;
+  }
+  .zia-ai-close .zia-ai-svg {
+    transition: transform 0.38s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .zia-ai-close:hover .zia-ai-svg {
+    transform: rotate(90deg);
+  }
+  .zia-ai-membtn.zia-ai-play .zia-ai-svg {
+    animation: zia-ai-think-pulse 0.5s ease-in-out;
+  }
+  .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) .zia-ai-svg,
+  .zia-ai-jump.zia-ai-play .zia-ai-svg {
+    animation: zia-ai-nudge-down 0.45s ease-in-out;
+  }
+
+  /* suggestions: the two stars twinkle in turn */
+  .zia-ai-play .zia-ai-i-spark path {
+    transform-origin: 6.5px 7px;
+    animation: zia-ai-twinkle 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-spark path:nth-child(2) {
+    transform-origin: 12px 11.7px;
+    animation-delay: 0.14s;
+  }
+}
+@keyframes zia-ai-tabs-bar {
+  35% {
+    transform: translateY(1.6px);
+  }
+}
+@keyframes zia-ai-tabs-dot {
+  45% {
+    transform: translateY(1.3px);
+  }
+}
+@keyframes zia-ai-globe-turn {
+  to {
+    transform: scaleX(-1);
+  }
+}
+@keyframes zia-ai-camera-press {
+  30% {
+    transform: translateY(1.5px) scale(0.95);
+  }
+}
+@keyframes zia-ai-camera-lens {
+  40% {
+    transform: scale(0.35);
+  }
+}
+@keyframes zia-ai-send-off {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  42% {
+    transform: translateY(-28px);
+    animation-timing-function: step-end;
+  }
+  43% {
+    transform: translateY(28px);
+    animation-timing-function: var(--ease);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes zia-ai-pause-bar {
+  40% {
+    transform: scaleY(0.6);
+  }
+}
+@keyframes zia-ai-pencil {
+  20% {
+    transform: translate(-1px, 0.8px) rotate(-3deg);
+  }
+  45% {
+    transform: translate(0.9px, -0.3px) rotate(2deg);
+  }
+  70% {
+    transform: translate(-0.5px, 0.5px) rotate(-1deg);
+  }
+}
+@keyframes zia-ai-clock-back {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes zia-ai-panel-edge {
+  40% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes zia-ai-chev-up {
+  45% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes zia-ai-chev-down {
+  45% {
+    transform: translateY(1.5px);
+  }
+}
+@keyframes zia-ai-think-pulse {
+  40% {
+    transform: scale(1.12);
+  }
+}
+@keyframes zia-ai-nudge-down {
+  45% {
+    transform: translateY(2px);
+  }
+}
+@keyframes zia-ai-twinkle {
+  45% {
+    transform: scale(0.55) rotate(25deg);
+  }
+}

@@ -226,7 +226,7 @@
       if (!picker) {
         return;
       }
-      picker.el.remove();
+      closeCard(picker.el);
       picker = null;
       document.removeEventListener("pointerdown", onPickerDown, true);
     }

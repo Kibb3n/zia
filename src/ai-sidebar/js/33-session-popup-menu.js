@@ -4,12 +4,16 @@
         closePop();
       }
     };
+    // the + is a cross while its menu is open
+    const markAdd = () =>
+      composerEl?.querySelector(".zia-ai-add")?.classList.toggle("zia-ai-open", pop?.trigger === "plus");
     function closePop() {
       if (!pop) {
         return;
       }
-      pop.el.remove();
+      closeCard(pop.el);
       pop = null;
+      markAdd();
       document.removeEventListener("pointerdown", onDocDown, true);
     }
     function showPop(trigger, start, items) {
@@ -55,6 +59,7 @@
       });
       composerEl.append(el);
       pop = { el, items, rows, sel, idx, trigger, start };
+      markAdd();
       if (!hadListener) {
         setTimeout(() => document.addEventListener("pointerdown", onDocDown, true), 0);
       }
@@ -287,12 +292,12 @@
     }
     // The persistent globe forces a search for each message in this chat, including when global
     // search is Off. Browser-side search works for AFM and other models without a native search tool.
-    // The line above the text box: always there while web search is on, and shown for a few seconds after it is turned off
+    // On, the button itself says so. Turned off, a line above the text box says what that means, for a few seconds
     function clearWebStatus() {
       clearTimeout(webOffTimer);
       webOffTimer = null;
       if (webStatusEl) {
-        webStatusEl.remove();
+        settleAfter(foldOut(webStatusEl));
         webStatusEl = null;
       }
     }
@@ -300,57 +305,46 @@
       if (!input || !input.parentNode) {
         return;
       }
-      if (full && webOn) {
+      if (webOn) {
         clearWebStatus();
         return;
-      } // on is how it starts there, and the button says so
-      if (!webOn && !offFlash) {
-        if (!webOffTimer) {
-          clearWebStatus();
-        }
+      }
+      if (!offFlash || webStatusEl) {
         return;
-      } // keep a "turned off" message until its timer ends
-      if (!webStatusEl) {
-        webStatusEl = h("div", {
-          className: "zia-ai-webstatus",
-          onclick: () => {
-            if (webOn) {
-              setWeb(false);
-            }
-          },
-        });
-        webStatusEl.setAttribute("role", "status");
-        webStatusEl.addEventListener("mousedown", (e) => e.preventDefault()); // keep typing focus in the box
       }
-      if (webOn) {
-        clearTimeout(webOffTimer);
-        webOffTimer = null;
-        webStatusEl.className = "zia-ai-webstatus";
-        webStatusEl.title = "Click to turn web search off";
-        webStatusEl.replaceChildren(
-          icon("globe"),
-          h("span", {}, h("b", { textContent: "Web search is on" })),
-          h("span", { className: "zia-ai-webstatus-act", textContent: "Turn off" })
-        );
-      } else {
-        clearTimeout(webOffTimer);
-        webStatusEl.className = "zia-ai-webstatus zia-ai-off";
-        webStatusEl.title = "";
-        webStatusEl.replaceChildren(
-          icon("globe"),
-          h("span", {
-            textContent: searchesAlone()
-              ? "Back to automatic: it searches the web when it needs to."
-              : full
-                ? "Web search is off for this chat."
-                : "Web search is off: it will only use links on this page.",
-          })
-        );
-        webOffTimer = setTimeout(clearWebStatus, 4500);
+      webStatusEl = h(
+        "div",
+        { className: "zia-ai-webstatus" },
+        icon("globe"),
+        h("span", {
+          textContent: searchesAlone()
+            ? "Back to automatic: it searches the web when it needs to."
+            : full
+              ? "Web search is off for this chat."
+              : "Web search is off: it will only use links on this page.",
+        })
+      );
+      webStatusEl.setAttribute("role", "status");
+      input.before(webStatusEl);
+      settleAfter(foldIn(webStatusEl));
+      webOffTimer = setTimeout(clearWebStatus, 4500);
+    }
+    // The button's globe while web search is on: the loading tab's dotted one (27c-orb.js), turning for as long as it's on, which is
+    // how the button says so. With another window in front it stops, unless an answer is on its way
+    function syncWebOrb() {
+      if (closed || !webBtnEl || (!webOn && !webOrb)) {
+        return;
       }
-      if (webStatusEl.nextSibling !== input) {
-        input.before(webStatusEl);
+      if (!webOrb) {
+        webOrb = makeOrb("searching", 17); // (as wide as the line globe)
+        if (!webOrb) {
+          return;
+        }
+        webBtnEl.querySelector(".zia-ai-web-ico").append(webOrb.el);
+        webBtnEl.classList.add("zia-ai-has-orb");
       }
+      webOrb.set("searching");
+      webOrb.rest(!webOn || (windowAway && !busy));
     }
     function updateWebBtn(offFlash) {
       if (!webBtnEl) {
@@ -366,6 +360,7 @@
             ? "Web search is off for this chat. Click to turn it back on."
             : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
       syncWebStatus(offFlash === true);
+      syncWebOrb();
     }
     function setWeb(on) {
       const was = webOn;

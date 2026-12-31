@@ -199,7 +199,7 @@
       if (!hmenuEl) {
         return;
       }
-      hmenuEl.remove();
+      closeCard(hmenuEl);
       hmenuEl = null;
       hmenuKind = "";
       panel?.querySelectorAll(".zia-ai-layout, .zia-ai-modelbtn").forEach((b) => b.classList.remove("zia-ai-open"));

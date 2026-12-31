@@ -212,6 +212,10 @@
     block: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.1 4.1l7.8 7.8",
   };
   const FILLED = new Set(["stop", "play", "pause"]);
+  // drawn as a path for each part, as the parts move on their own (13b-button-motion.css)
+  const IN_PARTS = new Set(["camera", "pause", "new", "history", "chevs", "spark"]);
+  // (these ones' parts cross each other, which shows in a see-through colour: only on their own buttons, where they're drawn solid)
+  const IN_CROSSING_PARTS = new Set(["tabs", "globe", "sidebar"]);
 
   // Provider logos in the setup guide: MIT-licensed artwork from LobeHub Icons (github.com/lobehub/lobe-icons). The marks belong to their owners.
   const LOGOS = {
@@ -1240,13 +1244,18 @@
     el.append(...kids);
     return el;
   };
-  const icon = (name) => {
+  const icon = (name, onButton = false) => {
     const s = document.createElementNS(SVG_NS, "svg");
     s.setAttribute("viewBox", "0 0 16 16");
-    s.setAttribute("class", FILLED.has(name) ? "zia-ai-svg zia-ai-svg-fill" : "zia-ai-svg");
-    const p = document.createElementNS(SVG_NS, "path");
-    p.setAttribute("d", ICONS[name] || "");
-    s.append(p);
+    const crossing = onButton && IN_CROSSING_PARTS.has(name);
+    const kind = (FILLED.has(name) ? " zia-ai-svg-fill" : "") + (crossing ? " zia-ai-svg-solid" : "");
+    s.setAttribute("class", `zia-ai-svg zia-ai-i-${name}${kind}`);
+    const d = ICONS[name] || "";
+    for (const part of crossing || IN_PARTS.has(name) ? d.split(/(?=M)/) : [d]) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", part);
+      s.append(p);
+    }
     return s;
   };
   // ---------- motion ----------
@@ -1406,6 +1415,55 @@
     while (parent.children.length > nodes.length) {
       parent.lastElementChild.remove();
     }
+  }
+  // A line that comes into the message box, and goes again: room opens for it as it fades in, and closes after it, so what's round it
+  // slides instead of jumping. Both give back how long they take, in ms
+  const FOLD_MS = 240;
+  function foldFrames(el) {
+    const gap = parseFloat(getComputedStyle(el.parentNode).rowGap) || 0;
+    return [
+      { height: "0px", marginBottom: -gap + "px", opacity: 0, filter: "blur(3px)", overflow: "clip" },
+      { opacity: 0.35, offset: 0.45, filter: "blur(2px)" },
+      { height: el.getBoundingClientRect().height + "px", marginBottom: "0px", opacity: 1, filter: "blur(0)", overflow: "clip" },
+    ];
+  }
+  function foldIn(el) {
+    if (!motionOK() || !el.isConnected) {
+      return 0;
+    }
+    el._fold = el.animate(foldFrames(el), { duration: FOLD_MS, easing: EASE });
+    return FOLD_MS;
+  }
+  function foldOut(el) {
+    if (el._leaving) {
+      return 0;
+    }
+    el._leaving = true;
+    if (!motionOK() || !el.isConnected || !el.getClientRects().length) {
+      el.remove();
+      return 0;
+    }
+    const frames = foldFrames(el).reverse(); // (from the height it's at, if it was still coming in)
+    frames[1].offset = 0.55;
+    el._fold?.cancel();
+    el.style.pointerEvents = "none";
+    el.animate(frames, { duration: FOLD_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" }).onfinish = () =>
+      el.remove();
+    return FOLD_MS;
+  }
+  // a menu closing: it goes back towards what it came out of (its transform-origin) instead of vanishing
+  function closeCard(el) {
+    if (!motionOK() || !el.isConnected) {
+      el.remove();
+      return;
+    }
+    el.style.pointerEvents = "none";
+    el.inert = true;
+    el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], {
+      duration: 110,
+      easing: "ease-out",
+      fill: "forwards",
+    }).onfinish = () => el.remove();
   }
   // FLIP: run `change`, and if it moved `el` up or down, let `el` glide from where it was instead of jumping
   function glide(el, change, ms = 240) {
@@ -12372,7 +12430,8 @@
   // By default you only see ONE small pill for the step that is running right now ("Reading 1 attachment", "Searching the
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
   // line ("Read 1 attachment"). Click the pill or the line to maximise the whole process (every step, every page it
-  // opened, how long it took); click again to minimise it.
+  // opened, how long it took); click again to minimise it. Beside the words is the loading tab's orb (27c-orb.js), and then the icons
+  // of the pages found, as a tab's own icon takes the orb's place once it has loaded.
   function makeFlow(block, before, atEnd) {
     const t0 = Date.now();
     const root = h("div", { className: "zia-ai-flow zia-ai-live", hidden: true });
@@ -12407,7 +12466,15 @@
       mode = "done",
       total = 0,
       pillKey = "",
-      sumKey = "";
+      sumKey = "",
+      orb = null;
+    // what the orb does: the dotted globe while it searches, the lines finding each other while it reads, the ring while it thinks
+    const orbState = (s) =>
+      s.quiet || s.dots ? "breathing" : s.kind === "search" || s.ico === "globe" ? "searching" : "connecting";
+    const dropOrb = () => {
+      orb?.destroy();
+      orb = null;
+    };
     const fmt = (ms) => (ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) + "s";
     // after a few seconds the running step shows how long it has been going, so a slow model never looks hung
     const tick = () => {
@@ -12422,6 +12489,7 @@
       const s = active;
       if (!s || s.state !== "active") {
         pill.hidden = true;
+        dropOrb();
         pillKey = "";
         pillTime.textContent = "";
         return;
@@ -12444,21 +12512,16 @@
         className: "zia-ai-pill-text" + (first ? "" : " zia-ai-swap-in"),
         textContent: dots ? "Thinking" : s.pillText || s.label,
       }); // the one indicator: pulsing text
-      if (dots) {
-        pill.replaceChildren(words, pillTime);
-      } else {
-        pill.replaceChildren(
-          favs.length
-            ? h(
-                "span",
-                { className: "zia-ai-favs" },
-                ...favs.map((u) => h("img", { src: u, onerror: (e) => e.target.remove() }))
-              )
-            : h("span", { className: "zia-ai-pill-ico" }, icon(s.ico || "search")),
-          words,
-          pillTime
-        );
+      if (favs.length && !dots) {
+        dropOrb();
+        const icons = favs.map((u) => h("img", { src: u, onerror: (e) => e.target.remove() }));
+        pill.replaceChildren(h("span", { className: "zia-ai-favs" }, ...icons), words, pillTime);
+        return;
       }
+      orb ||= makeOrb(orbState(s), 18);
+      const mark = orb ? orb.el : dots ? null : icon(s.ico || "search");
+      pill.replaceChildren(...(mark ? [h("span", { className: "zia-ai-pill-ico" }, mark)] : []), words, pillTime);
+      orb?.set(orbState(s));
     };
     // the muted line: what has been done so far
     const refresh = () => {
@@ -12760,7 +12823,13 @@
 
   // box: the message box; from: what the ring comes out of
   function makeThinkingRing(box, from) {
-    const el = h("div", { className: "zia-ai-ring", hidden: true }, h("i"));
+    // the ring, and the light it throws on what's round the box: the same ring again, thicker and out of focus
+    const el = h(
+      "div",
+      { className: "zia-ai-rings", hidden: true },
+      h("div", { className: "zia-ai-ring-glow" }, h("div", {}, h("div", { className: "zia-ai-ring" }, h("i")))),
+      h("div", { className: "zia-ai-ring" }, h("i"))
+    );
     el.setAttribute("aria-hidden", "true");
     box.prepend(el);
     let on = false,
@@ -12849,6 +12918,89 @@
         run();
       },
     };
+  }
+
+  // ---------- the loading tab's orb, in the chat ----------
+  // While a tab loads, its icon is a small dotted orb (Zia's Ultra, src/js/28s-ultra.js). The chat has the same one where it does the
+  // same thing: the web button's globe while web search is on, and the step under way ("Searching the web") till the pages it found
+  // have icons to show. Zia lends it as window.ziaAiOrb. There is none with Ultra off: the plain icon stays.
+  const chatOrbs = new Set();
+  // light dots on dark, or dark on light: by the chat's own text (not the button's, which is in the accent), which already follows the space and the theme
+  function inkIsLight(el) {
+    const color = getComputedStyle(el).color;
+    const [r, g, b] = (color.match(/[\d.]+/g) || []).map(Number);
+    return 0.3 * r + 0.59 * g + 0.11 * b > (color.startsWith("rgb") ? 127 : 0.5);
+  }
+  // put el somewhere in the window before the next frame, or call set() once it's there: the engine lets go of one that's out of it
+  function makeOrb(state, size) {
+    const el = h("canvas", { className: "zia-ai-orb" });
+    el.setAttribute("aria-hidden", "true"); // (the words beside it say what it's doing)
+    let orb = null;
+    try {
+      orb = window.ziaAiOrb?.(el, { state, size, dark: true, weight: 1.2 }); // (as heavy as the line icons beside it)
+    } catch (e) {
+      console.warn("[Zia] AI sidebar: orb", e);
+    }
+    if (!orb) {
+      return null;
+    }
+    const wear = () => el.isConnected && orb.setDark(inkIsLight(el.closest(".zia-ai-panel") || el.parentNode));
+    const self = {
+      el,
+      wear,
+      set(to) {
+        orb.setState(to);
+        wear();
+      },
+      rest: (still) => orb.rest(still),
+      destroy() {
+        chatOrbs.delete(self);
+        orb.destroy();
+        el.remove();
+      },
+    };
+    chatOrbs.add(self);
+    return self;
+  }
+  // (the space or the theme changed: once its colours have settled)
+  let orbWearTimer = 0;
+  const orbWatch = new MutationObserver(() => {
+    clearTimeout(orbWearTimer);
+    orbWearTimer = setTimeout(() => chatOrbs.forEach((o) => o.wear()), 350);
+  });
+  orbWatch.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["zia-light", "zen-should-be-dark-mode", "lwtheme-brighttext"],
+  });
+  // is another window in front of this one?
+  let windowAway = document.documentElement.matches(":-moz-window-inactive");
+  const onWindowFront = (e) => {
+    if (e.target !== window) {
+      return;
+    }
+    windowAway = e.type === "deactivate";
+    everyChat().forEach((s) => s.syncWebOrb());
+  };
+  window.addEventListener("activate", onWindowFront);
+  window.addEventListener("deactivate", onWindowFront);
+
+  // ---------- the buttons' icons move ----------
+  // Each has a small movement of its own as the pointer comes onto it (13b-button-motion.css), as Zia's back, forward and reload do.
+  // It's played through to the end even if the pointer has gone by then: cut off half way, an icon snapped back into place.
+  const PLAY_MS = 700;
+  function playIcons(root) {
+    root.addEventListener("pointerover", (e) => {
+      const button = e.target.closest?.("button");
+      if (!button || button.contains(e.relatedTarget) || button.disabled || button._playing || !motionOK()) {
+        return;
+      }
+      button._playing = true;
+      button.classList.add("zia-ai-play");
+      setTimeout(() => {
+        button._playing = false;
+        button.classList.remove("zia-ai-play");
+      }, PLAY_MS);
+    });
   }
 
   // ---------- the docked sidebar (one per window) ----------
@@ -13518,7 +13670,8 @@
       noteTimer = null,
       pop = null,
       webStatusEl = null,
-      webOffTimer = null;
+      webOffTimer = null,
+      webOrb = null; // the button's dotted globe
     const isMember = (t) => t === src || members.includes(t);
 
     const srcUrl = () => {
@@ -13640,6 +13793,7 @@
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
       ring?.set(b, full ? "" : src.image);
+      syncWebOrb();
     };
     const updateTitle = () => {
       if (titleEl) {
@@ -13929,17 +14083,30 @@
     function clearNote() {
       clearTimeout(noteTimer);
       if (noteEl) {
-        noteEl.remove();
+        settleAfter(foldOut(noteEl));
         noteEl = null;
       }
     }
+    // the message box is on its way to a new height for this long: the chat above is put right once, at the end (41, measure)
+    function settleAfter(ms) {
+      if (input && ms) {
+        input._settleAt = Math.max(input._settleAt || 0, performance.now() + ms + 20);
+      }
+    }
     function flashNote(msg, sticky) {
-      clearNote();
       if (!pillsEl) {
         return;
       }
-      noteEl = h("div", { className: "zia-ai-addnote", textContent: msg });
-      pillsEl.after(noteEl);
+      clearTimeout(noteTimer);
+      if (noteEl) {
+        // ("Capturing…" to how it went: the words change where they are)
+        noteEl.textContent = msg;
+        bump(noteEl, [{ opacity: 0 }, { opacity: 1 }], 200);
+      } else {
+        noteEl = h("div", { className: "zia-ai-addnote", textContent: msg });
+        pillsEl.after(noteEl);
+        settleAfter(foldIn(noteEl));
+      }
       if (!sticky) {
         noteTimer = setTimeout(clearNote, 3200);
       }
@@ -14452,7 +14619,7 @@
       if (!picker) {
         return;
       }
-      picker.el.remove();
+      closeCard(picker.el);
       picker = null;
       document.removeEventListener("pointerdown", onPickerDown, true);
     }
@@ -14999,12 +15166,16 @@
         closePop();
       }
     };
+    // the + is a cross while its menu is open
+    const markAdd = () =>
+      composerEl?.querySelector(".zia-ai-add")?.classList.toggle("zia-ai-open", pop?.trigger === "plus");
     function closePop() {
       if (!pop) {
         return;
       }
-      pop.el.remove();
+      closeCard(pop.el);
       pop = null;
+      markAdd();
       document.removeEventListener("pointerdown", onDocDown, true);
     }
     function showPop(trigger, start, items) {
@@ -15050,6 +15221,7 @@
       });
       composerEl.append(el);
       pop = { el, items, rows, sel, idx, trigger, start };
+      markAdd();
       if (!hadListener) {
         setTimeout(() => document.addEventListener("pointerdown", onDocDown, true), 0);
       }
@@ -15282,12 +15454,12 @@
     }
     // The persistent globe forces a search for each message in this chat, including when global
     // search is Off. Browser-side search works for AFM and other models without a native search tool.
-    // The line above the text box: always there while web search is on, and shown for a few seconds after it is turned off
+    // On, the button itself says so. Turned off, a line above the text box says what that means, for a few seconds
     function clearWebStatus() {
       clearTimeout(webOffTimer);
       webOffTimer = null;
       if (webStatusEl) {
-        webStatusEl.remove();
+        settleAfter(foldOut(webStatusEl));
         webStatusEl = null;
       }
     }
@@ -15295,57 +15467,46 @@
       if (!input || !input.parentNode) {
         return;
       }
-      if (full && webOn) {
+      if (webOn) {
         clearWebStatus();
         return;
-      } // on is how it starts there, and the button says so
-      if (!webOn && !offFlash) {
-        if (!webOffTimer) {
-          clearWebStatus();
-        }
+      }
+      if (!offFlash || webStatusEl) {
         return;
-      } // keep a "turned off" message until its timer ends
-      if (!webStatusEl) {
-        webStatusEl = h("div", {
-          className: "zia-ai-webstatus",
-          onclick: () => {
-            if (webOn) {
-              setWeb(false);
-            }
-          },
-        });
-        webStatusEl.setAttribute("role", "status");
-        webStatusEl.addEventListener("mousedown", (e) => e.preventDefault()); // keep typing focus in the box
       }
-      if (webOn) {
-        clearTimeout(webOffTimer);
-        webOffTimer = null;
-        webStatusEl.className = "zia-ai-webstatus";
-        webStatusEl.title = "Click to turn web search off";
-        webStatusEl.replaceChildren(
-          icon("globe"),
-          h("span", {}, h("b", { textContent: "Web search is on" })),
-          h("span", { className: "zia-ai-webstatus-act", textContent: "Turn off" })
-        );
-      } else {
-        clearTimeout(webOffTimer);
-        webStatusEl.className = "zia-ai-webstatus zia-ai-off";
-        webStatusEl.title = "";
-        webStatusEl.replaceChildren(
-          icon("globe"),
-          h("span", {
-            textContent: searchesAlone()
-              ? "Back to automatic: it searches the web when it needs to."
-              : full
-                ? "Web search is off for this chat."
-                : "Web search is off: it will only use links on this page.",
-          })
-        );
-        webOffTimer = setTimeout(clearWebStatus, 4500);
+      webStatusEl = h(
+        "div",
+        { className: "zia-ai-webstatus" },
+        icon("globe"),
+        h("span", {
+          textContent: searchesAlone()
+            ? "Back to automatic: it searches the web when it needs to."
+            : full
+              ? "Web search is off for this chat."
+              : "Web search is off: it will only use links on this page.",
+        })
+      );
+      webStatusEl.setAttribute("role", "status");
+      input.before(webStatusEl);
+      settleAfter(foldIn(webStatusEl));
+      webOffTimer = setTimeout(clearWebStatus, 4500);
+    }
+    // The button's globe while web search is on: the loading tab's dotted one (27c-orb.js), turning for as long as it's on, which is
+    // how the button says so. With another window in front it stops, unless an answer is on its way
+    function syncWebOrb() {
+      if (closed || !webBtnEl || (!webOn && !webOrb)) {
+        return;
       }
-      if (webStatusEl.nextSibling !== input) {
-        input.before(webStatusEl);
+      if (!webOrb) {
+        webOrb = makeOrb("searching", 17); // (as wide as the line globe)
+        if (!webOrb) {
+          return;
+        }
+        webBtnEl.querySelector(".zia-ai-web-ico").append(webOrb.el);
+        webBtnEl.classList.add("zia-ai-has-orb");
       }
+      webOrb.set("searching");
+      webOrb.rest(!webOn || (windowAway && !busy));
     }
     function updateWebBtn(offFlash) {
       if (!webBtnEl) {
@@ -15361,6 +15522,7 @@
             ? "Web search is off for this chat. Click to turn it back on."
             : "Let the assistant search the internet. Without it, it only uses links on the page you're on.";
       syncWebStatus(offFlash === true);
+      syncWebOrb();
     }
     function setWeb(on) {
       const was = webOn;
@@ -20082,7 +20244,7 @@
       if (!hmenuEl) {
         return;
       }
-      hmenuEl.remove();
+      closeCard(hmenuEl);
       hmenuEl = null;
       hmenuKind = "";
       panel?.querySelectorAll(".zia-ai-layout, .zia-ai-modelbtn").forEach((b) => b.classList.remove("zia-ai-open"));
@@ -21354,7 +21516,7 @@
                 openHeaderMenu();
               },
             },
-            icon(full ? "history" : "sidebar"),
+            icon(full ? "history" : "sidebar", true),
             icon("chevs")
           ),
           ...(full
@@ -21463,8 +21625,7 @@
           title: "Let the assistant search the internet. Without it, it only uses links on the page you're on.",
           onclick: () => setWeb(!webOn),
         },
-        icon("globe"),
-        ...(full ? [h("span", { textContent: "Web" })] : [])
+        h("span", { className: "zia-ai-web-ico" }, icon("globe", true))
       );
       webBtnEl.setAttribute("aria-label", "Toggle web search");
       webBtnEl.setAttribute("aria-pressed", "false");
@@ -21482,7 +21643,7 @@
             }
           },
         },
-        icon("tabs")
+        icon("tabs", true)
       );
       const camBtn = h(
         "button",
@@ -21621,6 +21782,7 @@
         focusInput();
       });
       (host || panelsEl).append(panel);
+      playIcons(panel);
       setBusy(false);
     }
 
@@ -21729,6 +21891,8 @@
       hideCite(true);
       gen++;
       ctrl?.abort();
+      webOrb?.destroy();
+      webOrb = null;
       closePop();
       closePicker();
       closeHMenu();
@@ -21840,6 +22004,7 @@
       reopen,
       nameTab,
       focusInput,
+      syncWebOrb,
       get id() {
         return chatId;
       },
@@ -22703,6 +22868,11 @@
       }
       clearInterval(sweepTimer);
       backWatch.disconnect();
+      orbWatch.disconnect();
+      window.removeEventListener("activate", onWindowFront);
+      window.removeEventListener("deactivate", onWindowFront);
+      clearTimeout(orbWearTimer);
+      [...chatOrbs].forEach((o) => o.destroy());
       memLeave();
       urlBtn?.remove();
       dock?.remove();

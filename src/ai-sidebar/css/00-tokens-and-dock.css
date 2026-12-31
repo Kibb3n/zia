@@ -149,7 +149,9 @@
     height: 16px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    /* as fine as the icons in the rest of Zia: about 1.3px on screen, whatever the size (these are drawn 16 across, so a bigger one
+       needs a smaller number) */
+    stroke-width: 1.3;
     stroke-linecap: round;
     stroke-linejoin: round;
     flex: none;

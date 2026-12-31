@@ -69,6 +69,8 @@
       hideCite(true);
       gen++;
       ctrl?.abort();
+      webOrb?.destroy();
+      webOrb = null;
       closePop();
       closePicker();
       closeHMenu();
@@ -180,6 +182,7 @@
       reopen,
       nameTab,
       focusInput,
+      syncWebOrb,
       get id() {
         return chatId;
       },

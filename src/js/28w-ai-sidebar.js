@@ -75,11 +75,14 @@
         safely("ai sidebar: library", () => syncChatLibrary(false));
         window.ziaAiSidebar?.destroy();
         window.windowUtils.removeSheetUsingURIString(`${AI_SIDEBAR_URL}.css`, AUTHOR_SHEET);
+        delete window.ziaAiOrb;
         letModBack();
         letModBack = null;
         return;
       }
       letModBack = replaceAiSidebarMod();
+      // (its web button and its steps have the loading tab's orb: 27c-orb.js there. None with Ultra off)
+      window.ziaAiOrb = (canvas, options) => (ultraOn() ? ziaOrb(canvas, options) : null);
       try {
         // (an author sheet, not the user sheet chrome.css is: its plain rules have to win over
         // the browser's own, as any part of the window's do)

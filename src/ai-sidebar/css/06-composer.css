@@ -1,5 +1,5 @@
 :is(#zia-ai-dock, .zia-ai-full) {
-  /* composer: one big rounded card with context cards, the box, and attachment/search controls */
+  /* composer, on the same card as the menus that open from it (their colour, hairline edge and soft shadow): one big rounded card with context cards, the box, and attachment/search controls */
   .zia-ai-foot {
     flex: none;
     padding: 6px 14px 14px;
@@ -12,8 +12,9 @@
     padding: 12px 12px 10px 14px;
     border: 1px solid var(--line);
     border-radius: 26px;
-    background: var(--fill);
+    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) 72%, transparent);
     backdrop-filter: blur(14px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
     transition: border-color 0.2s;
   }
   .zia-ai-composer:focus-within {
@@ -89,7 +90,7 @@
   .zia-ai-page-min .zia-ai-svg {
     width: 11px;
     height: 11px;
-    stroke-width: 2.4;
+    stroke-width: 2;
   }
   .zia-ai-card:hover .zia-ai-page-min,
   .zia-ai-page-min:focus-visible,
@@ -336,11 +337,9 @@
   .zia-ai-add .zia-ai-svg,
   .zia-ai-cam .zia-ai-svg,
   .zia-ai-tabsbtn .zia-ai-svg {
-    width: 20px;
-    height: 20px;
-  }
-  .zia-ai-tabsbtn .zia-ai-svg {
-    stroke-width: 1.7;
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.15; /* (the globe's as well: one weight along the row) */
   }
   .zia-ai-chip {
     appearance: none;
@@ -383,7 +382,7 @@
   .zia-ai-send .zia-ai-svg {
     width: 18px;
     height: 18px;
-    stroke-width: 2;
+    stroke-width: 1.45;
   }
   .zia-ai-send:not([disabled]):hover {
     transform: scale(1.07);
@@ -403,7 +402,6 @@
     font-size: 12px;
     color: var(--mute);
     padding: 0 2px;
-    animation: zia-ai-fade 0.3s ease both;
   }
   .zia-ai-webstatus {
     display: flex;
@@ -412,28 +410,12 @@
     padding: 0 2px;
     font-size: 12px;
     line-height: 1.3;
-    color: var(--accent);
-    cursor: pointer;
-    animation: zia-ai-fade 0.3s ease both;
+    color: var(--mute);
   }
   .zia-ai-webstatus .zia-ai-svg {
     width: 14px;
     height: 14px;
     flex: none;
-    stroke-width: 1.8;
-  }
-  .zia-ai-webstatus b {
-    font-weight: 600;
-  }
-  .zia-ai-webstatus .zia-ai-webstatus-act {
-    margin-left: auto;
-    color: var(--mute);
-  }
-  .zia-ai-webstatus:hover .zia-ai-webstatus-act {
-    color: var(--fg);
-  }
-  .zia-ai-webstatus.zia-ai-off {
-    color: var(--mute);
-    cursor: default;
+    stroke-width: 1.4;
   }
 }

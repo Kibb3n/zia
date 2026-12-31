@@ -495,7 +495,7 @@
                 openHeaderMenu();
               },
             },
-            icon(full ? "history" : "sidebar"),
+            icon(full ? "history" : "sidebar", true),
             icon("chevs")
           ),
           ...(full
@@ -604,8 +604,7 @@
           title: "Let the assistant search the internet. Without it, it only uses links on the page you're on.",
           onclick: () => setWeb(!webOn),
         },
-        icon("globe"),
-        ...(full ? [h("span", { textContent: "Web" })] : [])
+        h("span", { className: "zia-ai-web-ico" }, icon("globe", true))
       );
       webBtnEl.setAttribute("aria-label", "Toggle web search");
       webBtnEl.setAttribute("aria-pressed", "false");
@@ -623,7 +622,7 @@
             }
           },
         },
-        icon("tabs")
+        icon("tabs", true)
       );
       const camBtn = h(
         "button",
@@ -762,6 +761,7 @@
         focusInput();
       });
       (host || panelsEl).append(panel);
+      playIcons(panel);
       setBusy(false);
     }
 

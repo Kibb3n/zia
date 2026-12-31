@@ -182,14 +182,6 @@
     transform: none;
   }
 }
-@keyframes zia-ai-globe {
-  from {
-    transform: rotate(-70deg) scale(0.8);
-  }
-  to {
-    transform: none;
-  }
-}
 @keyframes zia-ai-pop-soft {
   from {
     transform: scale(0.6);

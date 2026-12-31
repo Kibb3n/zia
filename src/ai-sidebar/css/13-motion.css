@@ -42,17 +42,30 @@
     transform-origin: 100% 100%;
     animation: zia-ai-bubble-in 0.3s var(--ease) both;
   }
-  .zia-ai-addnote {
-    animation: zia-ai-in 0.25s var(--ease) both;
-  }
   .zia-ai-webbtn {
     transition:
       background-color 0.2s,
       color 0.2s,
       transform 0.12s var(--ease);
   }
-  .zia-ai-webbtn.on .zia-ai-svg {
-    animation: zia-ai-globe 0.55s var(--ease);
+  /* the line globe and the dotted one trade places: each turns the same way, one shrinking as the other comes up */
+  .zia-ai-has-orb .zia-ai-web-ico > * {
+    transition:
+      opacity 0.22s ease,
+      transform 0.42s var(--ease);
+  }
+  .zia-ai-has-orb .zia-ai-orb {
+    opacity: 0;
+  }
+  .zia-ai-has-orb .zia-ai-orb {
+    transform: rotate(-40deg) scale(0.6);
+  }
+  .zia-ai-has-orb.on .zia-ai-svg {
+    transform: rotate(40deg) scale(0.6);
+  }
+  .zia-ai-has-orb.on .zia-ai-orb {
+    opacity: 1;
+    transform: none;
   }
   .zia-ai-modelbtn .zia-ai-svg {
     transition: transform 0.2s var(--ease);
@@ -72,9 +85,7 @@
       box-shadow 0.25s;
   }
   .zia-ai-composer:focus-within {
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
-      0 6px 22px color-mix(in srgb, var(--tint) 14%, transparent);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   }
   /* opening: the prompt box rises into place as the sidebar arrives (28-dock.js) */
   &.zia-ai-dock-in .zia-ai-foot {

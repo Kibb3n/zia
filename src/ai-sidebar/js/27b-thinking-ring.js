@@ -86,7 +86,13 @@
 
   // box: the message box; from: what the ring comes out of
   function makeThinkingRing(box, from) {
-    const el = h("div", { className: "zia-ai-ring", hidden: true }, h("i"));
+    // the ring, and the light it throws on what's round the box: the same ring again, thicker and out of focus
+    const el = h(
+      "div",
+      { className: "zia-ai-rings", hidden: true },
+      h("div", { className: "zia-ai-ring-glow" }, h("div", {}, h("div", { className: "zia-ai-ring" }, h("i")))),
+      h("div", { className: "zia-ai-ring" }, h("i"))
+    );
     el.setAttribute("aria-hidden", "true");
     box.prepend(el);
     let on = false,

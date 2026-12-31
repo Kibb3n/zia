@@ -149,7 +149,9 @@
     height: 16px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    /* as fine as the icons in the rest of Zia: about 1.3px on screen, whatever the size (these are drawn 16 across, so a bigger one
+       needs a smaller number) */
+    stroke-width: 1.3;
     stroke-linecap: round;
     stroke-linejoin: round;
     flex: none;
@@ -213,6 +215,7 @@
   .zia-ai-modelbtn .zia-ai-svg {
     width: 13px;
     height: 13px;
+    stroke-width: 1.45;
     flex: none;
   }
   .zia-ai-icon {
@@ -240,7 +243,7 @@
   }
   .zia-ai-webbtn.on {
     background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: var(--accent);
+    color: color-mix(in srgb, var(--accent) 45%, var(--fg));
   }
   .zia-ai-webbtn {
     width: 34px;
@@ -248,10 +251,20 @@
     flex: none;
     border-radius: 50%;
   }
-  .zia-ai-webbtn .zia-ai-svg {
+  .zia-ai-web-ico {
+    display: grid;
+    flex: none;
     width: 20px;
     height: 20px;
-    stroke-width: 1.8;
+  }
+  .zia-ai-web-ico > * {
+    grid-area: 1 / 1;
+    place-self: center;
+  }
+  .zia-ai-webbtn .zia-ai-svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.15;
   }
   .zia-ai-head .zia-ai-icon {
     width: 34px;
@@ -259,8 +272,9 @@
     border-radius: 999px;
   }
   .zia-ai-head .zia-ai-icon .zia-ai-svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.15;
   }
   .zia-ai-head .zia-ai-layout {
     width: auto;
@@ -272,6 +286,7 @@
   .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
     width: 13px;
     height: 13px;
+    stroke-width: 1.45;
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
@@ -1172,8 +1187,8 @@
   /* the agent's activity: ONE compact pill for whatever it is doing right now (Reading 1
      attachment, Searching the web…, or three dots while it thinks). When a step is finished it settles into a muted line
      ("Read 1 attachment"). Click either to open the full list of steps; click again to minimise it. */
-  /* There is exactly ONE loading indicator: the pulsing (shimmering) text of whatever is running. No progress bar, no ring
-     on the send button, no dots, no spinners, no breathing caret. */
+  /* There is one loading indicator: the pill, with the shimmering text of whatever is running and the loading tab's orb beside it.
+     No progress bar, no ring on the send button, no dots, no spinners, no breathing caret. */
   .zia-ai-flow {
     display: flex;
     flex-direction: column;
@@ -1277,6 +1292,9 @@
     width: 16px;
     height: 16px;
   }
+  .zia-ai-pill-ico .zia-ai-orb {
+    margin: -1px;
+  }
   .zia-ai-pill-text {
     min-width: 0;
     overflow: hidden;
@@ -1344,7 +1362,7 @@
   .zia-ai-step-ico .zia-ai-svg {
     width: 14px;
     height: 14px;
-    stroke-width: 2.2;
+    stroke-width: 1.7;
   }
   .zia-ai-step.zia-ai-done .zia-ai-step-ico {
     color: var(--accent);
@@ -1552,7 +1570,7 @@
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
-  /* composer: one big rounded card with context cards, the box, and attachment/search controls */
+  /* composer, on the same card as the menus that open from it (their colour, hairline edge and soft shadow): one big rounded card with context cards, the box, and attachment/search controls */
   .zia-ai-foot {
     flex: none;
     padding: 6px 14px 14px;
@@ -1565,8 +1583,9 @@
     padding: 12px 12px 10px 14px;
     border: 1px solid var(--line);
     border-radius: 26px;
-    background: var(--fill);
+    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) 72%, transparent);
     backdrop-filter: blur(14px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
     transition: border-color 0.2s;
   }
   .zia-ai-composer:focus-within {
@@ -1642,7 +1661,7 @@
   .zia-ai-page-min .zia-ai-svg {
     width: 11px;
     height: 11px;
-    stroke-width: 2.4;
+    stroke-width: 2;
   }
   .zia-ai-card:hover .zia-ai-page-min,
   .zia-ai-page-min:focus-visible,
@@ -1889,11 +1908,9 @@
   .zia-ai-add .zia-ai-svg,
   .zia-ai-cam .zia-ai-svg,
   .zia-ai-tabsbtn .zia-ai-svg {
-    width: 20px;
-    height: 20px;
-  }
-  .zia-ai-tabsbtn .zia-ai-svg {
-    stroke-width: 1.7;
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.15; /* (the globe's as well: one weight along the row) */
   }
   .zia-ai-chip {
     appearance: none;
@@ -1936,7 +1953,7 @@
   .zia-ai-send .zia-ai-svg {
     width: 18px;
     height: 18px;
-    stroke-width: 2;
+    stroke-width: 1.45;
   }
   .zia-ai-send:not([disabled]):hover {
     transform: scale(1.07);
@@ -1956,7 +1973,6 @@
     font-size: 12px;
     color: var(--mute);
     padding: 0 2px;
-    animation: zia-ai-fade 0.3s ease both;
   }
   .zia-ai-webstatus {
     display: flex;
@@ -1965,35 +1981,19 @@
     padding: 0 2px;
     font-size: 12px;
     line-height: 1.3;
-    color: var(--accent);
-    cursor: pointer;
-    animation: zia-ai-fade 0.3s ease both;
+    color: var(--mute);
   }
   .zia-ai-webstatus .zia-ai-svg {
     width: 14px;
     height: 14px;
     flex: none;
-    stroke-width: 1.8;
-  }
-  .zia-ai-webstatus b {
-    font-weight: 600;
-  }
-  .zia-ai-webstatus .zia-ai-webstatus-act {
-    margin-left: auto;
-    color: var(--mute);
-  }
-  .zia-ai-webstatus:hover .zia-ai-webstatus-act {
-    color: var(--fg);
-  }
-  .zia-ai-webstatus.zia-ai-off {
-    color: var(--mute);
-    cursor: default;
+    stroke-width: 1.4;
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
   /* the ring round the message box till the answer is finished (27b-thinking-ring.js): as thick as the open essential's, in the
      colours of the page's icon, over the box's own edge */
-  .zia-ai-ring {
+  .zia-ai-rings {
     --ring-stops:
       color-mix(in srgb, var(--accent) 65%, white) 0deg, var(--accent) 90deg, color-mix(in srgb, var(--accent) 65%, black) 180deg,
       var(--accent) 270deg, color-mix(in srgb, var(--accent) 65%, white) 360deg;
@@ -2002,6 +2002,14 @@
     --ring-gap: calc(188deg - var(--ring-level, 0) * 200deg);
     position: absolute;
     inset: -1px;
+    pointer-events: none;
+  }
+  .zia-ai-rings[hidden] {
+    display: none;
+  }
+  .zia-ai-ring {
+    position: absolute;
+    inset: 0;
     padding: 3px;
     border-radius: 26px;
     overflow: hidden;
@@ -2018,11 +2026,35 @@
       linear-gradient(#000 0 0);
     mask-composite: intersect, exclude;
   }
-  .zia-ai-ring[hidden] {
-    display: none;
+  /* the light round it: only outside the box (the mask leaves out its inside, round corners and all), so the words stay clear.
+     In the sidebar there's only as much room as there is beside the box */
+  .zia-ai-ring-glow {
+    --reach: 14px;
+    position: absolute;
+    inset: calc(-1 * var(--reach));
+    padding: var(--reach);
+    border-radius: calc(26px + var(--reach));
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  /* (on a pale window colour reads as a shadow well before it does as light) */
+  :root[zia-light] & .zia-ai-ring-glow {
+    opacity: 0.5;
+  }
+  .zia-ai-ring-glow > div {
+    position: absolute;
+    inset: var(--reach);
+    filter: blur(6px);
+    animation: zia-ai-ring-glow 3.6s ease-in-out infinite alternate;
+  }
+  .zia-ai-ring-glow .zia-ai-ring {
+    inset: -1px;
+    padding: 7px;
   }
   /* an icon with no colour (GitHub's, say): the text's own, light or dark */
-  .zia-ai-ring.zia-ai-ring-grey {
+  .zia-ai-rings.zia-ai-ring-grey {
     --ring-stops:
       var(--fg) 0deg, color-mix(in srgb, var(--fg) 35%, transparent) 120deg, color-mix(in srgb, var(--fg) 80%, transparent) 200deg,
       color-mix(in srgb, var(--fg) 30%, transparent) 290deg, var(--fg) 360deg;
@@ -2044,6 +2076,14 @@
   }
   to {
     transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+@keyframes zia-ai-ring-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.95;
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
@@ -2587,7 +2627,7 @@
   .zia-ai-pk-check .zia-ai-svg {
     width: 11px;
     height: 11px;
-    stroke-width: 2.8;
+    stroke-width: 2.3;
   }
   .zia-ai-pk-row:active .zia-ai-pk-check {
     transform: scale(0.85);
@@ -3328,17 +3368,30 @@
     transform-origin: 100% 100%;
     animation: zia-ai-bubble-in 0.3s var(--ease) both;
   }
-  .zia-ai-addnote {
-    animation: zia-ai-in 0.25s var(--ease) both;
-  }
   .zia-ai-webbtn {
     transition:
       background-color 0.2s,
       color 0.2s,
       transform 0.12s var(--ease);
   }
-  .zia-ai-webbtn.on .zia-ai-svg {
-    animation: zia-ai-globe 0.55s var(--ease);
+  /* the line globe and the dotted one trade places: each turns the same way, one shrinking as the other comes up */
+  .zia-ai-has-orb .zia-ai-web-ico > * {
+    transition:
+      opacity 0.22s ease,
+      transform 0.42s var(--ease);
+  }
+  .zia-ai-has-orb .zia-ai-orb {
+    opacity: 0;
+  }
+  .zia-ai-has-orb .zia-ai-orb {
+    transform: rotate(-40deg) scale(0.6);
+  }
+  .zia-ai-has-orb.on .zia-ai-svg {
+    transform: rotate(40deg) scale(0.6);
+  }
+  .zia-ai-has-orb.on .zia-ai-orb {
+    opacity: 1;
+    transform: none;
   }
   .zia-ai-modelbtn .zia-ai-svg {
     transition: transform 0.2s var(--ease);
@@ -3358,13 +3411,223 @@
       box-shadow 0.25s;
   }
   .zia-ai-composer:focus-within {
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
-      0 6px 22px color-mix(in srgb, var(--tint) 14%, transparent);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   }
   /* opening: the prompt box rises into place as the sidebar arrives (28-dock.js) */
   &.zia-ai-dock-in .zia-ai-foot {
     animation: zia-ai-rise 0.24s var(--ease) both;
+  }
+}
+:is(#zia-ai-dock, .zia-ai-full) {
+  /* ---- the buttons' icons, each with a movement of its own as the pointer comes onto it (27d-button-motion.js plays it once
+     through). Origins are in the icons' own units, 16 across; the parts are numbered as they're drawn (ICONS, 00-prompts.js) ---- */
+  /* (icons whose parts cross: as faint as the ones beside them, but as a whole, or each crossing would show) */
+  .zia-ai-svg-solid {
+    color: var(--fg);
+    opacity: 0.52; /* --mute's */
+    transition:
+      opacity 0.18s ease,
+      transform 0.42s var(--ease);
+  }
+  .zia-ai-icon:is(:hover, .zia-ai-open) .zia-ai-svg-solid {
+    opacity: 1;
+  }
+  .zia-ai-webbtn.on .zia-ai-svg-solid {
+    color: inherit;
+    opacity: 1;
+  }
+  .zia-ai-webbtn.zia-ai-has-orb.on .zia-ai-svg-solid {
+    opacity: 0;
+  }
+
+  .zia-ai-add .zia-ai-svg {
+    transition: transform 0.38s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .zia-ai-add:hover .zia-ai-svg {
+    transform: rotate(90deg);
+  }
+  /* (a cross while its menu is open) */
+  .zia-ai-add.zia-ai-open .zia-ai-svg {
+    transform: rotate(135deg);
+  }
+  .zia-ai-add.zia-ai-open {
+    background: var(--soft);
+    color: var(--fg);
+  }
+
+  /* tabs: the bar along the top dips and comes back, its two dots hopping after it */
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(2) {
+    animation: zia-ai-tabs-bar 0.5s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(n + 3) {
+    animation: zia-ai-tabs-dot 0.4s ease-in-out 0.06s;
+  }
+  .zia-ai-play .zia-ai-i-tabs path:nth-child(4) {
+    animation-delay: 0.14s;
+  }
+
+  /* the globe turns on its axis: the line down its middle narrows, and opens out again the other way round */
+  .zia-ai-play .zia-ai-i-globe path:nth-child(3) {
+    transform-origin: 8px 8px;
+    animation: zia-ai-globe-turn 0.65s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+
+  /* the camera takes a picture: a small press down, and the lens closes and opens */
+  .zia-ai-play .zia-ai-i-camera {
+    animation: zia-ai-camera-press 0.45s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-camera path:nth-child(2) {
+    transform-origin: 8px 8.5px;
+    animation: zia-ai-camera-lens 0.45s ease-in-out;
+  }
+
+  /* send: the arrow leaves by the top and comes back in from below. Pause: its bars take turns */
+  .zia-ai-send {
+    overflow: clip;
+  }
+  .zia-ai-play .zia-ai-i-send {
+    animation: zia-ai-send-off 0.46s;
+  }
+  .zia-ai-play .zia-ai-i-pause path {
+    transform-origin: 8px 8px;
+    animation: zia-ai-pause-bar 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-pause path:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+
+  /* along the top: the pencil writes, the clock's hands go back, the panel's edge slides, the arrows part, the cross turns */
+  .zia-ai-play .zia-ai-i-new path:nth-child(2) {
+    animation: zia-ai-pencil 0.6s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-history path:nth-child(3) {
+    transform-origin: 8px 8px;
+    animation: zia-ai-clock-back 0.65s var(--ease);
+  }
+  .zia-ai-play .zia-ai-i-sidebar path:nth-child(n + 2) {
+    animation: zia-ai-panel-edge 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-chevs path {
+    animation: zia-ai-chev-up 0.45s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-chevs path:nth-child(2) {
+    animation-name: zia-ai-chev-down;
+  }
+  .zia-ai-close .zia-ai-svg {
+    transition: transform 0.38s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .zia-ai-close:hover .zia-ai-svg {
+    transform: rotate(90deg);
+  }
+  .zia-ai-membtn.zia-ai-play .zia-ai-svg {
+    animation: zia-ai-think-pulse 0.5s ease-in-out;
+  }
+  .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) .zia-ai-svg,
+  .zia-ai-jump.zia-ai-play .zia-ai-svg {
+    animation: zia-ai-nudge-down 0.45s ease-in-out;
+  }
+
+  /* suggestions: the two stars twinkle in turn */
+  .zia-ai-play .zia-ai-i-spark path {
+    transform-origin: 6.5px 7px;
+    animation: zia-ai-twinkle 0.5s ease-in-out;
+  }
+  .zia-ai-play .zia-ai-i-spark path:nth-child(2) {
+    transform-origin: 12px 11.7px;
+    animation-delay: 0.14s;
+  }
+}
+@keyframes zia-ai-tabs-bar {
+  35% {
+    transform: translateY(1.6px);
+  }
+}
+@keyframes zia-ai-tabs-dot {
+  45% {
+    transform: translateY(1.3px);
+  }
+}
+@keyframes zia-ai-globe-turn {
+  to {
+    transform: scaleX(-1);
+  }
+}
+@keyframes zia-ai-camera-press {
+  30% {
+    transform: translateY(1.5px) scale(0.95);
+  }
+}
+@keyframes zia-ai-camera-lens {
+  40% {
+    transform: scale(0.35);
+  }
+}
+@keyframes zia-ai-send-off {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  42% {
+    transform: translateY(-28px);
+    animation-timing-function: step-end;
+  }
+  43% {
+    transform: translateY(28px);
+    animation-timing-function: var(--ease);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes zia-ai-pause-bar {
+  40% {
+    transform: scaleY(0.6);
+  }
+}
+@keyframes zia-ai-pencil {
+  20% {
+    transform: translate(-1px, 0.8px) rotate(-3deg);
+  }
+  45% {
+    transform: translate(0.9px, -0.3px) rotate(2deg);
+  }
+  70% {
+    transform: translate(-0.5px, 0.5px) rotate(-1deg);
+  }
+}
+@keyframes zia-ai-clock-back {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes zia-ai-panel-edge {
+  40% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes zia-ai-chev-up {
+  45% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes zia-ai-chev-down {
+  45% {
+    transform: translateY(1.5px);
+  }
+}
+@keyframes zia-ai-think-pulse {
+  40% {
+    transform: scale(1.12);
+  }
+}
+@keyframes zia-ai-nudge-down {
+  45% {
+    transform: translateY(2px);
+  }
+}
+@keyframes zia-ai-twinkle {
+  45% {
+    transform: scale(0.55) rotate(25deg);
   }
 }
 @keyframes zia-ai-rise {
@@ -3548,14 +3811,6 @@
   }
   to {
     opacity: 1;
-    transform: none;
-  }
-}
-@keyframes zia-ai-globe {
-  from {
-    transform: rotate(-70deg) scale(0.8);
-  }
-  to {
     transform: none;
   }
 }
@@ -3780,7 +4035,8 @@
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-aura,
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-mark,
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-status i,
-  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring > i {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring > i,
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring-glow > div {
     animation: none !important;
   }
   :is(#zia-ai-dock, .zia-ai-full),
@@ -3900,25 +4156,12 @@
     max-width: 80%;
   }
 
-  /* web search is on to begin with, so its button says what it is */
-  .zia-ai-webbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: auto;
-    padding: 0 13px 0 9px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 550;
+  /* (more room for the light round the message box) */
+  .zia-ai-ring-glow {
+    --reach: 26px;
   }
-  .zia-ai-webbtn .zia-ai-svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .zia-ai-webbtn.on {
-    color: color-mix(in srgb, var(--accent) 45%, var(--fg));
+  .zia-ai-ring-glow > div {
+    filter: blur(9px);
   }
 
   /* nothing said yet: the question and the message box in the middle of the tab, a little above it */

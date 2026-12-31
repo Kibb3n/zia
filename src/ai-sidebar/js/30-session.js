@@ -78,7 +78,8 @@
       noteTimer = null,
       pop = null,
       webStatusEl = null,
-      webOffTimer = null;
+      webOffTimer = null,
+      webOrb = null; // the button's dotted globe
     const isMember = (t) => t === src || members.includes(t);
 
     const srcUrl = () => {
@@ -200,6 +201,7 @@
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
       ring?.set(b, full ? "" : src.image);
+      syncWebOrb();
     };
     const updateTitle = () => {
       if (titleEl) {
@@ -489,17 +491,30 @@
     function clearNote() {
       clearTimeout(noteTimer);
       if (noteEl) {
-        noteEl.remove();
+        settleAfter(foldOut(noteEl));
         noteEl = null;
       }
     }
+    // the message box is on its way to a new height for this long: the chat above is put right once, at the end (41, measure)
+    function settleAfter(ms) {
+      if (input && ms) {
+        input._settleAt = Math.max(input._settleAt || 0, performance.now() + ms + 20);
+      }
+    }
     function flashNote(msg, sticky) {
-      clearNote();
       if (!pillsEl) {
         return;
       }
-      noteEl = h("div", { className: "zia-ai-addnote", textContent: msg });
-      pillsEl.after(noteEl);
+      clearTimeout(noteTimer);
+      if (noteEl) {
+        // ("Capturing…" to how it went: the words change where they are)
+        noteEl.textContent = msg;
+        bump(noteEl, [{ opacity: 0 }, { opacity: 1 }], 200);
+      } else {
+        noteEl = h("div", { className: "zia-ai-addnote", textContent: msg });
+        pillsEl.after(noteEl);
+        settleAfter(foldIn(noteEl));
+      }
       if (!sticky) {
         noteTimer = setTimeout(clearNote, 3200);
       }

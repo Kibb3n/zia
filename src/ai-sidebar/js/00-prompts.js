@@ -212,6 +212,10 @@
     block: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.1 4.1l7.8 7.8",
   };
   const FILLED = new Set(["stop", "play", "pause"]);
+  // drawn as a path for each part, as the parts move on their own (13b-button-motion.css)
+  const IN_PARTS = new Set(["camera", "pause", "new", "history", "chevs", "spark"]);
+  // (these ones' parts cross each other, which shows in a see-through colour: only on their own buttons, where they're drawn solid)
+  const IN_CROSSING_PARTS = new Set(["tabs", "globe", "sidebar"]);
 
   // Provider logos in the setup guide: MIT-licensed artwork from LobeHub Icons (github.com/lobehub/lobe-icons). The marks belong to their owners.
   const LOGOS = {

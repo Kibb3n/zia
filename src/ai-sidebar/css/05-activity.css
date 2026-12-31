@@ -58,8 +58,8 @@
   /* the agent's activity: ONE compact pill for whatever it is doing right now (Reading 1
      attachment, Searching the web…, or three dots while it thinks). When a step is finished it settles into a muted line
      ("Read 1 attachment"). Click either to open the full list of steps; click again to minimise it. */
-  /* There is exactly ONE loading indicator: the pulsing (shimmering) text of whatever is running. No progress bar, no ring
-     on the send button, no dots, no spinners, no breathing caret. */
+  /* There is one loading indicator: the pill, with the shimmering text of whatever is running and the loading tab's orb beside it.
+     No progress bar, no ring on the send button, no dots, no spinners, no breathing caret. */
   .zia-ai-flow {
     display: flex;
     flex-direction: column;
@@ -163,6 +163,9 @@
     width: 16px;
     height: 16px;
   }
+  .zia-ai-pill-ico .zia-ai-orb {
+    margin: -1px;
+  }
   .zia-ai-pill-text {
     min-width: 0;
     overflow: hidden;
@@ -230,7 +233,7 @@
   .zia-ai-step-ico .zia-ai-svg {
     width: 14px;
     height: 14px;
-    stroke-width: 2.2;
+    stroke-width: 1.7;
   }
   .zia-ai-step.zia-ai-done .zia-ai-step-ico {
     color: var(--accent);

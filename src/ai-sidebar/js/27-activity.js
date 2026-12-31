@@ -2,7 +2,8 @@
   // By default you only see ONE small pill for the step that is running right now ("Reading 1 attachment", "Searching the
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
   // line ("Read 1 attachment"). Click the pill or the line to maximise the whole process (every step, every page it
-  // opened, how long it took); click again to minimise it.
+  // opened, how long it took); click again to minimise it. Beside the words is the loading tab's orb (27c-orb.js), and then the icons
+  // of the pages found, as a tab's own icon takes the orb's place once it has loaded.
   function makeFlow(block, before, atEnd) {
     const t0 = Date.now();
     const root = h("div", { className: "zia-ai-flow zia-ai-live", hidden: true });
@@ -37,7 +38,15 @@
       mode = "done",
       total = 0,
       pillKey = "",
-      sumKey = "";
+      sumKey = "",
+      orb = null;
+    // what the orb does: the dotted globe while it searches, the lines finding each other while it reads, the ring while it thinks
+    const orbState = (s) =>
+      s.quiet || s.dots ? "breathing" : s.kind === "search" || s.ico === "globe" ? "searching" : "connecting";
+    const dropOrb = () => {
+      orb?.destroy();
+      orb = null;
+    };
     const fmt = (ms) => (ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) + "s";
     // after a few seconds the running step shows how long it has been going, so a slow model never looks hung
     const tick = () => {
@@ -52,6 +61,7 @@
       const s = active;
       if (!s || s.state !== "active") {
         pill.hidden = true;
+        dropOrb();
         pillKey = "";
         pillTime.textContent = "";
         return;
@@ -74,21 +84,16 @@
         className: "zia-ai-pill-text" + (first ? "" : " zia-ai-swap-in"),
         textContent: dots ? "Thinking" : s.pillText || s.label,
       }); // the one indicator: pulsing text
-      if (dots) {
-        pill.replaceChildren(words, pillTime);
-      } else {
-        pill.replaceChildren(
-          favs.length
-            ? h(
-                "span",
-                { className: "zia-ai-favs" },
-                ...favs.map((u) => h("img", { src: u, onerror: (e) => e.target.remove() }))
-              )
-            : h("span", { className: "zia-ai-pill-ico" }, icon(s.ico || "search")),
-          words,
-          pillTime
-        );
+      if (favs.length && !dots) {
+        dropOrb();
+        const icons = favs.map((u) => h("img", { src: u, onerror: (e) => e.target.remove() }));
+        pill.replaceChildren(h("span", { className: "zia-ai-favs" }, ...icons), words, pillTime);
+        return;
       }
+      orb ||= makeOrb(orbState(s), 18);
+      const mark = orb ? orb.el : dots ? null : icon(s.ico || "search");
+      pill.replaceChildren(...(mark ? [h("span", { className: "zia-ai-pill-ico" }, mark)] : []), words, pillTime);
+      orb?.set(orbState(s));
     };
     // the muted line: what has been done so far
     const refresh = () => {
