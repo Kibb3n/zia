@@ -11763,8 +11763,11 @@
         // (a single row already spans the sidebar: the grid folds away the
         // columns it doesn't need)
         const empty = columns - (tabs.length % columns || columns);
-        if (tabs.length > columns && empty > 0) {
-          wanted.set(tabs[tabs.length - 1], empty + 1);
+        // (a tab dragged over them has a cell here meanwhile, Zen's placeholder: beside the last
+        // one, not a row under it, or that slid along at its full width, out over the page)
+        const dragged = grid.querySelector(":scope > vbox:not(.tabbrowser-tab)") ? 1 : 0;
+        if (tabs.length > columns && empty > dragged) {
+          wanted.set(tabs[tabs.length - 1], empty + 1 - dragged);
         }
       }
     }
@@ -11839,6 +11842,27 @@
     });
     watchPrefs([FILL_ROW_PREF, ZIA_WIDTH_PREF, TWO_PER_ROW_PREF], schedule);
     schedule();
+  }
+
+  // Zen's pill back to the open tab, when that's scrolled out of sight, stayed up after the tab
+  // went into the essentials, which have nowhere to scroll: Zen looks again only as another tab
+  // is opened. (While a tab's dragged it's hidden too, 06-folders-and-sidebar.css.)
+  function hideScrollPillForEssentials() {
+    const show = (away) => {
+      for (const pill of document.querySelectorAll(".zen-workspace-scroll-to-tab")) {
+        pill.toggleAttribute("zia-away", away);
+      }
+    };
+    window.addEventListener("TabAddedToEssentials", () => {
+      if (gBrowser.selectedTab.hasAttribute("zen-essential")) {
+        show(true);
+      }
+    });
+    // (a moment for Zen to see it's back in the list)
+    window.addEventListener("TabRemovedFromEssentials", () => setTimeout(() => {
+      show(gBrowser.selectedTab.hasAttribute("zen-essential"));
+    }, 500));
+    gBrowser.tabContainer.addEventListener("TabSelect", () => show(false));
   }
 
   function watchFolderCloseButtons() {
@@ -17682,6 +17706,15 @@
       settle();
       setTimeout(settle, 0);
     });
+    // (torn off into a window of its own, the tab's gone from this one before that hears of
+    // it: the rows it was over stayed shifted, one on another, until the mouse came back)
+    window.addEventListener("dragend", () => {
+      setTimeout(() => {
+        if (drag) {
+          settle();
+        }
+      }, 0);
+    }, true);
 
     // A drag that ends where this window can't see (another window, the desktop, its tab
     // closed) never sends dragend, leaving every tab's x hidden until a restart. No mouse
@@ -27178,6 +27211,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("watchFolderCloseButtons", watchFolderCloseButtons);
     safely("watchEmptyFolders", watchEmptyFolders);
     safely("watchEssentialRows", watchEssentialRows);
+    safely("hideScrollPillForEssentials", hideScrollPillForEssentials);
     safely("watchSplitEssentials", watchSplitEssentials);
     safely("watchLightSpace", watchLightSpace);
     safely("watchSidebarPaint", watchSidebarPaint);

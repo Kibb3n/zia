@@ -3952,6 +3952,15 @@
       settle();
       setTimeout(settle, 0);
     });
+    // (torn off into a window of its own, the tab's gone from this one before that hears of
+    // it: the rows it was over stayed shifted, one on another, until the mouse came back)
+    window.addEventListener("dragend", () => {
+      setTimeout(() => {
+        if (drag) {
+          settle();
+        }
+      }, 0);
+    }, true);
 
     // A drag that ends where this window can't see (another window, the desktop, its tab
     // closed) never sends dragend, leaving every tab's x hidden until a restart. No mouse

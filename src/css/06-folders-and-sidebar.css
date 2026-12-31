@@ -490,6 +490,12 @@
   & .zen-workspace-scroll-to-tab-arrow {
     opacity: 0.6;
   }
+
+  /* (the open tab isn't lost while it's in your hand, or once it's an essential) */
+  &[zia-away],
+  :root[zia-dragging-tab] & {
+    visibility: hidden !important;
+  }
 }
 
 :is(#tabs-newtab-button, #vertical-tabs-newtab-button):hover {

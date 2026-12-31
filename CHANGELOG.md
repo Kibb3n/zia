@@ -88,6 +88,11 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Dragging a tab over the essentials: when the last one is stretched across its row, it makes room for it beside itself. It slid out
+  under the page at its full width.
+- Dragging a tab out into a window of its own no longer leaves the others on top of each other until you point at them.
+- Zen's button back to the open tab stays away while you drag that tab, and once it's an essential. It was left floating
+  over the sidebar until you opened another tab.
 - Picture-in-picture's subtitles panel fits in the player again, and its button shows when subtitles are on. Newer
   versions of Zen had changed the parts it's made of.
 - In a PDF, the find bar opens under the viewer's toolbar instead of over its buttons. Adding a signature or a picture's

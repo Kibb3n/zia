@@ -412,6 +412,7 @@
     safely("watchFolderCloseButtons", watchFolderCloseButtons);
     safely("watchEmptyFolders", watchEmptyFolders);
     safely("watchEssentialRows", watchEssentialRows);
+    safely("hideScrollPillForEssentials", hideScrollPillForEssentials);
     safely("watchSplitEssentials", watchSplitEssentials);
     safely("watchLightSpace", watchLightSpace);
     safely("watchSidebarPaint", watchSidebarPaint);
