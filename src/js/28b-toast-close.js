@@ -1,6 +1,20 @@
   // Zen's toasts (the little notes up in the corner, like "Copied") go away
   // on a timer that stops while the mouse is over them. Zia gives each one
-  // a small ✕ to close it straight away, with the same fade Zen uses.
+  // a small ✕ to close it straight away, with the same fade Zen uses; an icon
+  // before its words for what it's about, as the address bar's rows have; and
+  // Zen's own button, an icon alone, its name.
+  const TOAST_ICONS = [
+    [/error|invalid|corrupted|blocked|limit|export-js|import-js/, "alert-circle"],
+    [/capture-copied/, "photo"],
+    [/copy|copied/, "link"],
+    [/background-tab|tab-routed/, "plus"],
+    [/zoom/, "search"],
+    [/close-all/, "x"],
+  ];
+  const TOAST_BUTTONS = {
+    "zen-copy-current-url-button": "Share",
+    "zen-open-background-tab-button": "Go to tab",
+  };
   function addToastCloseButtons() {
     const container = document.getElementById("zen-toast-container");
     if (!container) {
@@ -21,9 +35,30 @@
       });
     };
     const addTo = (toast) => {
-      if (!toast.classList?.contains("zen-toast") || toast.querySelector(".zia-toast-close")) {
+      if (!toast.classList?.contains("zen-toast")) {
         return;
       }
+      // (Zen makes its button afresh, at the end, when the same toast comes again)
+      const action = toast.querySelector("toolbarbutton");
+      if (action) {
+        const name = TOAST_BUTTONS[action.id];
+        if (name) {
+          action.setAttribute("label", name);
+        }
+        const x = toast.querySelector(".zia-toast-close");
+        if (x) {
+          toast.insertBefore(action, x);
+        }
+      }
+      if (toast.querySelector(".zia-toast-close")) {
+        return;
+      }
+      const id = toast._messageId || "";
+      const icon = document.createElementNS(XHTML_NS, "span");
+      icon.className = "zia-toast-icon";
+      const name = TOAST_ICONS.find(([about]) => about.test(id))?.[1] || "check";
+      icon.style.setProperty("--zia-toast-icon", `url("chrome://sine/content/zia/icons/ui/${name}.svg")`);
+      toast.prepend(icon);
       const button = document.createElementNS(XHTML_NS, "button");
       button.className = "zia-toast-close";
       button.title = "Close";

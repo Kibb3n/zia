@@ -20,12 +20,17 @@ Every release of Zia, newest first. The format follows
 - "This site", under the address bar's list, asks the AI sidebar what you typed about the page you're on. The
   sidebar opens beside the page, and the page always goes with the question. It searched the web for pages
   of that site before. With the AI sidebar off, it isn't there.
+- The little notes in the corner ("Copied current URL!") are after the address bar's list: its grey, or its
+  white in a light space, an icon for what each is about, and Share, Go to tab and Undo as outlined buttons
+  with their names.
 
 ### Fixed
 
 - With the address bar in the sidebar, clicking it flashed the page's address, squeezed into the little
   bar, before the list opened. It keeps the page's title till then. The list now unrolls out of the bar,
   rather than fading in with the sidebar's tabs showing through it.
+- Those notes kept Zen's accent colour and its raised black button: 2.131.0's new look for them mostly
+  didn't take.
 
 ## [2.131.0] — 2026-12-31
 

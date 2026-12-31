@@ -1,151 +1,178 @@
 /* Zen's toasts (the little notes up in the corner, like "Copied current URL!"),
-   as Zia's card: they came in the space's accent, with a raised black button.
-   In the toolbar's colour and ink, as the screenshot buttons that show in the
-   same corner are (25c-screenshots), and their buttons flat, a tile behind
-   them on hover. The ✕ is Zia's (28b-toast-close.js), and so is the Undo
-   (tidy-downloads/tidy-downloads.js). */
+   as a small one of the address bar's pop-up (18b-simple-pop-up): its grey, or
+   its white in a light space, its edge and lift; a quiet icon before the words,
+   as its rows have (28b-toast-close.js); and what can be done about it as one
+   of the outlined buttons in its foot. They came in the space's accent, with a
+   raised black button. (Zen's own rules win over Zia's unless Zia's are
+   !important: without it here, the accent and the black button stayed.) */
 :root:not(#zia-none) #zen-toast-container .zen-toast {
-  --zia-toast-bg: var(--zia-tab-card-bg);
-  --zia-toast-edge: var(--zia-glass-edge-lit-dark), 0 8px 28px rgba(0, 0, 0, 0.32);
-  --zia-toast-tile: color-mix(in srgb, currentColor 11%, transparent);
+  --zia-toast-bg: var(--zia-urlbar-open-bg);
+  --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
 
-  box-sizing: border-box;
-  gap: 2px;
-  min-height: 40px;
+  box-sizing: border-box !important;
+  gap: 0 !important;
+  min-height: 48px !important;
   /* (room for a second line, which some have) */
-  max-height: none;
-  padding: 6px 7px 6px 10px;
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
+  max-height: none !important;
+  padding: 8px 10px 8px 16px !important;
+  border-radius: calc(14px * var(--zia-squircle-grow)) !important;
   corner-shape: var(--zia-squircle) !important;
-  background: var(--zia-toast-bg);
-  box-shadow: var(--zia-toast-edge);
-  color: rgb(255, 255, 255);
-  color-scheme: dark;
-  font-size: var(--zia-text-size);
-  font-weight: 500;
+  background: var(--zia-toast-bg) !important;
+  box-shadow: var(--zia-toast-shadow) !important;
+  color: rgb(251, 251, 254) !important;
+  color-scheme: dark !important;
+  font-size: var(--zia-text-size) !important;
+  font-weight: var(--zia-tab-weight) !important;
 
-  /* a key in the words, as a small tile */
+  & label {
+    margin: 0 !important;
+  }
+
+  & .description {
+    margin-top: 1px !important;
+    font-size: 11px !important;
+    opacity: 0.6 !important;
+  }
+
+  /* a key in the words */
   & label span {
-    background: var(--zia-toast-tile);
-    border-radius: var(--zia-close-radius);
+    padding: 2px 6px !important;
+    border-radius: 6px !important;
+    background: color-mix(in srgb, currentColor 10%, transparent) !important;
+    font-weight: 500 !important;
   }
 
-  /* Zen's own button (Share, on a copied link) */
-  & toolbarbutton {
-    width: 26px;
-    min-width: 26px;
-    height: 26px;
-    min-height: 26px;
-    margin: 0 0 0 4px;
-    padding: 0;
-    color: inherit;
-
-    &::before {
-      background: transparent;
-      border: none;
-      border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-      corner-shape: var(--zia-squircle) !important;
-      box-shadow: none;
-    }
-
-    &:hover::before {
-      background: var(--zia-toast-tile);
-      transform: none;
-    }
-
-    & .toolbarbutton-icon {
-      opacity: 0.7;
-    }
-
-    &:hover .toolbarbutton-icon {
-      opacity: 1;
-    }
+  & > .zia-toast-icon {
+    flex: none !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin-inline-end: 10px !important;
+    background: var(--zia-toast-icon) center / contain no-repeat !important;
+    -moz-context-properties: fill, fill-opacity !important;
+    fill: currentColor !important;
+    fill-opacity: 0.6 !important;
   }
 
-  & :is(.zia-toast-close, .zia-rc-toast-undo) {
-    appearance: none;
-    flex: none;
-    height: 26px;
-    min-height: 26px;
-    margin: 0;
-    border: none;
-    border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle) !important;
-    background: transparent center / 14px no-repeat;
-    -moz-context-properties: fill, fill-opacity;
-    fill: currentColor;
-    box-shadow: none;
-    color: inherit;
-    font: inherit;
-    opacity: 0.7;
-    cursor: pointer;
+  /* Zen's own button (Share, on a copied link) and Zia's Undo (tidy-downloads.js) */
+  & > :is(toolbarbutton, .zia-rc-toast-undo) {
+    appearance: none !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex: none !important;
+    order: 0 !important;
+    width: auto !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    margin: 0 !important;
+    margin-inline-start: 16px !important;
+    padding: 0 !important;
+    padding-inline: 10px 12px !important;
+    border: 1px solid color-mix(in srgb, currentColor 13%, transparent) !important;
+    border-radius: 15px !important;
+    background: none !important;
+    color: color-mix(in srgb, currentColor 72%, transparent) !important;
+    font: inherit !important;
+    cursor: pointer !important;
 
     &:hover {
-      background-color: var(--zia-toast-tile);
-      opacity: 1;
+      background-color: color-mix(in srgb, currentColor 8%, transparent) !important;
+      color: inherit !important;
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--zia-loading-color);
-      outline-offset: -2px;
-      opacity: 1;
+    &::before {
+      content: none !important;
+    }
+
+    & > .toolbarbutton-icon {
+      width: 15px !important;
+      height: 15px !important;
+      margin: 0 !important;
+      opacity: 1 !important;
+    }
+
+    & > .toolbarbutton-text {
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
     }
   }
 
-  & .zia-toast-close {
-    width: 26px;
-    min-width: 26px;
-    padding: 0;
-    background-image: url("chrome://sine/content/zia/icons/ui/x.svg");
+  & > .zia-rc-toast-undo::before {
+    content: "" !important;
+    width: 15px !important;
+    height: 15px !important;
+    background: url("chrome://sine/content/zia/icons/ui/arrow-back-up.svg") center / contain no-repeat !important;
+    -moz-context-properties: fill, fill-opacity !important;
+    fill: currentColor !important;
   }
 
-  & .zia-rc-toast-undo {
-    margin-inline-start: 4px;
-    padding: 0 9px 0 27px;
-    background-image: url("chrome://sine/content/zia/icons/ui/arrow-back-up.svg");
-    background-position: 8px center;
+  & > .zia-toast-close {
+    appearance: none !important;
+    flex: none !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    margin: 0 !important;
+    margin-inline-start: 6px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: url("chrome://sine/content/zia/icons/ui/x.svg") center / 14px no-repeat !important;
+    -moz-context-properties: fill, fill-opacity !important;
+    fill: currentColor !important;
+    fill-opacity: 0.5 !important;
+    color: inherit !important;
+    cursor: pointer !important;
+
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 8%, transparent) !important;
+      fill-opacity: 0.9 !important;
+    }
   }
-}
 
-:root[zia-light]:not(#zia-none) #zen-toast-container .zen-toast {
-  --zia-toast-edge: var(--zia-glass-edge-soft-light), 0 8px 28px rgba(0, 0, 0, 0.14);
-  color: rgb(28, 28, 32);
-  color-scheme: light;
-}
-
-/* the toolbar's colour and ink ("Toolbar in the site's colour" off: Zia's card, above) */
-:root:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
-  --zia-toast-bg: var(--zia-site-bg, var(--zia-tab-card-bg));
-}
-
-:root[zia-site-light="true"]:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
-  --zia-toast-edge: var(--zia-glass-edge-soft-light), 0 8px 28px rgba(0, 0, 0, 0.14);
-  color: var(--zia-light-ink, rgb(28, 28, 32));
-  color-scheme: light;
-}
-
-:root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
-  --zia-toast-edge: var(--zia-glass-edge-lit-dark), 0 8px 28px rgba(0, 0, 0, 0.32);
-  color: rgb(255, 255, 255);
-  color-scheme: dark;
-}
-
-/* without the glass, a hairline in the ink: in the page's own colour, the card
-   had no edge over it */
-@media not -moz-pref("zia.glass") {
-  :root:not(#zia-none) #zen-toast-container .zen-toast {
-    outline: 0.5px solid color-mix(in srgb, currentColor 16%, transparent);
-    outline-offset: -0.5px;
+  & > :is(.zia-toast-close, .zia-rc-toast-undo):focus-visible {
+    outline: 2px solid var(--zia-loading-color) !important;
+    outline-offset: -2px !important;
   }
 }
 
-/* see-through with the cards (zia.cards.blur), solid while the page shows a video; the page
-   under one a layer Firefox composites itself, so the blur sees it, only while it's up (both
-   as the hover cards', 07-hover-cards) */
-@media -moz-pref("zia.cards.blur") {
+/* light in a light space, as the pop-up is (which stays dark in a private window) */
+:root[zia-light]:not([privatebrowsingmode="temporary"]):not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-bg: rgb(248, 249, 250);
+  --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
+  color: rgb(28, 28, 30) !important;
+  color-scheme: light !important;
+}
+
+/* in the toolbar's colour where the pop-up is ("Address bar pop-up takes the toolbar's colour") */
+@media -moz-pref("zia.urlbar.site-color") {
+  :root:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+    --zia-toast-bg: var(--zia-site-bg, var(--zia-urlbar-open-bg));
+  }
+
+  :root[zia-site-light="true"]:not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+    --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
+    color: rgb(28, 28, 30) !important;
+    color-scheme: light !important;
+  }
+
+  :root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+    --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
+    color: rgb(251, 251, 254) !important;
+    color-scheme: dark !important;
+  }
+}
+
+/* see-through where the pop-up is (zia.urlbar.pop-up-blur), solid while the page shows a
+   video; the page under one a layer Firefox composites itself, so the blur sees it, only
+   while it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
+@media -moz-pref("zia.urlbar.pop-up-blur") {
   :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
-    background: color-mix(in srgb, var(--zia-toast-bg) 78%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
+    background: color-mix(in srgb, var(--zia-toast-bg) 78%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(1.6) !important;
   }
 
   :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {
