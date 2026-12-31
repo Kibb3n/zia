@@ -70,7 +70,7 @@
         now = pageNow();
       if (full) {
         if (!old && !reopening) {
-          logEl.append(h("div", { className: "zia-ai-empty" }, h("div", { className: "zia-ai-empty-logo" })));
+          logEl.append(h("div", { className: "zia-ai-empty" }));
         }
         return;
       }
@@ -262,9 +262,9 @@
       if (provider() === "apple") {
         return [
           "Quick, short answers.",
-          "One careful pass. The answer is as long as the question needs.",
-          "Reads long pages in full, drafts an answer, then fact-checks it against the page. Slower.",
-          "The same, and reads more: links, attachments and long pages. Slowest.",
+          "A few paragraphs when there's something to explain, a sentence when there isn't.",
+          "Longer answers. Reads long pages in full, then checks its facts against the page. Slower.",
+          "The longest: plans big questions and writes them part by part. Reads more links and files too. Slowest.",
         ][v - 1];
       }
       const base = ["Quick, short answers.", "Balanced answers.", "Thorough answers.", "The most careful answers."][

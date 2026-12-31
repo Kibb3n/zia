@@ -94,7 +94,7 @@
     filter: blur(9px);
   }
 
-  /* nothing said yet: Zen's logo and the message box in the middle of the tab, a little above it */
+  /* nothing said yet: only the message box, in the middle of the tab, a little above it */
   .zia-ai-panel:has(.zia-ai-empty) {
     .zia-ai-head {
       margin-bottom: auto;
@@ -111,16 +111,6 @@
   .zia-ai-empty {
     margin: 0;
     padding: 0;
-  }
-  /* (in the text's colour, black or white, not Zen's coral. The rings are 600 of the picture's 1024 across, so it's
-     drawn that much larger to lose the space round them) */
-  .zia-ai-empty-logo {
-    align-self: center;
-    width: 64px;
-    height: 64px;
-    background: var(--fg);
-    mask: url("chrome://branding/content/about-logo.svg") center / calc(100% * 1024 / 600) no-repeat;
-    animation: zia-ai-in 0.4s var(--ease) both;
   }
 
   /* menus on the message box stay beside its buttons, and the lists keep to the column */
