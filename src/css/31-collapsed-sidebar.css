@@ -44,6 +44,12 @@
     display: none !important;
   }
 
+  /* (New Tab's + too: the nudge that lines it up with the icons in the open sidebar put it to
+     one side of them here) */
+  & :is(#tabs-newtab-button, #vertical-tabs-newtab-button) > .toolbarbutton-icon {
+    translate: none !important;
+  }
+
   & .tabbrowser-tab > .tab-stack > .tab-background,
   & tab-group[split-view-group] > .tab-group-container {
     --zia-active-glow-color: transparent !important;

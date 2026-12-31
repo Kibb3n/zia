@@ -364,6 +364,7 @@
     safely("watchSplitPanes", watchSplitPanes);
     ifOn("find-bar", "watchFindBars", watchFindBars);
     safely("watchSpaceColor", watchSpaceColor);
+    safely("recolourSpacesWithScheme", recolourSpacesWithScheme);
     safely("animateEssentialsAdds", animateEssentialsAdds);
     ifOn("undo-close", "watchUndoClose", watchUndoClose);
     ifOn("tab-numbers", "watchTabNumbers", watchTabNumbers);

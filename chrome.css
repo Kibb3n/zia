@@ -1994,6 +1994,30 @@
       box-shadow: var(--zia-glass-edge-thick) !important;
     }
   }
+
+  /* A wide essential (marked by 24-essentials-rows-and-folder-close.js): a square as wide as the
+     tile and more, in the tile's middle, so it reaches both ends however it's turned. (Margins,
+     as a percentage of them is of the width; 28s-ultra.js moves it by translate, rotate and scale) */
+  .tabbrowser-tab[zen-essential][zia-wide][visuallyselected] > .tab-stack > .tab-background::after {
+    inset: 50% auto auto 50% !important;
+    box-sizing: border-box !important;
+    width: 130% !important;
+    height: auto !important;
+    aspect-ratio: 1 !important;
+    margin: -65% 0 0 -65% !important;
+    padding: 0 !important;
+    mask: none !important;
+    /* (an icon in greys has no hues: a soft light round it, in the sidebar's ink) */
+    --zia-hue-soft: color-mix(in srgb, currentColor 30%, transparent);
+    background: conic-gradient(currentColor, var(--zia-hue-soft), currentColor, var(--zia-hue-soft), currentColor) !important;
+    filter: blur(9px) !important;
+  }
+
+  /* (its icon's hues, round and back to the first) */
+  .tabbrowser-tab[zen-essential][zia-wide][zia-hues][visuallyselected] > .tab-stack > .tab-background::after {
+    background: conic-gradient(var(--zia-hue-1), var(--zia-hue-2), var(--zia-hue-3), var(--zia-hue-1)) !important;
+    filter: blur(9px) saturate(1.5) brightness(1.1) !important;
+  }
 }
 
 /* Zen 1.23's floating music notes, over playing tabs and the media card:
@@ -13091,6 +13115,12 @@ button[part~="dialog-button"][default]::after {
 
   & zen-folder > .tab-group-label-container > .zia-folder-close {
     display: none !important;
+  }
+
+  /* (New Tab's + too: the nudge that lines it up with the icons in the open sidebar put it to
+     one side of them here) */
+  & :is(#tabs-newtab-button, #vertical-tabs-newtab-button) > .toolbarbutton-icon {
+    translate: none !important;
   }
 
   & .tabbrowser-tab > .tab-stack > .tab-background,

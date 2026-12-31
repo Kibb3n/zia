@@ -36,13 +36,20 @@
       return operator === "OR" ? results.some(Boolean) : results.every(Boolean);
     };
 
+    // (the search and the cards' edges don't hang on the list of settings, or on any one
+    // setting's conditions: whichever failed, all three went missing)
     const apply = async (doc) => {
-      const known = await loadRows();
-      for (const [id, pref] of known) {
-        const row = pref.conditions && doc.getElementById(id);
-        if (row) {
-          row.style.display = holds(pref.conditions, pref.operator || "OR") ? "flex" : "none";
+      try {
+        for (const [id, pref] of await loadRows()) {
+          const row = pref.conditions && doc.getElementById(id);
+          if (row) {
+            safely(`settings: ${id}`, () => {
+              row.style.display = holds(pref.conditions, pref.operator || "OR") ? "flex" : "none";
+            });
+          }
         }
+      } catch (err) {
+        noteError("settings: list", err);
       }
       addSearch(doc);
       search(doc);

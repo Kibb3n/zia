@@ -31,6 +31,19 @@
     }
   }
 
+  // Light or dark, each space's text is coloured for it as Zen draws the space's theme, which
+  // it did afresh only for the one you're in: after a change the others kept the old ink, and
+  // slid in with their name and New Tab unreadable, put right once they'd landed.
+  function recolourSpacesWithScheme() {
+    const recolour = () => {
+      for (const space of window.gZenWorkspaces?.getWorkspaces?.() || []) {
+        window.gZenThemePicker?.invalidateGradientCacheIfChanged?.(space);
+      }
+    };
+    // (once Zen has gone over to it itself)
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setTimeout(() => safely("recolourSpaces", recolour), 100));
+  }
+
   function watchSpaceColor() {
     let frame = null;
     let lastKey = null;

@@ -56,6 +56,32 @@
     }
   }
 
+  // An essential much wider than it's tall (the last one stretched along its row, or a row of
+  // one or two) has the colour round it, while it's open, made from its icon's strongest hues
+  // (04-tabs-sound-bars-and-essentials.css). Zen's, the icon itself blurred, is as tall as the
+  // tile: turning (28s-ultra.js), it left a wide one's ends bare, and unturned it repeated.
+  const WIDE_ESSENTIAL = 2.2;
+
+  function markWideEssentials() {
+    for (const tab of document.querySelectorAll(".zen-essentials-container > .tabbrowser-tab[zen-essential]")) {
+      const { width, height } = boundsOf(tab);
+      if (!width) {
+        continue;
+      }
+      const wide = width > height * WIDE_ESSENTIAL && !tab.hasAttribute("zia-split-tile");
+      tab.toggleAttribute("zia-wide", wide);
+      if (wide) {
+        faviconPalette(tab).then((palette) => {
+          // (undefined: its icon changed meanwhile, and comes round again)
+          if (palette !== undefined) {
+            palette?.forEach((color, i) => tab.style.setProperty(`--zia-hue-${i + 1}`, color));
+            tab.toggleAttribute("zia-hues", !!palette);
+          }
+        });
+      }
+    }
+  }
+
   function watchEssentialRows() {
     const essentials = document.getElementById("zen-essentials");
     if (!essentials) {
@@ -67,6 +93,7 @@
         frame = requestAnimationFrame(() => {
           frame = 0;
           fillEssentialRows();
+          safely("markWideEssentials", markWideEssentials);
         });
       }
     };
@@ -79,6 +106,11 @@
     new ResizeObserver(schedule).observe(essentials);
     new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ["zen-sidebar-expanded"] });
     window.addEventListener("ZenWorkspacesUIUpdate", schedule);
+    gBrowser.tabContainer.addEventListener("TabAttrModified", (event) => {
+      if (event.detail?.changed?.includes("image") && event.target.hasAttribute("zia-wide")) {
+        schedule();
+      }
+    });
     watchPrefs([FILL_ROW_PREF, ZIA_WIDTH_PREF, TWO_PER_ROW_PREF], schedule);
     schedule();
   }

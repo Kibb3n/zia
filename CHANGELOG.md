@@ -81,6 +81,12 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- An open essential that's stretched along its row has its site's colours all the way round. With "Ultra" on they turned
+  away from its ends, which were left grey.
+- Switching spaces after a change between light and dark: the space coming in had its name and "New Tab" in the old
+  colours, too faint to read, until it was in place.
+- With the sidebar collapsed to icons, New Tab's + is in line with the tabs' icons. It sat a little to their right.
+- Zia's list in Sine's settings keeps its search and its rounded cards if one of the settings can't be read.
 - AI sidebar: the camera button took a picture of the top of the page, however far down you were. It takes what you see.
 - Gemini on high effort could stop mid-answer, as its thinking used up the room for the answer.
 - The note after you clear your tabs says which keys bring them back, Cmd/Ctrl+Z. With Zen Tidy Tabs there was
