@@ -59,6 +59,13 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- A keyword search's chip in the address bar (type an engine's keyword, or pick Bookmarks or Tabs) had its name off to
+  one side and up against the icon. It goes round the icon and the name now, both straight above the ones in the list,
+  and its x to leave the search is back.
+- Rows in the address bar's list that open a page said "Google" after their name, and so did a search with any other
+  engine. Each says its own now, and so does the button at the foot.
+- Split view: the three dots on a pane's edge sit in the gap beside it. They were on the pane's border, and reached over
+  its close button.
 - Bookmarks, History or Synced Tabs open beside the page, and then the Library: the panel stayed where it was, over the
   Library's text. It moves along with the page now.
 - Opening the AI sidebar showed a second, wider copy of the page beside the page for a moment.

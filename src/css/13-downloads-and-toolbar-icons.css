@@ -228,7 +228,7 @@
     height: 22px !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 0 3px 0 10px !important;
+    padding: 0 4px 0 10px !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
@@ -237,10 +237,27 @@
     color: inherit !important;
   }
 
-  /* The text after it starts Zia's gap between icon and text away, the
-     same gap the pill has before it, after the search icon: the room is
-     the text's own (Firefox's was three times that; a margin on the pill
-     didn't make any) */
+  /* Opened, the pill goes round the icon before it as well, so that icon and name both sit
+     straight above the rows' own: the pill after the icon put the name a few pixels off from
+     the names below it, and all but touched the icon. The gap between the two is the rows'
+     (measured by zia.uc.js: what's left of it for the bar's own text is less) */
+  #urlbar[searchmode][breakout-extend]:not([zia-classic]) {
+    --zia-pill-reach: 8px;
+
+    & #identity-box {
+      position: relative !important;
+      z-index: 1 !important;
+      margin-inline-end: 0 !important;
+    }
+
+    & #urlbar-search-mode-indicator {
+      margin-inline-start: calc(-16px - var(--zia-pill-reach)) !important;
+      padding-inline-start: calc(16px + var(--zia-pill-reach) + var(--zia-pop-row-gap, 10px)) !important;
+    }
+  }
+
+  /* The text after it starts a set gap away: the room is the text's own (Firefox's was
+     three times that; a margin on the pill didn't make any) */
   #urlbar[searchmode] .urlbar-input-box {
     margin-inline-start: 0 !important;
     padding-inline-start: 0 !important;
@@ -248,7 +265,7 @@
 
   #urlbar[searchmode] .urlbar-input {
     margin-inline-start: 0 !important;
-    padding-inline-start: var(--zia-pop-text-gap, 10px) !important;
+    padding-inline-start: 8px !important;
   }
 
   #urlbar #urlbar-search-mode-indicator-title {
@@ -259,7 +276,9 @@
     font-weight: 500 !important;
   }
 
+  /* (Zen hides it, which also left the pill's room for it empty, its name off to one side) */
   #urlbar #urlbar-search-mode-indicator-close {
+    display: block !important;
     width: 16px !important;
     height: 16px !important;
     min-width: 16px !important;

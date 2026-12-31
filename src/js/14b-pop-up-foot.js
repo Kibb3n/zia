@@ -18,7 +18,9 @@
   // What Return does with a result, in a word
   function returnWord(result) {
     if (!result) {
-      return defaultEngineName() || "Search";
+      // (a keyword search's engine, or in your bookmarks, tabs or history, none)
+      const { searchMode } = gURLBar;
+      return (searchMode ? searchMode.engineName : defaultEngineName()) || "Search";
     }
     const { payload } = result;
     if (payload.dynamicType === "ziaChat") {
@@ -120,7 +122,11 @@
     if (pageInFront() && window.ziaAiSidebar?.canAsk()) {
       actions.push({ icon: "world-search", label: "This site", tip: `Ask the AI sidebar about this page: “${text}”`, run: () => window.ziaAiSidebar.askPage(text) });
     }
-    actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }, ...chatAction(text));
+    // (unless that's where Return searches already, in a keyword search)
+    if (gURLBar.searchMode?.engineName !== "YouTube") {
+      actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) });
+    }
+    actions.push(...chatAction(text));
     if (places) {
       actions.push(
         { icon: "photo", label: "Images", tip: `Find pictures of “${text}”`, run: to(places.images + words) },

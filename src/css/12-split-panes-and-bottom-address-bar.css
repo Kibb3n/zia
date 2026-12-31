@@ -185,6 +185,19 @@
   }
 }
 
+/* Zen's handle on a pane's edge (three dots: move it, open it full) sits in the middle of the gap
+   beside the pane. Zen reckons with a gap all on one side of the pane; Zia's is shared between the
+   two, which left the dots on the card's border, and their reach over the pane's close button. */
+.zen-split-view-dots {
+  --zia-dots-reach: 6px;
+  padding-inline: var(--zia-dots-reach) !important;
+  translate: calc(var(--zia-dots-reach) + (var(--zen-split-row-gap) + 1px) / 2) calc(-1 * var(--zen-space-10)) !important;
+
+  :root[zen-right-side="true"] & {
+    translate: calc(-1 * var(--zia-dots-reach) - (var(--zen-split-row-gap) + 1px) / 2) calc(-1 * var(--zen-space-10)) !important;
+  }
+}
+
 .zia-pane-bar[window-buttons] {
   padding-inline-end: var(--zia-split-buttons-width) !important;
 }

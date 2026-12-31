@@ -6824,21 +6824,17 @@
     }
   }
 
+  // "Search with Google" after a row is just "Google": the engine that row searches with, which
+  // isn't always the one you use (a keyword search's own). Any other row's words ("Visit") are its own.
   function shortenEngineActions(results) {
-    const name = defaultEngineName();
-    if (!name) {
-      return;
-    }
-    for (const action of results.querySelectorAll(".urlbarView-action")) {
-      if (action.classList.contains("urlbarView-switchToTab") ||
-          action.closest(".urlbarView-row")?.getAttribute("type") === "switchtab") {
+    for (const row of results.querySelectorAll(".urlbarView-row")) {
+      const name = row.result?.payload.engine;
+      const action = name && row.querySelector(".urlbarView-action");
+      if (!action || action.classList.contains("urlbarView-switchToTab") || row.getAttribute("type") === "switchtab") {
         continue;
       }
       const text = action.textContent || "";
       if (!text || text === name) {
-        continue;
-      }
-      if (!text.includes(name) && !action.hasAttribute("data-l10n-id")) {
         continue;
       }
       action.removeAttribute("data-l10n-id");
@@ -6889,6 +6885,8 @@
     if (popIconStart === null) {
       popIconStart = clamp(iconRect.left - barRect.left, 0, 60);
       popTextGap = clamp(titleRect.left - iconRect.right, 0, 40);
+      // (as the rows have it, for a keyword search's pill: the other is made up to it below)
+      urlbar.style.setProperty("--zia-pop-row-gap", `${popTextGap}px`);
       urlbar.style.setProperty("--zia-pop-icon-start", `${popIconStart}px`);
       urlbar.style.setProperty("--zia-pop-text-gap", `${popTextGap}px`);
     }
@@ -7063,7 +7061,9 @@
   // What Return does with a result, in a word
   function returnWord(result) {
     if (!result) {
-      return defaultEngineName() || "Search";
+      // (a keyword search's engine, or in your bookmarks, tabs or history, none)
+      const { searchMode } = gURLBar;
+      return (searchMode ? searchMode.engineName : defaultEngineName()) || "Search";
     }
     const { payload } = result;
     if (payload.dynamicType === "ziaChat") {
@@ -7165,7 +7165,11 @@
     if (pageInFront() && window.ziaAiSidebar?.canAsk()) {
       actions.push({ icon: "world-search", label: "This site", tip: `Ask the AI sidebar about this page: “${text}”`, run: () => window.ziaAiSidebar.askPage(text) });
     }
-    actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }, ...chatAction(text));
+    // (unless that's where Return searches already, in a keyword search)
+    if (gURLBar.searchMode?.engineName !== "YouTube") {
+      actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) });
+    }
+    actions.push(...chatAction(text));
     if (places) {
       actions.push(
         { icon: "photo", label: "Images", tip: `Find pictures of “${text}”`, run: to(places.images + words) },
