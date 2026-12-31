@@ -130,7 +130,8 @@
           "value": true
         }
       }
-    ]
+    ],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
@@ -193,11 +194,11 @@
     "defaultValue": "cmd",
     "options": [
       {
-        "label": "Cmd (Ctrl on Windows and Linux)",
+        "label": "Cmd/Ctrl",
         "value": "cmd"
       },
       {
-        "label": "Option (Alt on Windows and Linux)",
+        "label": "Option/Alt",
         "value": "alt"
       }
     ],
@@ -397,12 +398,6 @@
   },
   {
     "type": "checkbox",
-    "label": "Folders open and close with a spring",
-    "property": "zia.folders.bounce",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
     "label": "Coloured folders show their colour only when hovered or open",
     "property": "zia.folders.tint-when-open",
     "defaultValue": false,
@@ -429,6 +424,12 @@
         }
       }
     ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Folders open and close with a spring",
+    "property": "zia.folders.bounce",
+    "defaultValue": true
   },
   {
     "type": "checkbox",
@@ -556,19 +557,19 @@
     "conditions": [
       {
         "if": {
+          "property": "zia.urlbar.zia-look",
+          "value": true
+        }
+      },
+      {
+        "if": {
           "property": "zia.urlbar.dia-style",
           "value": true
         }
       }
     ],
+    "operator": "AND",
     "since": "2.129.0"
-  },
-  {
-    "type": "checkbox",
-    "label": "Your search engine's suggestions as you type (it's sent what you type, never from a private window)",
-    "property": "zia.urlbar.search-suggestions",
-    "defaultValue": true,
-    "since": "2.132.0"
   },
   {
     "type": "checkbox",
@@ -578,11 +579,18 @@
     "conditions": [
       {
         "if": {
+          "property": "zia.urlbar.zia-look",
+          "value": true
+        }
+      },
+      {
+        "if": {
           "property": "zia.urlbar.dia-style",
           "value": true
         }
       }
-    ]
+    ],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
@@ -590,6 +598,12 @@
     "property": "zia.urlbar.site-color",
     "defaultValue": false,
     "conditions": [
+      {
+        "if": {
+          "property": "zia.urlbar.zia-look",
+          "value": true
+        }
+      },
       {
         "if": {
           "property": "zia.urlbar.dia-style",
@@ -623,7 +637,8 @@
           "value": false
         }
       }
-    ]
+    ],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
@@ -673,6 +688,13 @@
       }
     ],
     "operator": "AND"
+  },
+  {
+    "type": "checkbox",
+    "label": "Your search engine's suggestions as you type (it's sent what you type, never from a private window)",
+    "property": "zia.urlbar.search-suggestions",
+    "defaultValue": true,
+    "since": "2.132.0"
   },
   {
     "type": "checkbox",
@@ -1029,7 +1051,7 @@
     "defaultValue": "local",
     "options": [
       {
-        "label": "Only models on this computer",
+        "label": "Models on this computer",
         "value": "local"
       },
       {
@@ -1266,7 +1288,7 @@
     "placeholder": false,
     "options": [
       {
-        "label": "My space's, lighter in light mode and darker in dark",
+        "label": "My space's (automatic)",
         "value": "auto"
       },
       {

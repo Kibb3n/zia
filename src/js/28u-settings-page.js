@@ -351,7 +351,10 @@
         continue;
       }
       const row = make("div", "zia-set-row", section.group);
-      row.classList.toggle("sub", !!entry.conditions);
+      // (set in under the setting it goes with: where the whole section goes with one elsewhere,
+      // as Apple Intelligence does with the AI sidebar, there's nothing over it to be set in from)
+      section.hasMain ||= !entry.conditions;
+      row.classList.toggle("sub", !!entry.conditions && !!section.hasMain);
       const text = make("div", "zia-set-text", row);
       const [name, detail] = settingName(entry);
       const label = make("div", "zia-set-label", text, name);

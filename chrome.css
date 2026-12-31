@@ -12858,6 +12858,7 @@ button[part~="dialog-button"][default]::after {
       flex: 1;
       min-width: 0;
       height: 100%;
+      color: inherit !important; /* (the system's own ink was white in a light space) */
       margin: 0 !important;
       padding: 0 !important;
       border: 0 !important;

@@ -99,6 +99,10 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Zia's settings: what you type in the search can be read in a light space. It was white on light grey.
+- Zia's settings: each setting is under the one it goes with ("See-through pop-up" was under "Search suggestions", and
+  "Folder colour on hover only" under "Springy folders"), ones that do nothing with their main setting off are hidden,
+  and long choices are no longer cut off.
 - AI sidebar: the Effort slider's empty part is no longer bright white in the dark, "Nothing yet…" notes line up with
   what's around them, and the lines under Memory and Apple Intelligence aren't cut off.
 - A bookmarks folder's menu, on the bookmarks bar, has the same corners and edge as every other menu.
