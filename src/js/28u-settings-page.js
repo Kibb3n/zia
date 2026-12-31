@@ -127,6 +127,7 @@
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
     "zia.urlbar.longer-list": ["Longer pop-up list", "Up to ten suggestions, each with its address, and no bar under them."],
+    "zia.urlbar.search-suggestions": ["Search suggestions", "Your search engine's, as you type: it's sent what you type. Never from a private window."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.urlbar.site-color": ["Site-coloured pop-up", "Takes the toolbar's colour as it opens."],
     "zia.urlbar.title-only": ["Title only", "Shows the page's title in the domain's colour until clicked."],

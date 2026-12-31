@@ -8283,6 +8283,9 @@
   const LONGER_POP_UP_PREF = "zia.urlbar.longer-list";
   const SIMPLE_POP_UP_ROWS = 6;
   const FIREFOX_POP_UP_ROWS = 10;
+  // Your search engine's suggestions as you type, which Zen has off. (Suggestions, not the results themselves: search engines
+  // answer a page of results asked for by anything but a tab with a CAPTCHA, and then your own searches too.)
+  const SUGGESTIONS_PREF = "zia.urlbar.search-suggestions";
   const simplePopUp = () =>
     !Services.prefs.getBoolPref(LONGER_POP_UP_PREF, false) &&
     Services.prefs.getBoolPref("zia.urlbar.dia-style", true) &&
@@ -8292,13 +8295,14 @@
   // one by one in applyZenDefaults), and the ones watched as they change.
   const ZIA_OPTIONS = [
     "zia.urlbar.dia-style",
+    SUGGESTIONS_PREF,
     "zia.newtab.real-tab",
     "zia.tabs.sound-bars",
     "zia.toolbar.site-color",
     "zia.split.drop-cards",
     "zia.page.rounding",
   ];
-  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", LONGER_POP_UP_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
+  const WATCHED_OPTIONS = ["zia.urlbar.zia-look", "zia.urlbar.dia-style", LONGER_POP_UP_PREF, SUGGESTIONS_PREF, "zia.newtab.real-tab", "zia.toolbar.site-color", "zia.split.drop-cards"];
 
   function watchOptions() {
     const urlbar = gURLBar?.textbox || document.getElementById("urlbar");
@@ -8319,6 +8323,10 @@
         defaults.setBoolPref("zen.splitView.enable-tab-drop", !Services.prefs.getBoolPref("zia.split.drop-cards", true));
         // (the default only: a number of your own in about:config stays)
         defaults.setIntPref("browser.urlbar.maxRichResults", simplePopUp() ? SIMPLE_POP_UP_ROWS : FIREFOX_POP_UP_ROWS);
+        // (defaults too, so off in Zen's own Search settings is off; never in a private window, which has its own setting)
+        const suggestions = Services.prefs.getBoolPref(SUGGESTIONS_PREF, true);
+        defaults.setBoolPref("browser.search.suggest.enabled", suggestions);
+        defaults.setBoolPref("browser.urlbar.suggest.searches", suggestions);
       } catch (err) {
         noteError("options: apply (2)", err);
       }
@@ -24338,6 +24346,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.urlbar.zia-look": ["Zia address bar", "Off: Zen's own."],
     "zia.urlbar.dia-style": ["Zia address pop-up", "Off: Zen's."],
     "zia.urlbar.longer-list": ["Longer pop-up list", "Up to ten suggestions, each with its address, and no bar under them."],
+    "zia.urlbar.search-suggestions": ["Search suggestions", "Your search engine's, as you type: it's sent what you type. Never from a private window."],
     "zia.urlbar.pop-up-blur": ["See-through pop-up", "The page is blurred behind it. Solid while a video shows, which keeps its colours."],
     "zia.urlbar.site-color": ["Site-coloured pop-up", "Takes the toolbar's colour as it opens."],
     "zia.urlbar.title-only": ["Title only", "Shows the page's title in the domain's colour until clicked."],

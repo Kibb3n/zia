@@ -565,6 +565,13 @@
   },
   {
     "type": "checkbox",
+    "label": "Your search engine's suggestions as you type (it's sent what you type, never from a private window)",
+    "property": "zia.urlbar.search-suggestions",
+    "defaultValue": true,
+    "since": "2.132.0"
+  },
+  {
+    "type": "checkbox",
     "label": "The pop-up is see-through, the page blurred behind",
     "property": "zia.urlbar.pop-up-blur",
     "defaultValue": true,

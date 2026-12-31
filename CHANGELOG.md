@@ -6,6 +6,12 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The address bar suggests searches as you type, from your own search engine, under what you typed. Zen has
+  them off, as the search engine is sent what you type: "Search suggestions" in Settings turns them off
+  again. Private windows never ask for them.
+
 ### Fixed
 
 - With the address bar in the sidebar, clicking it flashed the page's address, squeezed into the little

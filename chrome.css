@@ -813,6 +813,45 @@
       padding: 0 !important;
     }
 
+    /* a search suggestion with a picture and a word on what it is, on one line as the rest are */
+    & .urlbarView-row[type="rich-search"] {
+      & .urlbarView-favicon {
+        flex: none !important;
+        border-radius: 3px !important;
+        object-fit: contain;
+      }
+
+      & .urlbarView-row-body {
+        display: flex !important;
+        align-items: center;
+        min-width: 0;
+      }
+
+      & .urlbarView-row-body-top {
+        flex: 0 1 auto;
+        min-width: 0;
+      }
+
+      & :is(.urlbarView-action, .urlbarView-title-separator, .urlbarView-url, .urlbarView-row-body-bottom) {
+        display: none !important;
+      }
+
+      & .urlbarView-row-body-description:not(:empty) {
+        flex: 1 1 0;
+        min-width: 0;
+        margin-inline-start: 0.4em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--zia-text-size) !important;
+        color: color-mix(in srgb, currentColor 58%, transparent) !important;
+
+        &::before {
+          content: "— ";
+        }
+      }
+    }
+
     & .urlbarView-row :is(.urlbarView-title,
       .urlbarView-url,
       .urlbarView-action,

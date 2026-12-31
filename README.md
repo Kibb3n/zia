@@ -71,6 +71,7 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - Open tabs are marked **Switch to tab**.
 - A paperclip copies the page's link.
 - The list is short, as Dia's is: up to six suggestions, each just its title, with a bar under them. **Longer pop-up list** in Settings gives you up to ten, each with its address.
+- As you type, your search engine's suggestions come under the search, then pages you've been to. For that it's sent what you type, though never from a private window. **Search suggestions** in Settings turns them off.
 - With nothing typed, it's where you were: the tabs you used last, in any space, then pages you've been to that aren't open now.
 - **Chat**, the last row under what you type, asks the AI in a tab of its own (⌃⌘⏎, or Ctrl+Alt+Enter).
 - ⇧⌘⏎ (Ctrl+Shift+Enter) searches for what you typed, whichever row is picked. The rows show their keys.
@@ -274,6 +275,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Zia address bar | On |
 | Zia address pop-up | On |
 | Longer pop-up list | Off |
+| Search suggestions | On |
 | See-through pop-up | On |
 | Site-coloured pop-up | Off |
 | Title only | Off |
@@ -365,6 +367,7 @@ Mostly as defaults, so a value you set yourself in `about:config` is kept. The e
 - `browser.urlbar.trimHttps` → on, unless **Full address** is on.
 - `browser.urlbar.untrimOnUserInteraction` → off at every start, and its `.featureGate` off, so the address isn't expanded as you click it.
 - `browser.urlbar.suggest.calculator` and `browser.urlbar.unitConversion.enabled` → on.
+- `browser.search.suggest.enabled` and `browser.urlbar.suggest.searches` → on, unless **Search suggestions** is off.
 - `media.videocontrols.picture-in-picture.improved-video-controls.enabled` → on.
 - `media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled` follows **Auto picture-in-picture**.
 - `media.videocontrols.picture-in-picture.enable-when-occluded.enabled` is on by default while a window is minimised or on another desktop, with **Picture-in-picture when minimised** and **Picture-in-picture when you swipe away**.
