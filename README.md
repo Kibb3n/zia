@@ -210,7 +210,7 @@ Your chats, the sidebar's too, are in the Library under **Chats**. Search them b
 - **Bookmarks and History** as a second sidebar beside the page.
 - **The Library** drawn the way Zia draws the sidebar. History, Downloads and Boosts are in single lines, with long days folded; **Longer Library lists** in Settings shows everything. In a search, the arrows and Return open what's found.
 - **The site panel** with reader view along its top. Press **Extensions** to fold them away.
-- **PDFs** in a cleaner viewer.
+- **PDFs** in Firefox's own viewer, with round buttons and your space's gradient and grain. Option-click (Alt) its **⋮** for page tools: split, delete, reverse, number or watermark pages, add other PDFs, or save as pictures, text or a smaller copy.
 - **Smart folders:** a model on your machine names new folders and picks their icons.
 - **Download names:** finished downloads renamed by AI, with an undo.
 

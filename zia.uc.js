@@ -813,11 +813,11 @@
     });
   }
 
-  // PDFs in Dia's look (actors/ZiaPdfChild.sys.mjs). The query string
+  // PDFs in the space's colours (actors/ZiaPdfChild.sys.mjs). The query string
   // changes every session: Firefox caches these modules by address, and
   // would otherwise keep running an older copy after Zia updates.
   function registerPdfActor() {
-    registerActor("ZiaPdf", { DOMContentLoaded: {} }, "the PDF view", { version: `?v=${Date.now()}` });
+    registerActor("ZiaPdf", { DOMContentLoaded: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
   }
 
   // Which tabs show a video on screen, in any of their frames, for Zia's see-through
@@ -866,7 +866,7 @@
         allFrames,
         messageManagerGroups: groups,
         // Firefox only starts a helper inside a website's process when told it's
-        // safe there; these only report back (the PDF one's browser side does nothing,
+        // safe there; these only report back (the PDF one is told the space's colours,
         // and a link the Zia one hands over is checked again before it opens)
         safeForUntrustedWebProcess: true,
       });
@@ -24455,7 +24455,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.swipe.dia-arrow": ["Swipe arrow", "Dia's round arrow when swiping back or forward. Hold it to list the pages."],
     "zia.split.pane-bars": ["Address bar on each pane", "In split view. Off: one address bar, for the pane you're in."],
     "zia.split.drop-cards": ["Split drop cards", "When dragging a tab onto the page to split it. Off: Zen's."],
-    "zia.pdf.dia-style": ["Zia PDF viewer", "Reopen a PDF to see it."],
+    "zia.pdf.dia-style": ["Zia PDF viewer", "In your space's colours, with page tools: Option-click (Alt) its ⋮. Reopen a PDF to see it."],
     "zia.status-bar": ["Link previews", "Shows where a link goes, at the foot of the page, as you hover it."],
     "zia.window-buttons.hide": ["Hide window buttons", "For keyboard users."],
     "zia.window-buttons.dim": ["Dimmed window buttons", "They just dim on hover. Off: Windows' own."],
@@ -26166,6 +26166,81 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
 
   const easelLibrary = { id: "easels", after: ["media"], wanted: easelsOn, words: addEaselWords, section: easelSection };
   const syncEaselLibrary = (on) => syncLibrarySection(easelLibrary, on);
+  // ---------- PDFs in the space's colours ----------
+  // A PDF wears the space as an easel and a chat in a tab do: its gradient and grain over the whole tab, a shade
+  // lighter or darker than the window (zia-pdf.css). Firefox's viewer is a page, so it can't see the window's
+  // colours: each one asks for them as it opens (actors/ZiaPdfChild.sys.mjs), and is sent them as they change.
+  function pdfColours() {
+    const light = root.hasAttribute("zia-light");
+    const rootStyle = getComputedStyle(root);
+    const accent = rootStyle.getPropertyValue("--zen-primary-color").trim() || "rgb(120, 120, 128)";
+    // (a space with no colour of its own only darkens what's behind the window, which a page can't show)
+    if (root.getAttribute("zen-default-theme") === "true") {
+      return { light, paint: "none", flat: light ? "rgb(243, 243, 245)" : "rgb(38, 38, 40)", accent, glow: "transparent", "grain-opacity": "0" };
+    }
+    // (what's behind a space's paint that lets some through, as on easels)
+    const base = light ? [255, 255, 255, 255] : [28, 28, 32, 255];
+    // (the space's gradient is on the element Zen paints it with; the window itself only has a grey)
+    const layer = document.getElementById("zen-browser-background");
+    const style = layer ? getComputedStyle(layer) : rootStyle;
+    const valueOf = (name) => style.getPropertyValue(name).trim();
+    const value = valueOf("--zen-main-browser-background");
+    const average = value && paintColor(value);
+    return {
+      light,
+      // (a plain colour can only be a background's last layer, so it's made into a gradient)
+      paint: !average ? "none" : /gradient\(/.test(value) ? value : `linear-gradient(${value}, ${value})`,
+      flat: cssColor(average ? colorOver(average, base) : base),
+      accent,
+      glow: accent,
+      grain: valueOf("--zen-grain-texture") || "none",
+      "grain-tile": valueOf("--zen-grain-tile") || "155px",
+      "grain-rendering": valueOf("--zen-grain-rendering") || "auto",
+      "grain-opacity": String((Number(valueOf("--zen-grainy-background-opacity")) || 0) * (Number(valueOf("--zen-grain-alpha")) || 0)),
+    };
+  }
+
+  function watchPdfColours() {
+    window.ZiaPdfColours = pdfColours;
+    const viewerIn = (browser) => browser?.browsingContext?.currentWindowGlobal?.getExistingActor("ZiaPdf");
+    let sent = "";
+    // only the PDFs on screen (as the colours are moving), or them all (once they've stopped)
+    const update = (all) => {
+      const viewers = gBrowser.browsers.filter((browser) => all || browser.docShellIsActive).map(viewerIn).filter(Boolean);
+      if (!viewers.length) {
+        return;
+      }
+      const colours = pdfColours();
+      const now = JSON.stringify([all, colours]);
+      if (now === sent) {
+        return;
+      }
+      sent = now;
+      viewers.forEach((viewer) => viewer.sendAsyncMessage("ZiaPdf:Colours", colours));
+      // (the toolbar over it takes its colour from the page's top)
+      if (all && viewerIn(gBrowser.selectedBrowser)) {
+        scheduleColor(150);
+      }
+    };
+    let frame = 0;
+    let settling = 0;
+    const changed = new MutationObserver(() => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        update(false);
+      });
+      clearTimeout(settling);
+      settling = setTimeout(update, 120, true);
+    });
+    changed.observe(root, { attributes: true, attributeFilter: ["style", "zia-light", "zen-default-theme"] });
+    const layer = document.getElementById("zen-browser-background");
+    if (layer) {
+      changed.observe(layer, { attributes: true, attributeFilter: ["style", "zen-grain-texture"] });
+    }
+    // (a tab dragged here from another window comes in that one's colours)
+    gBrowser.tabContainer.addEventListener("TabSelect", () => viewerIn(gBrowser.selectedBrowser)?.sendAsyncMessage("ZiaPdf:Colours", pdfColours()));
+  }
+
   // ---------- Zen's words without their exclamation marks ("New background tab opened!",
   // "Update Complete!"): Zen's own files of them, in the browser's languages, given back to it
   // with the marks out, so they're gone wherever Zen shows them: its notes, menus, dialogs and
@@ -26638,6 +26713,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("guardAddressBarProviders", guardAddressBarProviders);
     safely("registerScrollActor", registerScrollActor);
     safely("registerPdfActor", registerPdfActor);
+    safely("watchPdfColours", watchPdfColours);
     safely("registerVideoActor", registerVideoActor);
     safely("watchVideoInView", watchVideoInView);
     safely("watchScrollInput", watchScrollInput);

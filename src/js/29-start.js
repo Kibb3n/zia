@@ -382,6 +382,7 @@
     safely("guardAddressBarProviders", guardAddressBarProviders);
     safely("registerScrollActor", registerScrollActor);
     safely("registerPdfActor", registerPdfActor);
+    safely("watchPdfColours", watchPdfColours);
     safely("registerVideoActor", registerVideoActor);
     safely("watchVideoInView", watchVideoInView);
     safely("watchScrollInput", watchScrollInput);

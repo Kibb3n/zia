@@ -721,11 +721,11 @@
     });
   }
 
-  // PDFs in Dia's look (actors/ZiaPdfChild.sys.mjs). The query string
+  // PDFs in the space's colours (actors/ZiaPdfChild.sys.mjs). The query string
   // changes every session: Firefox caches these modules by address, and
   // would otherwise keep running an older copy after Zia updates.
   function registerPdfActor() {
-    registerActor("ZiaPdf", { DOMContentLoaded: {} }, "the PDF view", { version: `?v=${Date.now()}` });
+    registerActor("ZiaPdf", { DOMContentLoaded: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
   }
 
   // Which tabs show a video on screen, in any of their frames, for Zia's see-through
@@ -774,7 +774,7 @@
         allFrames,
         messageManagerGroups: groups,
         // Firefox only starts a helper inside a website's process when told it's
-        // safe there; these only report back (the PDF one's browser side does nothing,
+        // safe there; these only report back (the PDF one is told the space's colours,
         // and a link the Zia one hands over is checked again before it opens)
         safeForUntrustedWebProcess: true,
       });

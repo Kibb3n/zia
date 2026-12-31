@@ -6,8 +6,19 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- PDFs have page tools: Option-click (Alt) the viewer's ⋮ button. For all the pages, or ones like "1-3, 5":
+  save them as their own PDF, split them up, delete them, reverse them, save them as pictures or text, save a smaller
+  copy, number them or watermark them. It also adds other PDFs and pictures, saves with notes and forms
+  fixed in, and has dark pages. It all happens on your computer, and the file you opened isn't changed.
+
 ### Changed
 
+- The PDF viewer looks like Firefox's own again, with its buttons where Firefox has them, and wears your space
+  as easels and a chat in a tab do: its gradient and grain, a little lighter in light mode and a little darker
+  in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat
+  against the edge rather than a card, and narrower; "Manage" shows along its foot once a page is ticked.
 - Picture-in-picture floats on a little as you let go of it with two fingers, rather than stopping dead.
   Swipe again to catch it, or rest your fingers before lifting them to leave it right there.
   With your system's reduced motion on, it stops as before.
