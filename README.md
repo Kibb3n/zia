@@ -219,7 +219,7 @@ Your chats, the sidebar's too, are in the Library under **Chats**. Search them b
 
 ## Settings
 
-Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Almost everything can be switched off.
+Open **Zia Settings** from the **⋯** menu, or with the settings button beside Zia in **Settings → Sine Mods**. Almost everything can be switched off.
 
 <details>
 <summary>Every setting and its default</summary>

@@ -1,6 +1,7 @@
-  // ---------- Zia's settings in Sine's own page: their look (sine-settings.css, a card for
-  // each section, as in Zia Settings), a search, and rows shown only with the setting they
-  // belong to.
+  // ---------- Zia's settings in Sine's own page: the settings button beside Zia opens Zia
+  // Settings (28u-settings-page.js). Sine's own list is what opens if that can't, with its look
+  // (sine-settings.css, a card for each section, as in Zia Settings), a search, and rows shown
+  // only with the setting they belong to.
   // Sine's first check of a row's conditions (preferences.json) runs before the row
   // is on the page, so every row showed; Zia applies them as its rows arrive.
   function fixSettingsConditions() {
@@ -168,7 +169,23 @@
       finish();
     };
 
+    // (caught on its way down, before Sine's own listener on the button. A Settings tab since
+    // dragged to another window is left to Sine: the panel would open in this one.)
+    const openPanel = (event) => {
+      const item = event.target.closest?.(".sineItemConfigureButton")?.closest('.sineItem[mod-id="zia"]');
+      if (!item || item.ownerDocument.defaultView.browsingContext.topChromeWindow !== window) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      showZiaSettings().catch((err) => {
+        noteError("settings: open from Sine", err);
+        item.querySelector("dialog")?.showModal();
+      });
+    };
+
     const watch = (doc) => {
+      doc.addEventListener("click", openPanel, true);
       try {
         const { windowUtils } = doc.defaultView;
         windowUtils.loadSheetUsingURIString("chrome://sine/content/zia/sine-settings.css", windowUtils.USER_SHEET);

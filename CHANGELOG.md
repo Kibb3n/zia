@@ -34,6 +34,7 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- The settings button beside Zia in Sine Mods opens Zia Settings, the same panel as in the ⋯ menu, not Sine's plainer list.
 - The AI sidebar asks before it deletes a chat, a skill or a model, or clears all your chat history, as the Library does.
 - Taking a tab to another space is easier. Drag it down to the spaces' icons: the nearest one lights up, and letting go
   moves the tab there and opens it. Wait a moment over an icon instead and its space opens with the tab still in your
