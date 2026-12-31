@@ -56,6 +56,10 @@
     folderIconMark(folderIconPart(archive, "zia-fb-front"));
     folderIconPart(archive, "zia-fb-lid");
     box.append(icon);
+    // and shown alone, in the folder's place. (Zen's is a picture inside an SVG, which Firefox
+    // 162 stopped handing its colours: Zia's icons drew nothing there and Zen's came out black)
+    const own = folderIconPart(box, "zia-fi-own");
+    folderIconMark(own);
   }
 
   function folderIconMark(front) {
@@ -155,7 +159,7 @@
       return;
     }
     folder.toggleAttribute("zia-fi-marked", !!href);
-    for (const mark of icon.querySelectorAll(".zia-fi-mark")) {
+    for (const mark of box.querySelectorAll(".zia-fi-mark")) {
       if (mark.getAttribute("src") !== href) {
         setAttr(mark, "src", href);
       }

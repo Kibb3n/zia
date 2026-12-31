@@ -242,6 +242,13 @@
       background-color: rgba(0, 0, 0, 0.07) !important;
     }
 
+    /* (a site's own icon lies on a dark tile here too: one with no colours of its own, the
+       plain globe, was dark on dark) */
+    & .zen-media-focus-button:not([zia-art])[zia-favicon] :is(.toolbarbutton-icon, image) {
+      color: rgba(255, 255, 255, 0.92) !important;
+      fill: rgba(255, 255, 255, 0.92) !important;
+    }
+
     & .zen-media-progress-bar {
       &::-moz-range-track {
         background: rgba(0, 0, 0, 0.14) !important;

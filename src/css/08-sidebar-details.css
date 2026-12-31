@@ -179,6 +179,43 @@ zen-workspace arrowscrollbox::part(scrollbox) {
   opacity: 0.45 !important;
 }
 
+/* With a tab in hand (28-tab-to-space.js) the spaces' icons are where it can go: the dots have
+   more room between them, and the one that'd take it lights up in its own colours */
+:root[zia-dragging-tab] #navigator-toolbox #zen-workspaces-button toolbarbutton {
+  transition: background-color 0.12s ease, width 0.16s ease, max-width 0.16s ease !important;
+
+  & > .zen-workspace-icon {
+    transition: scale 0.16s ease;
+  }
+
+  &:has(> .zen-workspace-icon[no-icon="true"]) {
+    width: 22px !important;
+    max-width: 22px !important;
+  }
+
+  &[zia-drop-space] {
+    background: color-mix(in srgb, var(--zia-sidebar-ink, rgb(255, 255, 255)) 18%, transparent) !important;
+    border-radius: var(--zia-tab-radius) !important;
+    filter: none !important;
+    opacity: 1 !important;
+
+    & > .zen-workspace-icon {
+      scale: 1.15;
+      opacity: 1 !important;
+      filter: none !important;
+      transform: none !important;
+    }
+
+    & > .zen-workspace-icon[no-icon="true"] {
+      background: var(--zia-sidebar-ink, rgb(255, 255, 255)) !important;
+    }
+
+    &::after {
+      opacity: 0 !important;
+    }
+  }
+}
+
 /* Optional (zia.spaces.collapse-icons): the spaces at the foot of the sidebar always as Zen
    draws them when they don't fit, each but the open one a dot, its icon shown as it's
    pointed at; narrow either way, so the row doesn't shift (#513) */

@@ -5,7 +5,8 @@
    drops a sheet in. Drawn in em from one 1em-wide box. A folder given an
    icon of its own shows the icon alone, unless it's set (right-click it,
    Show Icon on Folder) to wear it on the glass front. */
-.zia-fi {
+.zia-fi,
+.zia-fi-own {
   display: none;
 }
 
@@ -401,5 +402,33 @@
 
   :is(zen-folder, tab-group)[zia-fi-marked] > .tab-group-label-container .zia-fi-mark {
     display: block;
+  }
+
+  /* an icon shown alone: the size and place of Zen's own, which it stands in for */
+  :is(zen-folder, tab-group)[zia-fi-marked]:not([zia-icon-on-folder]) > .tab-group-label-container .tab-group-folder-icon {
+    position: relative;
+
+    & svg .icon image {
+      visibility: hidden !important;
+    }
+
+    & > .zia-fi-own {
+      display: block;
+      position: absolute;
+      left: calc(50% + 1px);
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      translate: -50% -50%;
+      pointer-events: none;
+
+      & > .zia-fi-mark {
+        width: 100%;
+        height: 100%;
+        fill: color-mix(in srgb, var(--zen-folder-stroke, currentColor) 50%, currentColor);
+        fill-opacity: 0.9;
+        stroke: color-mix(in srgb, var(--zen-folder-stroke, currentColor) 50%, currentColor);
+      }
+    }
   }
 }

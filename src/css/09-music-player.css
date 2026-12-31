@@ -151,6 +151,23 @@
       transition: stroke-dasharray 0.9s linear, opacity 0.2s ease;
     }
 
+    /* (no darker than shows on the card: from a site's black icon the ring was black on black) */
+    & .zia-ring stop {
+      stop-color: oklch(from var(--zia-media-glow-a) max(l, 0.62) c h);
+
+      &:last-child {
+        stop-color: oklch(from var(--zia-media-glow-b) max(l, 0.62) c h);
+      }
+
+      :root[zia-light] & {
+        stop-color: var(--zia-media-glow-a);
+      }
+
+      :root[zia-light] &:last-child {
+        stop-color: var(--zia-media-glow-b);
+      }
+    }
+
     &:not([zia-art])[zia-favicon] > .toolbarbutton-icon,
     &:not([zia-art])[zia-favicon] image {
       list-style-image: none !important;

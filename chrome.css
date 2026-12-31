@@ -4094,7 +4094,8 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
    drops a sheet in. Drawn in em from one 1em-wide box. A folder given an
    icon of its own shows the icon alone, unless it's set (right-click it,
    Show Icon on Folder) to wear it on the glass front. */
-.zia-fi {
+.zia-fi,
+.zia-fi-own {
   display: none;
 }
 
@@ -4490,6 +4491,34 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
 
   :is(zen-folder, tab-group)[zia-fi-marked] > .tab-group-label-container .zia-fi-mark {
     display: block;
+  }
+
+  /* an icon shown alone: the size and place of Zen's own, which it stands in for */
+  :is(zen-folder, tab-group)[zia-fi-marked]:not([zia-icon-on-folder]) > .tab-group-label-container .tab-group-folder-icon {
+    position: relative;
+
+    & svg .icon image {
+      visibility: hidden !important;
+    }
+
+    & > .zia-fi-own {
+      display: block;
+      position: absolute;
+      left: calc(50% + 1px);
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      translate: -50% -50%;
+      pointer-events: none;
+
+      & > .zia-fi-mark {
+        width: 100%;
+        height: 100%;
+        fill: color-mix(in srgb, var(--zen-folder-stroke, currentColor) 50%, currentColor);
+        fill-opacity: 0.9;
+        stroke: color-mix(in srgb, var(--zen-folder-stroke, currentColor) 50%, currentColor);
+      }
+    }
   }
 }
 /* the tab, folder and tip cards (tip: 28o-tooltips.js) */
@@ -5222,6 +5251,43 @@ zen-workspace arrowscrollbox::part(scrollbox) {
   opacity: 0.45 !important;
 }
 
+/* With a tab in hand (28-tab-to-space.js) the spaces' icons are where it can go: the dots have
+   more room between them, and the one that'd take it lights up in its own colours */
+:root[zia-dragging-tab] #navigator-toolbox #zen-workspaces-button toolbarbutton {
+  transition: background-color 0.12s ease, width 0.16s ease, max-width 0.16s ease !important;
+
+  & > .zen-workspace-icon {
+    transition: scale 0.16s ease;
+  }
+
+  &:has(> .zen-workspace-icon[no-icon="true"]) {
+    width: 22px !important;
+    max-width: 22px !important;
+  }
+
+  &[zia-drop-space] {
+    background: color-mix(in srgb, var(--zia-sidebar-ink, rgb(255, 255, 255)) 18%, transparent) !important;
+    border-radius: var(--zia-tab-radius) !important;
+    filter: none !important;
+    opacity: 1 !important;
+
+    & > .zen-workspace-icon {
+      scale: 1.15;
+      opacity: 1 !important;
+      filter: none !important;
+      transform: none !important;
+    }
+
+    & > .zen-workspace-icon[no-icon="true"] {
+      background: var(--zia-sidebar-ink, rgb(255, 255, 255)) !important;
+    }
+
+    &::after {
+      opacity: 0 !important;
+    }
+  }
+}
+
 /* Optional (zia.spaces.collapse-icons): the spaces at the foot of the sidebar always as Zen
    draws them when they don't fit, each but the open one a dot, its icon shown as it's
    pointed at; narrow either way, so the row doesn't shift (#513) */
@@ -5416,6 +5482,23 @@ zen-workspace arrowscrollbox::part(scrollbox) {
 
     & .zia-ring-fill {
       transition: stroke-dasharray 0.9s linear, opacity 0.2s ease;
+    }
+
+    /* (no darker than shows on the card: from a site's black icon the ring was black on black) */
+    & .zia-ring stop {
+      stop-color: oklch(from var(--zia-media-glow-a) max(l, 0.62) c h);
+
+      &:last-child {
+        stop-color: oklch(from var(--zia-media-glow-b) max(l, 0.62) c h);
+      }
+
+      :root[zia-light] & {
+        stop-color: var(--zia-media-glow-a);
+      }
+
+      :root[zia-light] &:last-child {
+        stop-color: var(--zia-media-glow-b);
+      }
     }
 
     &:not([zia-art])[zia-favicon] > .toolbarbutton-icon,
@@ -10064,6 +10147,13 @@ zen-folder .tab-reset-button {
 
     & .toolbarbutton-1:hover > .toolbarbutton-icon {
       background-color: rgba(0, 0, 0, 0.07) !important;
+    }
+
+    /* (a site's own icon lies on a dark tile here too: one with no colours of its own, the
+       plain globe, was dark on dark) */
+    & .zen-media-focus-button:not([zia-art])[zia-favicon] :is(.toolbarbutton-icon, image) {
+      color: rgba(255, 255, 255, 0.92) !important;
+      fill: rgba(255, 255, 255, 0.92) !important;
     }
 
     & .zen-media-progress-bar {

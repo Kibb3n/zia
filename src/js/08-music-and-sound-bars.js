@@ -546,8 +546,8 @@
       return el;
     };
     const gradient = make("linearGradient", { id, x1: "0", y1: "0", x2: "1", y2: "1" }, make("defs", {}, svg));
-    make("stop", { offset: "0", style: "stop-color: var(--zia-media-glow-a)" }, gradient);
-    make("stop", { offset: "1", style: "stop-color: var(--zia-media-glow-b)" }, gradient);
+    make("stop", { offset: "0" }, gradient);
+    make("stop", { offset: "1" }, gradient);
     // starts top middle and runs clockwise, as progress reads; round where this
     // Firefox can't draw a squircle (as the artwork is then)
     const squircle = typeof CSS === "undefined" || CSS.supports("corner-shape", "round");

@@ -34,6 +34,10 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- Taking a tab to another space is easier. Drag it down to the spaces' icons: the nearest one lights up, and letting go
+  moves the tab there and opens it. Wait a moment over an icon instead and its space opens with the tab still in your
+  hand, to put where you like. Esc takes it back. Splits, folders and several tabs at once go the same way.
+- The pause button, in picture-in-picture, the sidebar's player and the AI sidebar, has squarer bars.
 - Picture-in-picture is tidier. Its buttons are round icons, with their names as you point at them, play and pause are
   smaller, and the sound, progress and time share one slim bar, where the volume comes out as you point at the speaker.
   Only the video's edges darken behind them, and small players keep their progress line.
@@ -90,6 +94,13 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Dropping a tab near the sidebar's edge no longer sends you on to another space half a second later, without the tab.
+  Held there, it goes on one space rather than through them all, and not at all if that's where you picked it up.
+- A tab dragged below the last one stays in view at the foot of the list. It vanished there.
+- A tab dropped in another space opens there, instead of leaving an empty page.
+- Folders with an icon of their own show it again. In newer versions of Zen it was black, or missing.
+- The sidebar's player: the progress round the picture shows for sites with a black icon, and in light mode so does the
+  globe of a site with no icon.
 - Dragging a tab over the essentials: when the last one is stretched across its row, it makes room for it beside itself. It slid out
   under the page at its full width.
 - Dragging a tab out into a window of its own no longer leaves the others on top of each other until you point at them.

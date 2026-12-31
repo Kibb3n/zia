@@ -4747,8 +4747,8 @@
       return el;
     };
     const gradient = make("linearGradient", { id, x1: "0", y1: "0", x2: "1", y2: "1" }, make("defs", {}, svg));
-    make("stop", { offset: "0", style: "stop-color: var(--zia-media-glow-a)" }, gradient);
-    make("stop", { offset: "1", style: "stop-color: var(--zia-media-glow-b)" }, gradient);
+    make("stop", { offset: "0" }, gradient);
+    make("stop", { offset: "1" }, gradient);
     // starts top middle and runs clockwise, as progress reads; round where this
     // Firefox can't draw a squircle (as the artwork is then)
     const squircle = typeof CSS === "undefined" || CSS.supports("corner-shape", "round");
@@ -11214,6 +11214,10 @@
     folderIconMark(folderIconPart(archive, "zia-fb-front"));
     folderIconPart(archive, "zia-fb-lid");
     box.append(icon);
+    // and shown alone, in the folder's place. (Zen's is a picture inside an SVG, which Firefox
+    // 162 stopped handing its colours: Zia's icons drew nothing there and Zen's came out black)
+    const own = folderIconPart(box, "zia-fi-own");
+    folderIconMark(own);
   }
 
   function folderIconMark(front) {
@@ -11313,7 +11317,7 @@
       return;
     }
     folder.toggleAttribute("zia-fi-marked", !!href);
-    for (const mark of icon.querySelectorAll(".zia-fi-mark")) {
+    for (const mark of box.querySelectorAll(".zia-fi-mark")) {
       if (mark.getAttribute("src") !== href) {
         setAttr(mark, "src", href);
       }
@@ -16093,6 +16097,12 @@
       if (dy === null) {
         return;
       }
+      // (it stops at the foot of the list, which cuts off anything under it: on the way to the
+      // spaces' icons the tab in hand vanished)
+      drag.list ??= drag.moving.closest("arrowscrollbox") || false;
+      if (drag.list) {
+        dy = Math.min(dy, Math.max(0, boundsOf(drag.list).bottom - drag.height - drag.origin));
+      }
       lastDy = dy;
       try {
         const over = event.target;
@@ -17054,10 +17064,21 @@
     window.addEventListener(
       "drop",
       (event) => {
-        const tab = drag?.tab;
         heldFolder = null;
         heldPinned = null;
 
+        // (let go just as the space changed, before the drag had followed it)
+        if (drag && drag.space !== window.gZenWorkspaces?.activeWorkspace) {
+          followIntoSpace(event);
+          onOver(event);
+        }
+        const tab = drag?.tab;
+        // (away: it doesn't glide to a place in this list, 28-tab-to-space.js)
+        if (drag && dropOnSpaceIcon(event, drag)) {
+          crossed = null;
+          drag.away = true;
+          return;
+        }
         if (tab && drag.splitEssential) {
           event.preventDefault();
           event.stopPropagation();
@@ -17394,6 +17415,7 @@
 
     let droppedFrom = null;
     let isRealDrop = false;
+    let crossed = null;
     let pendingFinish = false;
     let heldFolder = null;
     let repinLanding = null;
@@ -17404,7 +17426,10 @@
     let dragGen = 0;
     let releaseHeld = null;
     window.addEventListener("drop", () => (isRealDrop = true), true);
-    window.addEventListener("dragstart", () => (isRealDrop = false), true);
+    window.addEventListener("dragstart", () => {
+      isRealDrop = false;
+      crossed = null;
+    }, true);
     // Held over a space's icon, Zen switches to that space mid-drag, and the rest of the drag
     // is Zen's: Zia's moved rows were the space it left, hidden now, and it went on steering the
     // drop by them (fixDrop), so the tab landed back in that space, pinned there (#488). Zen
@@ -17447,6 +17472,8 @@
         releaseToZen(event);
         return;
       }
+      const { lastSelectedWorkspaceTabs: open } = window.gZenWorkspaces;
+      crossed ??= { tab, space: drag.space, next: (drag.split || tab).nextElementSibling, open: open?.[drag.space] };
       hideThumb(true);
       clearMoved();
       easeOutWidth(drag.split || tab);
@@ -17478,6 +17505,37 @@
       },
       true
     );
+
+    // Let go in another space, the tab's opened there, as Zen does (it isn't in the space's own
+    // record, so that showed an empty page). Esc takes it back where it came from.
+    const endCrossing = (event) => {
+      const { tab, space, next, open } = crossed || {};
+      crossed = null;
+      if (!tab?.isConnected) {
+        return;
+      }
+      const spaces = window.gZenWorkspaces;
+      if (isRealDrop) {
+        setTimeout(() => {
+          if (tab.isConnected && !tab.closing) {
+            gBrowser.selectedTab = tab;
+          }
+        }, 0);
+      } else if (event.dataTransfer?.mozUserCancelled) {
+        setTimeout(() => {
+          spaces.moveTabsToWorkspace([tab], space);
+          const node = nodeToMove(tab);
+          if (next?.isConnected && next.parentElement === node.parentElement) {
+            gBrowser.zenHandleTabMove(tab, () => next.before(node));
+          }
+          if (open?.isConnected) {
+            spaces.lastSelectedWorkspaceTabs[space] = open;
+          }
+          spaces.changeWorkspaceWithID(space);
+        }, 0);
+      }
+    };
+    window.addEventListener("dragend", endCrossing, true);
 
     const settle = () => {
       const droppedTab = drag?.tab || essentialDropped || null;
@@ -17745,6 +17803,169 @@
     );
   }
 
+  // A tab taken to another space by the spaces' icons at the foot of the sidebar. Zen opened a
+  // space the moment one was brushed, and only if the pointer was on the icon itself: one on the
+  // way to another opened first, and between two nothing happened. Here the nearest icon takes
+  // the tab and lights up: let go and it's moved there, wait a moment and that space opens with
+  // the tab still in hand, to be put where it's wanted.
+  const SPACE_HOLD_MS = 450;
+
+  function spaceIconNear(point) {
+    const strip = document.querySelector("zen-workspace-icons");
+    const box = strip && !strip.hasAttribute("dont-show") ? boundsOf(strip) : null;
+    if (!box?.width || !box.height) {
+      return null;
+    }
+    // (in a row, or one above another when the sidebar's only icons; a row's reach goes down to
+    // the window's edge)
+    const upright = root.getAttribute("zen-sidebar-expanded") !== "true";
+    const reach = upright ? { x: 12, top: 4, bottom: 4 } : { x: 12, top: 8, bottom: Math.max(8, window.innerHeight - box.bottom) };
+    if (
+      point.x < box.left - reach.x || point.x > box.right + reach.x ||
+      point.y < box.top - reach.top || point.y > box.bottom + reach.bottom
+    ) {
+      return null;
+    }
+    let nearest = null;
+    let least = Infinity;
+    for (const icon of strip.querySelectorAll("toolbarbutton[zen-workspace-id]")) {
+      const own = boundsOf(icon);
+      const away = upright ? Math.abs(point.y - own.top - own.height / 2) : Math.abs(point.x - own.left - own.width / 2);
+      if (own.width && away < least) {
+        least = away;
+        nearest = icon;
+      }
+    }
+    return nearest;
+  }
+
+  // What's being dragged, if it can go to another space: a tab, a split or a folder of this
+  // window's. (An essential is in every space of its container, and a tab group stays put.)
+  function draggedToSpace(event) {
+    const data = event.dataTransfer;
+    if (!data?.mozItemCount || data.mozTypesAt(0)[0] !== "application/x-moz-tabbrowser-tab") {
+      return null;
+    }
+    const item = data.mozGetDataAt("application/x-moz-tabbrowser-tab", 0);
+    if (item?.ownerDocument !== document) {
+      return null;
+    }
+    if (gBrowser.isTabGroupLabel?.(item)) {
+      return item.group?.isZenFolder ? item : null;
+    }
+    return item.hasAttribute("zen-essential") || item.group?.hasAttribute?.("zen-essential") ? null : item;
+  }
+
+  // Dropped on another space's icon: moved there, and that space opened on it. True if it was.
+  function dropOnSpaceIcon(event, { tab, folder }) {
+    const spaces = window.gZenWorkspaces;
+    const id = draggedToSpace(event) && spaceIconNear({ x: event.clientX, y: event.clientY })?.getAttribute("zen-workspace-id");
+    if (!id || id === spaces.activeWorkspace) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    const tabs = tab?.multiselected ? gBrowser.selectedTabs.filter((each) => !each.hasAttribute("zen-essential")) : [tab];
+    setTimeout(() => {
+      try {
+        if (folder) {
+          window.gZenFolders.changeFolderToSpace(folder, id);
+          return;
+        }
+        spaces.moveTabsToWorkspace([...tabs], id);
+        spaces.lastSelectedWorkspaceTabs[id] = tab;
+        spaces.changeWorkspaceWithID(id).then(() => {
+          if (tab.isConnected && spaces.activeWorkspace === id) {
+            gBrowser.selectedTab = tab;
+          }
+        });
+      } catch (err) {
+        noteError("tab to space", err);
+      }
+    }, 0);
+    return true;
+  }
+
+  function watchTabsToSpaces() {
+    const spaces = window.gZenWorkspaces;
+    if (!spaces?.workspaceEnabled) {
+      return;
+    }
+    let target = null;
+    let timer = 0;
+    let space = null;
+    let edgeSpent = false;
+    const leave = () => {
+      clearTimeout(timer);
+      timer = 0;
+      target?.removeAttribute("zia-drop-space");
+      target = null;
+    };
+
+    // Held at either side of the sidebar, Zen goes on to the next space, and went on through
+    // them all until the pointer left: the tab could be put down in one with another showing.
+    // One each time it's taken to the edge, and none if that's where it was picked up (a tab
+    // held by its icon is that near).
+    const oneSpaceAtTheEdge = (point) => {
+      const box = boundsOf(document.getElementById("navigator-toolbox"));
+      const near = Services.prefs.getIntPref("zen.workspaces.dnd-switch-padding", 20);
+      // (twice as far to have left it, so a hand that wavers on the line hasn't)
+      const atEdge = Math.min(Math.abs(point.x - box.left), Math.abs(point.x - box.right)) <= near * 2;
+      if (space !== spaces.activeWorkspace) {
+        space = spaces.activeWorkspace;
+        edgeSpent = true;
+      }
+      edgeSpent &&= atEdge;
+      if (edgeSpent) {
+        gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+      }
+    };
+
+    window.addEventListener("dragstart", () => {
+      space = null;
+    }, true);
+    window.addEventListener("dragover", (event) => {
+      if (!featureOn("dia-tab-drag") || !draggedToSpace(event)) {
+        return;
+      }
+      const point = { x: event.clientX, y: event.clientY };
+      oneSpaceAtTheEdge(point);
+      const icon = spaceIconNear(point);
+      if (!icon) {
+        leave();
+        return;
+      }
+      // (Zen's own, which would open it at once)
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = "move";
+      gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+      if (icon === target) {
+        return;
+      }
+      leave();
+      target = icon;
+      icon.setAttribute("zia-drop-space", "true");
+      const id = icon.getAttribute("zen-workspace-id");
+      if (id !== spaces.activeWorkspace) {
+        timer = setTimeout(() => spaces.changeWorkspaceWithID(id), SPACE_HOLD_MS);
+      }
+    }, true);
+    window.addEventListener("dragleave", (event) => {
+      if (!event.relatedTarget) {
+        leave();
+      }
+    }, true);
+    // (Zen's wait at the edge outlived a drop that Zia placed: the tab was put down, and half a
+    // second later the sidebar went on to the next space without it)
+    const over = () => {
+      leave();
+      gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+    };
+    window.addEventListener("drop", over, true);
+    window.addEventListener("dragend", over, true);
+  }
   // Zen's toasts (the little notes up in the corner, like "Copied") go away
   // on a timer that stops while the mouse is over them. Zia gives each one
   // a small ✕ to close it straight away, with the same fade Zen uses; an icon
@@ -27136,6 +27357,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("createWorkspaceSlot", createWorkspaceSlot);
     safely("watchTabAnimations", watchTabAnimations);
     safely("closeSplitTabsInPlace", closeSplitTabsInPlace);
+    safely("watchTabsToSpaces", watchTabsToSpaces);
     safely("moveTabsLikeDia", moveTabsLikeDia);
     safely("hideTabListScrollbars", hideTabListScrollbars);
     safely("addFolderBounce", addFolderBounce);

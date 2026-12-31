@@ -2339,6 +2339,12 @@
       if (dy === null) {
         return;
       }
+      // (it stops at the foot of the list, which cuts off anything under it: on the way to the
+      // spaces' icons the tab in hand vanished)
+      drag.list ??= drag.moving.closest("arrowscrollbox") || false;
+      if (drag.list) {
+        dy = Math.min(dy, Math.max(0, boundsOf(drag.list).bottom - drag.height - drag.origin));
+      }
       lastDy = dy;
       try {
         const over = event.target;
@@ -3300,10 +3306,21 @@
     window.addEventListener(
       "drop",
       (event) => {
-        const tab = drag?.tab;
         heldFolder = null;
         heldPinned = null;
 
+        // (let go just as the space changed, before the drag had followed it)
+        if (drag && drag.space !== window.gZenWorkspaces?.activeWorkspace) {
+          followIntoSpace(event);
+          onOver(event);
+        }
+        const tab = drag?.tab;
+        // (away: it doesn't glide to a place in this list, 28-tab-to-space.js)
+        if (drag && dropOnSpaceIcon(event, drag)) {
+          crossed = null;
+          drag.away = true;
+          return;
+        }
         if (tab && drag.splitEssential) {
           event.preventDefault();
           event.stopPropagation();
@@ -3640,6 +3657,7 @@
 
     let droppedFrom = null;
     let isRealDrop = false;
+    let crossed = null;
     let pendingFinish = false;
     let heldFolder = null;
     let repinLanding = null;
@@ -3650,7 +3668,10 @@
     let dragGen = 0;
     let releaseHeld = null;
     window.addEventListener("drop", () => (isRealDrop = true), true);
-    window.addEventListener("dragstart", () => (isRealDrop = false), true);
+    window.addEventListener("dragstart", () => {
+      isRealDrop = false;
+      crossed = null;
+    }, true);
     // Held over a space's icon, Zen switches to that space mid-drag, and the rest of the drag
     // is Zen's: Zia's moved rows were the space it left, hidden now, and it went on steering the
     // drop by them (fixDrop), so the tab landed back in that space, pinned there (#488). Zen
@@ -3693,6 +3714,8 @@
         releaseToZen(event);
         return;
       }
+      const { lastSelectedWorkspaceTabs: open } = window.gZenWorkspaces;
+      crossed ??= { tab, space: drag.space, next: (drag.split || tab).nextElementSibling, open: open?.[drag.space] };
       hideThumb(true);
       clearMoved();
       easeOutWidth(drag.split || tab);
@@ -3724,6 +3747,37 @@
       },
       true
     );
+
+    // Let go in another space, the tab's opened there, as Zen does (it isn't in the space's own
+    // record, so that showed an empty page). Esc takes it back where it came from.
+    const endCrossing = (event) => {
+      const { tab, space, next, open } = crossed || {};
+      crossed = null;
+      if (!tab?.isConnected) {
+        return;
+      }
+      const spaces = window.gZenWorkspaces;
+      if (isRealDrop) {
+        setTimeout(() => {
+          if (tab.isConnected && !tab.closing) {
+            gBrowser.selectedTab = tab;
+          }
+        }, 0);
+      } else if (event.dataTransfer?.mozUserCancelled) {
+        setTimeout(() => {
+          spaces.moveTabsToWorkspace([tab], space);
+          const node = nodeToMove(tab);
+          if (next?.isConnected && next.parentElement === node.parentElement) {
+            gBrowser.zenHandleTabMove(tab, () => next.before(node));
+          }
+          if (open?.isConnected) {
+            spaces.lastSelectedWorkspaceTabs[space] = open;
+          }
+          spaces.changeWorkspaceWithID(space);
+        }, 0);
+      }
+    };
+    window.addEventListener("dragend", endCrossing, true);
 
     const settle = () => {
       const droppedTab = drag?.tab || essentialDropped || null;
