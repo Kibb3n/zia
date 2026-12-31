@@ -208,7 +208,8 @@
     return out.replace(/\s+/g, " ").trim();
   }
   // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either, or "open": see APPLE_OPEN_SYSTEM
-  const systemPrompt = (full = false, bare = false) => {
+  // big: a question with something to explain (longAsk), or "things": see wantsThings
+  const systemPrompt = (full = false, bare = false, big = false) => {
     const apple = provider() === "apple";
     let s = full
       ? apple
@@ -227,10 +228,19 @@
     } else if (full) {
       style = style.replace("against the page and any sources", "against any sources");
     }
+    if (apple && big === "things") {
+      style = ""; // (thingsTell says how many, and how much on each)
+    } else if (apple && big && effort() > 1) {
+      style = APPLE_LONGER[effort() - 1];
+    }
     if (style) {
       s += "\n\n" + style;
     }
-    s += `\n\nToday is ${todayLong()}.`; // daily puzzles, "this week", "is it out yet": the model has no clock of its own
+    return s + replyRules();
+  };
+  // the day, the language and what they've asked for in Settings: with every request that writes something for them to read
+  const replyRules = () => {
+    let s = `\n\nToday is ${todayLong()}.`; // daily puzzles, "this week", "is it out yet": the model has no clock of its own
     const lang = pref("language", "").trim();
     if (lang) {
       s += `\n\nAlways reply in ${lang}, whatever language the page or the question is in.`;

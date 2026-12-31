@@ -1052,6 +1052,20 @@
   },
   {
     "type": "checkbox",
+    "label": "Screenshots of the page, when its text isn't enough",
+    "property": "mod.dia-sidebar.screenshots",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
     "label": "Attach text selected on the page",
     "property": "mod.dia-sidebar.attachselection",
     "defaultValue": true,
@@ -1094,6 +1108,20 @@
         "value": "auto"
       }
     ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "label": "Pictures in answers",
+    "property": "mod.dia-sidebar.pictures",
+    "defaultValue": true,
     "conditions": [
       {
         "if": {

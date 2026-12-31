@@ -907,6 +907,37 @@
   .zia-ai-weboffer-go:hover {
     background: color-mix(in srgb, var(--accent) 32%, transparent);
   }
+  /* offering another model, under an answer that failed or was cut off: names can be long, so the buttons wrap */
+  .zia-ai-switch {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 11px 13px;
+    border-radius: 16px;
+    background: var(--soft);
+    font-size: 12.5px;
+    color: var(--mute);
+    animation: zia-ai-in 0.32s var(--ease) both;
+  }
+  .zia-ai-switch-text {
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .zia-ai-switch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .zia-ai-switch .zia-ai-weboffer-go {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .zia-ai-switch-note {
+    font-size: 11.5px;
+  }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
   /* memory: the line under an answer when something was remembered, and the Memory sheet */
@@ -2194,6 +2225,76 @@
   .zia-ai-drop .zia-ai-dropzone {
     opacity: 1;
     transform: none;
+  }
+}
+/* pictures in an answer (26b-pictures.js): one by itself, or a row of cards */
+:is(#zia-ai-dock, .zia-ai-full) {
+  .zia-ai-pics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 12px 10px;
+    margin: 14px 0 4px;
+  }
+  .zia-ai-pics:has(+ .zia-ai-answer) {
+    margin: 2px 0 14px;
+  }
+  .zia-ai-pic {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    animation: zia-ai-in 0.38s var(--ease) both;
+  }
+  .zia-ai-pic-frame {
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--soft);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .zia-ai-pic img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%; /* faces and film titles are nearer the top */
+    opacity: 0;
+    transition:
+      opacity 0.3s ease,
+      scale 0.35s var(--ease);
+  }
+  .zia-ai-pic.zia-ai-pic-in img {
+    opacity: 1;
+  }
+  .zia-ai-pic:hover img {
+    scale: 1.04;
+  }
+  .zia-ai-pic:focus-visible {
+    outline: none;
+  }
+  .zia-ai-pic:focus-visible .zia-ai-pic-frame {
+    outline: 2px solid var(--tint);
+    outline-offset: 2px;
+  }
+  .zia-ai-pic-name,
+  .zia-ai-pic-from {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .zia-ai-pic-name {
+    margin-top: 6px;
+  }
+  .zia-ai-pic-from {
+    color: var(--mute);
+    font-size: 11px;
+  }
+  .zia-ai-pics[data-n="1"] {
+    grid-template-columns: minmax(0, 260px);
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {

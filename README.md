@@ -190,6 +190,8 @@ Your easels are in the Library, under **Easels**, and in the address bar: type a
 
 Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens beside the page. Ask about it, summarize it, or drag in tabs, files and selected text. It works with Gemini, Claude, ChatGPT, DeepSeek, Ollama, any OpenAI-compatible server, and Apple Intelligence on a Mac.
 
+Ask for pictures ("show me pictures of a red panda") and they're in the answer. With web search on, they also come by themselves with recipes, films, places, animals and people. If a model fails or stops partway, you're offered another to carry on with.
+
 For a question that isn't about a page, type it in the address bar and pick **Chat**. The chat opens in a tab of its own and searches the web, with its sources under each answer. The **Web** button turns searching off for that chat. It uses the sidebar's models, history, Skills and memory. Behind it are your space's gradient and grain, a little lighter in light mode and a little darker in dark mode; **Chat tab background** keeps them one or the other, or plain.
 
 Your chats, the sidebar's too, are in the Library under **Chats**. Search them by name, site or anything said in them, and right-click one to rename or delete it. A chat is deleted a week after its last message; turn off **Delete chats after a week** to keep them.
@@ -198,7 +200,7 @@ Your chats, the sidebar's too, are in the Library under **Chats**. Search them b
 <summary>Setting it up</summary>
 
 - A short guide helps you choose a model the first time you open it. Add more, or switch, from the model's icon at its top.
-- Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. The sidebar only searches the web when you press the globe, unless you change **Web search**. A chat from the address bar searches from the start, until you press **Web**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
+- Your questions, and whatever is attached to them, go to the model you chose. With Apple Intelligence or Ollama they stay on your computer. For pictures, the name of what to show goes to Wikipedia (or Brave or SearXNG, if you search with those): only when you ask for some or web search is on, and never with **Pictures in answers** off. When a page's text isn't enough, the model also gets a screenshot of what's in view. Zia forgets it after 10 minutes, but a cloud model's maker keeps what it's sent by its own rules. It's never taken in private windows or on bank, health, mail, sign-in or checkout pages; **Look at the page** turns it off. The sidebar only searches the web when you press the globe, unless you change **Web search**. A chat from the address bar searches from the start, until you press **Web**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
 - **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
 - It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.
 - The idea for the sidebar, and the Apple Intelligence (AFM) code it grew from, come from [Page Summary](https://github.com/Adam62342/summary-2) by [Adam62342](https://github.com/Adam62342). Thank you.
@@ -316,9 +318,11 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Summarize by itself | YouTube videos only |
 | Attach the page | On |
 | How you got here | Only models on this computer |
+| Look at the page | On |
 | Attach selected text | On |
 | Send with Enter | On |
 | Web search (in the sidebar) | Only with the globe on |
+| Pictures in answers | On |
 | Search method | Sidebar's own (best) |
 | Search provider | Google |
 | Brave Search API key | Empty |

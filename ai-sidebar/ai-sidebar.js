@@ -475,6 +475,9 @@
   const LOCAL_RE =
     /^https?:\/\/(localhost(?=[:/]|$)|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/:]+\.local(?=[:/]|$))/i;
   const isLocal = (m = activeModel()) => provider(m) === "apple" || LOCAL_RE.test(baseUrl(m));
+  // Does what you send stay on your own computers? Apple's fm answers on this Mac for its "pcc" model too, and passes it on to Private
+  // Cloud Compute.
+  const staysHere = (m = activeModel()) => isLocal(m) && !/^pcc$/i.test(m.model || "");
   const llmReady = (m = activeModel()) =>
     isNative(m) ? !!apiKey(m) : provider(m) === "apple" || !!apiKey(m) || isLocal(m);
   // Keep page text small for Apple's fixed 4,096-token on-device context window.
@@ -699,7 +702,8 @@
     "You are a friendly AI assistant chatting with the user. They aren't asking anything: they are telling you something about themselves, or reacting. " +
     "Reply the way a friend would in a text message: one short sentence that responds to them, and if it fits, one short question back. Never explain or describe the subject.\n" +
     "Examples: 'i love hiking' -> Nice. Got a favourite trail? / 'im sam' -> Hi Sam, good to meet you. What can I help with? / 'haha' -> Glad that got a laugh.";
-  // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
+  // For a question with a short answer: the same from Medium up, however much is read and checked. One with something to explain gets a
+  // longer answer the higher the effort (APPLE_LONGER, and longAsk, which tells the two apart).
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";
   const APPLE_STYLES = [
@@ -1261,7 +1265,8 @@
     return out.replace(/\s+/g, " ").trim();
   }
   // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either, or "open": see APPLE_OPEN_SYSTEM
-  const systemPrompt = (full = false, bare = false) => {
+  // big: a question with something to explain (longAsk), or "things": see wantsThings
+  const systemPrompt = (full = false, bare = false, big = false) => {
     const apple = provider() === "apple";
     let s = full
       ? apple
@@ -1280,10 +1285,19 @@
     } else if (full) {
       style = style.replace("against the page and any sources", "against any sources");
     }
+    if (apple && big === "things") {
+      style = ""; // (thingsTell says how many, and how much on each)
+    } else if (apple && big && effort() > 1) {
+      style = APPLE_LONGER[effort() - 1];
+    }
     if (style) {
       s += "\n\n" + style;
     }
-    s += `\n\nToday is ${todayLong()}.`; // daily puzzles, "this week", "is it out yet": the model has no clock of its own
+    return s + replyRules();
+  };
+  // the day, the language and what they've asked for in Settings: with every request that writes something for them to read
+  const replyRules = () => {
+    let s = `\n\nToday is ${todayLong()}.`; // daily puzzles, "this week", "is it out yet": the model has no clock of its own
     const lang = pref("language", "").trim();
     if (lang) {
       s += `\n\nAlways reply in ${lang}, whatever language the page or the question is in.`;
@@ -2116,7 +2130,7 @@
   const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
   // as what you eat does to anything about food
   const MEM_FOOD_ASK =
-    /\b(?:recipes?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
+    /\b(?:rec[ie]p(?:e|ie|ey)s?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
   const MEM_FOOD =
     /\b(?:vegetarian|vegan|pescatarian|veggie|halal|kosher|keto|coeliac|celiac|diabetic|diet|allerg\w+|intoleran\w+|(?:gluten|dairy|lactose|nut)s?|(?:don['’]?t|do not|can['’]?t|cannot|never) eat)\b/i;
   const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;
@@ -4912,7 +4926,7 @@
   }
   const sharesTrail = () => {
     const p = pref("camefrom", "local");
-    return p === "all" || (p !== "false" && p !== "off" && isLocal());
+    return p === "all" || (p !== "false" && p !== "off" && staysHere());
   };
   // "searched Google for “boots”, then went to the page “The 10 best hiking boots” at outdoorgearlab.com, then opened this page", or ""
   // (in words: with arrows, the small model took a page's title for something that had been searched for)
@@ -5857,7 +5871,8 @@
     return list.filter((s) => s.url && !seen.has(s.url) && seen.add(s.url));
   };
   // req = { system, pageBlock, messages, web, forceWeb, model }. (model: one of allModels(), or the one in use when it isn't given)
-  // Yields { t: "text" | "think" | "status" | "query" | "sources", d }.
+  // Yields { t: "text" | "think" | "status" | "query" | "sources", d }, and { t: "end", d } when the answer didn't end by itself:
+  // "length" (it ran out of room), "filter" (the provider stopped it), "dropped" (the connection went) or "none" (the server doesn't say).
   // If the provider rejects its built-in search tool before answering, the error carries webUnavailable = true
   // so the caller can search from the browser instead.
   async function* streamLLM(req, signal) {
@@ -5981,7 +5996,7 @@
         const body = {
           system_instruction: { parts: [{ text: system + (req.pageBlock ? "\n\n" + req.pageBlock : "") }] },
           contents,
-          generationConfig: { maxOutputTokens: 8192 },
+          generationConfig: { maxOutputTokens: 8192 + tb }, // thinking counts against it, and took all of it at Max
         };
         if (req.web) {
           body.tools = [{ google_search: {} }];
@@ -5997,7 +6012,8 @@
           }
         }
         let got = false,
-          gotText = false;
+          gotText = false,
+          finish = "";
         const srcs = new Map(),
           seenQ = new Set(),
           tok = { in: 0, out: 0 };
@@ -6046,12 +6062,16 @@
                 }
               }
             }
+            finish = c.finishReason || finish;
             if (c.finishReason && !gotText && !/^(STOP|MAX_TOKENS)$/.test(c.finishReason)) {
               throw new Error("Gemini stopped without an answer (" + c.finishReason + ")");
             }
           }
           if (srcs.size) {
             yield { t: "sources", d: [...srcs.values()].slice(0, 8) };
+          }
+          if (finish !== "STOP") {
+            yield { t: "end", d: finish === "MAX_TOKENS" ? "length" : finish ? "filter" : "dropped" };
           }
           return;
         } catch (e) {
@@ -6146,6 +6166,7 @@
     let sawTool = false,
       toolIdx = -1,
       toolBuf = "";
+    let finish = ""; // why it stopped, as the provider puts it
     const results = [],
       cited = [];
     // AFM Server answers with a stand-in when the on-device model fails (the request was too long for its window, Apple Intelligence
@@ -6191,6 +6212,9 @@
                 if (u.output_tokens) {
                   tok.out = u.output_tokens;
                 }
+              }
+              if (j.type === "message_delta") {
+                finish = j.delta?.stop_reason || finish;
               }
               if (j.type === "content_block_start") {
                 const cb = j.content_block || {};
@@ -6241,6 +6265,7 @@
                 tok.in = j.usage.prompt_tokens || 0;
                 tok.out = j.usage.completion_tokens || 0;
               } // servers that report it, usually in the last chunk
+              finish = j.choices?.[0]?.finish_reason || finish;
               const dl = j.choices?.[0]?.delta || j.choices?.[0]?.message;
               if (!dl) {
                 continue;
@@ -6335,6 +6360,18 @@
     const src = dedupeSources(cited.length ? cited : results);
     if (src.length) {
       yield { t: "sources", d: src.slice(0, 8) };
+    }
+    const end = /^(?:length|max_tokens|model_context_window_exceeded|pause_turn)$/.test(finish)
+      ? "length"
+      : /^(?:refusal|content_filter)$/.test(finish)
+        ? "filter"
+        : finish
+          ? ""
+          : prov === "anthropic"
+            ? "dropped"
+            : "none";
+    if (end) {
+      yield { t: "end", d: end };
     }
   }
 
@@ -9032,7 +9069,29 @@
   // Once, and for a few seconds at most: the answer is already there to read. It used to go round twice, half a minute of "Correcting the
   // answer…" for a change that was as often for the worse.
   const CHECK_MS = 8000;
+  // A long one is corrected a piece at a time, and only where a figure, a date or a quote isn't in the source: the model is shown 1,500
+  // characters of a draft, so what it wrote in place of a longer one had lost the rest.
+  const CHECK_MOST = 1500;
   async function checkAndFix(req, draft, stop, setStatus, judging) {
+    if (draft.length > CHECK_MOST) {
+      const pieces = [];
+      for (const para of draft.split(/\n{2,}/)) {
+        if (pieces.length && pieces.at(-1).length + para.length < CHECK_MOST - 100) {
+          pieces[pieces.length - 1] += "\n\n" + para;
+        } else {
+          pieces.push(para);
+        }
+      }
+      let changed = false;
+      for (const [i, piece] of pieces.entries()) {
+        const fixed = piece.length > CHECK_MOST ? null : await checkAndFix(req, piece, stop, setStatus, true);
+        if (fixed) {
+          pieces[i] = fixed;
+          changed = true;
+        }
+      }
+      return changed ? pieces.join("\n\n") : null;
+    }
     const signal = AbortSignal.any([stop, AbortSignal.timeout(CHECK_MS)].filter(Boolean));
     const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + "…");
     const c = req.messages[0].content,
@@ -9098,6 +9157,179 @@
   };
   const isGuardrailError = (e) =>
     /guardrail|unsafe|safety|content policy|sensitive content/i.test(String(e?.message || e));
+  // ----- longer answers on the small on-device model -----
+  // Everything here is measured on the smallest of Apple's models, AFM 3 Core on an M1: a window of 4,096 tokens for the request and
+  // the answer together. A newer Mac's bigger model or window does the same with room to spare.
+  // Told to write at length in one go, that model gets vague, then says the same paragraphs over again until the window is full. So a long
+  // answer is planned first and written a part at a time. Each part is a request of its own, with the whole window to itself and the
+  // passages of the page that are about that part.
+
+  // A fact is answered in a sentence whatever the effort. For a question with something to explain, effort sets how much.
+  const APPLE_LONGER = [
+    "",
+    "Give this a full answer of three or four paragraphs, 200 to 250 words in all. Explain how and why, not only what, with the details and examples that matter. Don't pad or repeat yourself.",
+    "Give this a thorough answer of five or six full paragraphs, about 400 words in all. Cover the background, how it works or why it happened, the details and examples that matter, and what follows from it. Develop each point in several sentences before the next. Don't pad or repeat yourself.",
+  ];
+  APPLE_LONGER.push(APPLE_LONGER[2]); // Max writes in parts; this is for when it can't
+  const DETAIL_ASK =
+    /\b(?:in (?:more |great(?:er)? |full |lots of )?(?:detail|depth)|in-depth|more detail|detailed|thorough(?:ly)?|comprehensive(?:ly)?|at length|long(?:er)? (?:answer|version|explanation|essay|summary|report|article)|elaborate|go deeper|deep dive|expand on|tell me (?:more|everything|all) about|everything about)\b/i;
+  const BRIEF_ASK =
+    /\b(?:(?:brief|short|quick|concise)(?:er)? (?:answer|summary|version|explanation|overview|one|look)|briefly|concise(?:ly)?|(?:be|keep it) (?:brief|short|quick)|bullet(?:s|ed| points?)?|(?:in|as|make) (?:a |me a )?table|flash ?cards?|quiz|key moments|eli5|in (?:one|a|two|three|a few|a couple of) (?:sentences?|words?|lines?)|one[- ](?:liner|line|sentence|word)|tl;?dr|yes or no|just (?:tell|give) me)\b/i;
+  const BIG_ASK =
+    /^\s*(?:(?:and|so|but|ok(?:ay)?|hey|hi|please|can you|could you|would you|(?:tell|show) me(?= (?:why|how)\b))[\s,]+)*(?:why\b|how\b(?! (?:many|much|old|tall|far|long|big|often|fast|heavy|high|deep|hot|cold|late|soon|so|come)\b)|explain\b|describe\b|discuss\b|compare\b|analy[sz]e\b|teach me\b|walk me through\b|help me understand\b|tell me (?:(?:more|all|everything|a lot|a bit) )?about\b|(?:what|whats|what['’]s) (?:is |are |was |were )?(?:the )?(?:causes?|happen(?:s|ed)|benefits|effects|risks|pros|difference|impact|role|history|significance|importance|reasons?|meaning)\b|what (?:is|are|was|were) (?!the\b|my\b|your\b|his\b|her\b|their\b|our\b|its?\b|this\b|that\b|these\b|those\b|there\b|you\b|we\b|they\b)[^'’\d]+$|what (?:does|do|did) .+ (?:mean|do|work)\b|pros and cons\b)/i;
+  const HOW_TO = /\bhow (?:to|(?:do|can|could|should|would) (?:i|we|you))\b/i;
+  const SUMS_UP = /\b(?:summari[sz]e|summary|overview)\b/i;
+  // something long to be written, about a subject (not a reply, or a change to something already there)
+  const LONG_PIECE = /\b(?:essay|report|article|guide|blog post|explainer|biography)\b/i;
+  const NOT_A_PIECE =
+    /\b(?:reply|respond|response|comment|e-?mail|message|rewrite|re-?word|rephrase|shorten|condense|translate|proofread|headline|title|caption|(?:the|this|that|my) (?:essay|report|article|guide|blog post|explainer|biography))\b/i;
+  // Is there enough to a message for a long answer (big), and is it best written in parts (parts: how many)?
+  // page: the page's text and kind, when the question is about it
+  function longAsk(m, { page = "", kind = "" } = {}) {
+    const no = { big: false, parts: 0 };
+    const text = chatty(m?.content || "").trim(),
+      lvl = effort();
+    if (
+      !text ||
+      lvl <= 1 ||
+      m.manage ||
+      m.formats?.length ||
+      BRIEF_ASK.test(text) ||
+      isFoodAsk(text) ||
+      wantsThings(text) ||
+      (m.refs || []).some((r) => r.kind === "image")
+    ) {
+      return no;
+    }
+    const words = Number((text.match(/\b(\d[\d,]{2,4})[- ]words?\b/i) || [])[1]?.replace(/,/g, "") || 0),
+      piece = isWriting(m) && LONG_PIECE.test(text) && !NOT_A_PIECE.test(text),
+      sums = SUMS_UP.test(text) && wholePageTask(m),
+      detail = DETAIL_ASK.test(text) || words >= 350;
+    if ((words && words < 350) || (!piece && (isWriting(m) || nothingToLookUp(text) || (m.fromSkill && !sums)))) {
+      return no;
+    }
+    if (!(piece || sums || detail || ((BIG_ASK.test(text) || isOpenAsk(text)) && (/\bexplain\b/i.test(text) || text.split(/\s+/).length >= 3)))) {
+      return no;
+    }
+    // Pages with a shape of their own (a shop, an email, a sheet) are answered from it, and steps to follow or a verdict aren't an essay.
+    // Nor is a short page worth a summary longer than itself.
+    const plain = ["", "thread", "video", "pdf", "gdoc", "code", "notion", "issue"].includes(kind),
+      whole = !HOW_TO.test(text) && (!JUDGING.test(text) || /\bpros and cons\b/i.test(text));
+    if (!plain || !whole || (lvl < 4 && !detail) || (page && page.length < (sums ? 6000 : 2500))) {
+      return { big: true, parts: 0 };
+    }
+    const n = words ? Math.round(words / 130) : lvl >= 4 ? 5 : 4;
+    return { big: true, parts: Math.min(8, Math.max(3, sums ? Math.min(n, Math.round(page.length / 2500)) : n)) };
+  }
+
+  const PLAN_SYSTEM = (n) =>
+    "You plan a long, thorough answer that is written one part at a time. Reply with only the headings of its parts, one per line, in the order they should come: " +
+    `${n} headings of 2 to 6 plain words each. ` +
+    "Each heading covers a different part of the subject, so that nothing is said twice, and together they answer the request in full. Be specific to this subject. " +
+    "Each is a name for its part, not a sentence, and no two could hold the same facts. No introduction, conclusion, summary or timeline, no numbering, no formatting, nothing else.";
+  const PART_SYSTEM =
+    "You are a knowledgeable, friendly writer, writing one part of a longer answer. Write in plain, clear language, in full sentences and flowing paragraphs, in your own words. " +
+    "Explain how and why, not just what, and say what follows from it. Never pad, never sum up at the end, never announce what you are about to say, and never mention parts, sources, the material or the page. ";
+  // (asked for names and dates, it made up a governor of Hispania; asked only for what's certain, it had nothing to say)
+  const PART_KNOWN =
+    "Answer from what you know. Be specific: use the real terms, events and causes that this subject is known for, and explain each one. No made-up scenarios. " +
+    "Give a name, date or number only when it's famous and you're certain of it. ";
+  const PART_GIVEN =
+    "Take every fact only from the material you are given, and copy names, numbers and dates exactly. If the material says little about this part, write little. ";
+  const PART_OPEN = "Take figures, dates and recent news only from the search results, and ignore whatever in them is beside the point. ";
+  // what each request asks for, after the material and the request itself
+  const partTell = (part) =>
+    part.kind === "plan"
+      ? `\n\nWrite only the ${part.n} headings, one per line.`
+      : part.kind === "open"
+        ? "\n\nWrite only the opening of the answer: two or three sentences that answer the request directly and give the main point, without details, figures or examples. The rest comes later."
+        : `\n\nThe parts of the answer: ${part.heads.join("; ")}.\n\nWrite only the part “${part.title}”, in 100 to 160 words. Leave everything else to the other parts. Don't write a heading.`;
+  const PART_MOST = 1500; // characters: it sometimes copies a whole section of the page out instead
+  function planHeads(raw, n) {
+    const seen = new Set();
+    return String(raw || "")
+      .split("\n")
+      .map((l) =>
+        l
+          .replace(/[*#_`"“”]/g, "")
+          .replace(/^\s*(?:[-•–]|\d+[.)])\s*/, "")
+          .replace(/[:.\s]+$/, "")
+          .trim()
+      )
+      .filter((l) => {
+        const k = l.toLowerCase();
+        return l.length > 2 && l.length <= 70 && !/^(?:introduction|conclusion|summary|overview)$/.test(k) && !seen.has(k) && seen.add(k);
+      })
+      .slice(0, n);
+  }
+
+  // ----- an answer that goes round in circles, or stops short -----
+  const sentencesOf = (text) => {
+    const out = [];
+    for (const m of String(text).matchAll(/[^.!?。！？\n]+(?:[.!?。！？]+["”’)]*|\n|$)/g)) {
+      const key = m[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (key) {
+        out.push({ at: m.index, end: m.index + m[0].length, key });
+      }
+    }
+    return out;
+  };
+  // Where a text starts saying what it has already said (two sentences in a row, word for word), or -1. The last sentence may still be
+  // being written, so it doesn't count.
+  function loopStart(text) {
+    const all = sentencesOf(text).slice(0, -1),
+      seen = new Set();
+    for (const [i, s] of all.entries()) {
+      const next = all[i + 1];
+      if (next && s.key.length >= 30 && next.key.length >= 30 && seen.has(`${s.key}|${next.key}`)) {
+        return s.at;
+      }
+      if (i) {
+        seen.add(`${all[i - 1].key}|${s.key}`);
+      }
+    }
+    return -1;
+  }
+  // A new part without the sentences that are in the parts before it already: word for word, or near enough (two parts that draw on the
+  // same passage tell it twice, a word or two apart).
+  function withoutRepeats(text, before) {
+    const wordsOf = (s) => new Set(s.key.split(" ").filter((w) => w.length > 3)),
+      said = sentencesOf(before).map(wordsOf);
+    const again = (s) => {
+      const mine = wordsOf(s);
+      return mine.size >= 6 && said.some((o) => [...mine].filter((w) => o.has(w)).length >= mine.size * 0.8);
+    };
+    let out = "",
+      from = 0;
+    for (const s of sentencesOf(text)) {
+      if (again(s)) {
+        out += text.slice(from, s.at);
+        from = s.end;
+      }
+    }
+    return (out + text.slice(from)).replace(/ {2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  const inFence = (t) => (String(t).match(/^\s*```/gm) || []).length % 2 === 1;
+  // up to its last whole sentence, or its last whole word when that would lose a lot
+  function toLastSentence(text) {
+    const t = String(text).trimEnd();
+    if (inFence(t) || /[.!?。！？…]["”’)*\]]*$/.test(t)) {
+      return t;
+    }
+    const end = [...t.matchAll(/[.!?。！？]["”’)*]*(?=\s)/g)].at(-1),
+      at = end ? end.index + end[0].length : 0;
+    return at && t.length - at < 400 ? t.slice(0, at) : t.replace(/\s+\S*$/, "");
+  }
+  // Does a text stop in the middle of a sentence? For the servers that say an answer is finished whether it is or not (Apple's own does).
+  // least: shorter than this, an answer without a full stop is only a short answer
+  function looksCut(text, least = 400) {
+    const t = String(text || "").trimEnd();
+    if (t.length < least) {
+      return false;
+    }
+    const last = t.slice(t.lastIndexOf("\n") + 1);
+    return inFence(t) || (/[\p{L}\p{N},;—–-]$/u.test(last) && !/^\s*(?:[-*•#|>]|\d+[.)])/.test(last));
+  }
   // ----- scaling a recipe, done exactly in code -----
   // "Double it", "half the recipe", "for 6 people": small models get fractions wrong (1 1/2 cups doubled is not 2 1/2 cups), so when the
   // page has a recipe (from the site's own data) and the question scales it, every amount is worked out here and handed over as a fact.
@@ -10159,7 +10391,8 @@
   ];
   function fewerBolds(text) {
     let n = 0;
-    return String(text).replace(/\*\*([^*\n]+)\*\*/g, (m, t) => (++n <= 2 ? m : t));
+    // (the name that starts each line of a list isn't one of them)
+    return String(text).replace(/(^[ \t]*(?:[-*•]|\d+[.)])[ \t]+)?\*\*([^*\n]+)\*\*/gm, (m, item, t) => (item || ++n <= 2 ? m : t));
   }
   function tidyAnswer(text) {
     if (/```|^\s*\|/m.test(text)) {
@@ -12546,6 +12779,446 @@
     return { text: text.replace(m[0], "").trim(), actions: Array.isArray(actions) ? actions : null };
   }
 
+  // ---------- pictures in an answer ----------
+  // Asked for ("show me pictures of a red panda", "what does it look like?"), or shown unasked where seeing the thing helps: a person, a
+  // place, an animal, a dish, the films it recommends. What to show is worked out here in code, not by the model, so every model has them,
+  // the small on-device one too. They come from Wikipedia and Wikimedia Commons (no key needed, and each has a page to open), or from Brave
+  // or SearXNG when that's the search engine. Only the name of the thing is sent, without cookies. Unless you ask for pictures yourself,
+  // nothing is looked up with the globe off.
+  const PIC_MOST = 6;
+  const picturesOn = () => bool("pictures", true);
+  // nothing here is looked up, whoever asks: searches for these come back with pictures nobody wants in a chat
+  const PIC_NEVER =
+    /\b(?:porn\w*|nudes?|nudity|naked|nsfw|sex|sexual\w*|sexy|erotic\w*|hentai|fetish\w*|genital\w*|penis\w*|vagina\w*|vulva\w*|breasts?|nipples?|gore|gory|corpses?|beheading\w*|mutilat\w*|suicide|self-harm)\b/i;
+  // nor shown without being asked for
+  const PIC_GRIM =
+    /\b(?:murder\w*|massacres?|genocide|holocaust|killings?|killer|terroris\w*|shootings?|bombings?|executions?|torture|slavery|rapes?|rapist|abuse|disease|disorder|syndrome|infection|cancer|tumou?rs?|injur\w*|wounds?|surgery|medical|symptoms?|rash|parasit\w*|drugs?)\b/i;
+  // Wikipedia's one-line description of something there's a point in seeing (not "Concept in economics")
+  const PIC_SIGHT =
+    /\b(?:species|subspecies|breeds?|genus|mammals?|birds?|reptiles?|fish|insects?|dinosaurs?|animals?|plants?|flowers?|trees?|fruits?|vegetables?|mushrooms?|dish(?:es)?|foods?|sandwich\w*|desserts?|cakes?|bread|pasta|pizza|soup|stew|salad|cheese|sauce|snacks?|pastr(?:y|ies)|cookies?|biscuits?|breakfast|meat|drinks?|cocktails?|beverages?|cit(?:y|ies)|towns?|villages?|capital|islands?|archipelago|mountains?|volcano|rivers?|lakes?|waterfalls?|beach|regions?|municipality|province|county|coast|peninsula|commune|resort|deserts?|canyon|valley|glacier|national park|parks?|gardens?|buildings?|skyscraper|towers?|bridges?|castles?|fort(?:ress)?|palaces?|church|cathedral|basilica|mosque|temples?|museums?|monuments?|mausoleum|amphitheat\w+|stadiums?|landmarks?|statues?|district|neighbou?rhood|films?|television|tv series|sitcom|anime|manga|novels?|books?|albums?|video games?|board games?|paintings?|sculptures?|musical instruments?|cars?|automobiles?|suv|motorcycles?|aircraft|airliner|ships?|locomotives?|trains?|spacecraft|rover|telescope|smartphones?|consoles?|laptops?|headphones|cameras?|planets?|dwarf planet|moons?|galax(?:y|ies)|nebula|constellation|mineral|gemstone|garment|clothing|furniture|dance|sport|actor|actress|singers?|rapper|musicians?|composer|band|artist|painter|writer|author|poet|footballer|athlete|player|driver|politician|president|prime minister|monarch|king|queen|emperor|pharaoh|scientist|physicist|chemist|mathematician|philosopher|inventor|explorer|astronaut|businessman|businesswoman|business magnate|director|comedian|chef|character)\b|\((?:born |c\. )?\d{3,4}|\d{4}\s*[–-]\s*\d{4}/i;
+  // what sort of thing a list is of: the words to look for, how Wikipedia tells its page from others of the same name, and how it's described
+  const PIC_SORTS = [
+    { ask: /\b(?:films?|movies?)\b/i, tag: "film", desc: /\bfilms?\b/i },
+    { ask: /\b(?:(?:tv|television) (?:shows?|series|programmes?)|sitcoms?|series|shows? (?:to watch|like))\b/i, tag: "TV series", desc: /\b(?:television|tv|series|sitcom|drama)\b/i },
+    { ask: /\banime\b/i, tag: "TV series", desc: /\b(?:anime|manga|series|film)\b/i },
+    { ask: /\b(?:books?|novels?)\b/i, tag: "novel", desc: /\b(?:novels?|books?|novella|memoir|series|collection)\b/i },
+    { ask: /\b(?:video ?games?|games?)\b/i, tag: "video game", desc: /\bgames?\b/i },
+    { ask: /\b(?:albums?|records?)\b/i, tag: "album", desc: /\balbums?\b/i },
+    { ask: /\b(?:bands?|singers?|artists?|musicians?)\b/i, tag: "band", desc: /\b(?:band|group|duo|singer|rapper|musician|artist|songwriter|composer|painter)\b/i },
+  ];
+  const PIC_FOOD = {
+    tag: "food",
+    not: /\b(?:films?|series|albums?|songs?|bands?|company|brand|chain|same term|novel|character|surname|village|town)\b|\d{4}/i, // (not every dish is described as one: "Purée made from apples")
+    desc: /\b(?:dish(?:es)?|foods?|sandwich\w*|desserts?|cakes?|bread|pasta|noodles?|pizza|soup|stew|curry|salad|cheese|sauce|dip|snacks?|pastr(?:y|ies)|pies?|cookies?|biscuits?|breakfast|porridge|meat|chicken|sausages?|potato\w*|rice|eggs?|vegetables?|fruits?|drinks?|cocktails?|beverages?|confection\w*|cuisine|condiment)\b/i,
+  };
+  const picSort = (ask) => (isFoodAsk(ask) ? PIC_FOOD : PIC_SORTS.find((s) => s.ask.test(ask)) || null);
+
+  // ----- what to look for -----
+  const PIC_WORD = "(?:pictures?|pics?|photos?|photographs?|images?)";
+  const PIC_POLITE = "^\\s*(?:(?:and|so|ok(?:ay)?|hey|hi|please|pls|now|yes)[\\s,]+)*(?:(?:can|could|would|will) (?:you|u) (?:please )?|i(?:['’]?d| would) (?:like|love) (?:to )?|i (?:want|need) (?:to )?)?";
+  const PIC_ASKS = [
+    new RegExp(`${PIC_POLITE}(?:(?:show|find|get|give|send|see|look up|search for|bring up|pull up)\\b (?:me |us )?)?(?:(?:a|an|the|some|any|more|a few|a couple of|several|\\d+|nice|good) )*${PIC_WORD} (?:of|showing|with) (.+)$`, "i"),
+    /\bwhat (?:do|does|did) (.+?) look like\b/i,
+    /\b(?:show me|see|know|tell me) what (.+?) looks? like\b/i,
+  ];
+  const PIC_ABOUT = [
+    /^\s*(?:(?:hey|hi|so|and|ok(?:ay)?|please)[\s,]+)*(?:who|what|where)(?:['’]?s| is| are| was| were) (.+)$/i,
+    /^\s*(?:(?:hey|hi|so|and|ok(?:ay)?|please|can you|could you)[\s,]+)*(?:tell me (?:more |a bit |something )?about|describe|show me|introduce me to) (.+)$/i,
+  ];
+  // a list of places and creatures, however it's asked for
+  const LISTS_SIGHTS =
+    /\b(?:places|things) to (?:see|visit|go)\b|\b(?:what|which|top|best|famous|most (?:beautiful|popular|famous|visited)|largest|biggest|tallest)\b.*\b(?:places|cities|towns|islands|beaches|mountains|lakes|landmarks|sights|attractions|museums|monuments|buildings|bridges|castles|parks|animals|birds|dogs?|dog breeds|cat breeds|breeds|flowers|plants|trees|cars|planets|paintings|artists|players)\b/i;
+  const PIC_ITSELF = /^(?:it|its|this|that|these|those|they|them|him|her|he|she|one|some|(?:this|that|the) (?:page|article|site|video|one))$/i;
+  const picName = (s) =>
+    String(s || "")
+      .replace(/[?!.…]+\s*$/, "")
+      .replace(/\s+(?:please|pls|thanks|thank you|for me|online|on the web|then|again|like|exactly|actually|now)$/i, "")
+      .replace(/^(?:an?|the|some|any)\s+/i, "")
+      .replace(/^["“'‘]|["”'’]$/g, "")
+      .trim();
+  // Pictures asked for in so many words: of what ("it" for whatever was being talked about), or ""
+  function pictureAsk(text) {
+    const t = String(text || "").trim();
+    if (t.length > 160 || PIC_NEVER.test(t)) {
+      return "";
+    }
+    for (const re of PIC_ASKS) {
+      const name = picName(t.match(re)?.[1]);
+      // (yours aren't on the web, and neither is something for it to draw)
+      if (name && name.split(/\s+/).length <= 8 && !/\b(?:my|our|your|me|myself|you|yourself)\b/i.test(name)) {
+        return PIC_ITSELF.test(name) ? "it" : name;
+      }
+    }
+    return new RegExp(`${PIC_POLITE}(?:show|find|get|give|send|see)\\b (?:me |us )?(?:a|an|the|some|any|more|a few)? ?(?:more )?${PIC_WORD}[\\s?!.]*$`, "i").test(t) ? "it" : "";
+  }
+  // What a plain question is about, when it's about one thing ("who was Ada Lovelace?", "tell me about Lisbon"), or ""
+  function pictureSubject(text) {
+    const t = String(text || "").trim();
+    if (t.length > 90 || PIC_NEVER.test(t) || PIC_GRIM.test(t)) {
+      return "";
+    }
+    for (const re of PIC_ABOUT) {
+      const name = picName(t.match(re)?.[1]);
+      if (name && name.split(/\s+/).length <= 6 && !PIC_ITSELF.test(name) && !/\b(?:my|your|our|you|i|we|me|how|why|when|which|that|if|difference|meaning|best|time|weather|up|wrong|going|in|pictures?|pics?|photos?|images?)\b/i.test(name)) {
+        return name;
+      }
+    }
+    return "";
+  }
+  // The one dish a message wants the recipe of ("how do I make pancakes?"), or ""
+  function pictureDish(text) {
+    const name = picName(String(text || "").match(/\b(?:rec[ie]p(?:e|ie|ey)s? for|how (?:do (?:i|you)|to|can i|would i) (?:make|cook|bake|prepare)) (.+)$/i)?.[1]);
+    return name && name.split(/\s+/).length <= 6 && !/\b(?:me|us|my|dinner|lunch|breakfast|tonight|one|ones|it|this|that|someone)\b/i.test(name) && !PIC_NEVER.test(name) ? name : "";
+  }
+  // The word may mean something else than Wikipedia's first page for it (Java is an island too): what the page is said to be has to be in
+  // the answer as well
+  const picAgrees = (pic, answer) => {
+    const said = picWords(answer).map((w) => w.slice(0, 5)),
+      own = picWords(pic.name);
+    return picWords(pic.about).some((w) => w.length > 3 && !/^\d|^(?:born|type|kind|group|species|since|from|largest)$/.test(w) && !own.includes(w) && said.includes(w.slice(0, 5)));
+  };
+  // The names of the things an answer lists: "1. **The Thing** (1982): …", "- Rice pilaf — …"
+  function listedNames(answer) {
+    const names = [];
+    const add = (s) => {
+      const name = String(s || "")
+        .replace(/\[\d{1,2}\]/g, "")
+        .replace(/[*_`"“”]/g, "")
+        .replace(/\s*\((?:[^)]*)\)?\s*$/, "")
+        .replace(/[\s:.,;–—-]+$/, "")
+        .trim();
+      if (name && name.length <= 60 && name.split(/\s+/).length <= 8 && !names.some((x) => x.toLowerCase() === name.toLowerCase())) {
+        names.push(name);
+      }
+    };
+    for (const line of String(answer || "").split("\n")) {
+      const item = line.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/)?.[1] || line.match(/^(?:#{2,4}\s+)?(?:\d+[.)]\s+)?(\*\*[^*]{2,60}\*\*.*)$/)?.[1];
+      if (item) {
+        add(item.match(/^\*\*([^*]+)\*\*/)?.[1] || item.split(/\s+[–—-]\s+|:\s|\s\(|\.\s|,\s/)[0]);
+      }
+    }
+    if (names.length < 2) {
+      // (it names them all in a sentence now and then: "You might enjoy macaroni and cheese, grilled cheese, and applesauce.")
+      const said = String(answer || "").match(/\b(?:enjoy|likes?|try|are|includes?|consider|recommend|suggest):?\s+([^.:\n]*,[^.:\n]*,[^.:\n]*?)[.\n]/i)?.[1];
+      if (said) {
+        names.length = 0;
+        said.split(/,\s*(?:and |or )?/).forEach(add);
+      }
+    }
+    return names;
+  }
+  // "give me the recipe for the first one": which of the things listed that is, or ""
+  const NTH = [/\b(?:first|1st|number (?:one|1)|#1)\b/i, /\b(?:second|2nd|number (?:two|2)|#2)\b/i, /\b(?:third|3rd|number (?:three|3)|#3)\b/i, /\b(?:fourth|4th|number (?:four|4)|#4)\b/i, /\b(?:fifth|5th|number (?:five|5)|#5)\b/i];
+  const picksOne = (text) =>
+    /\b(?:one|recipe|number|dish|film|movie|book|it|option|idea|suggestion)\b|#\d/i.test(text) && String(text).split(/\s+/).length <= 14 && (/\blast one\b/i.test(text) || NTH.some((re) => re.test(text)));
+  function nthNamed(text, answer) {
+    if (!picksOne(text)) {
+      return "";
+    }
+    const n = NTH.findIndex((re) => re.test(text)),
+      last = n < 0,
+      names = listedNames(answer);
+    return (last ? names.at(-1) : names[n]) || "";
+  }
+
+  // ----- looking -----
+  const picMemo = memo(80, 60 * 60000);
+  let picPause = 0; // Wikipedia asked for fewer requests: nothing more until then
+  const picWords = (s) =>
+    (
+      String(s || "")
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/['’]s\b/g, "")
+        .match(/[\p{L}\p{N}]+/gu) || []
+    )
+      .filter((w) => !/^(?:the|an?|and|with|of|in|on|for|to|de|la|le)$/.test(w))
+      .map((w) => (w.length > 3 ? w.replace(/(?:sses|shes|ches|xes)$/, (e) => e.slice(0, -2)).replace(/ies$/, "y").replace(/([^s])s$/, "$1") : w));
+  // Is a page of this title the thing by this name? Either may say a little more than the other ("Grilled cheese", "grilled cheese
+  // sandwiches"), but not be about something else that shares a word.
+  function samePicName(name, title) {
+    const a = picWords(name),
+      b = picWords(String(title).replace(/\s*\([^)]*\)\s*$/, ""));
+    if (!a.length || !b.length) {
+      return false;
+    }
+    const both = b.filter((w) => a.includes(w)).length;
+    return (both === b.length && both >= a.length * 0.5) || (both === a.length && b.length <= a.length + 1 && a.length >= 2);
+  }
+  async function picJson(url, signal, opts = {}, again = false) {
+    const known = picMemo.get(url);
+    if (known) {
+      return known;
+    }
+    const wiki = /^https:\/\/[a-z.]+\.(?:wikipedia|wikimedia)\.org\//.test(url);
+    if (wiki && Date.now() < picPause) {
+      return null;
+    }
+    const r = await fetchText(url, opts, 6000, signal);
+    if (r.status === 429 && wiki) {
+      picPause = Date.now() + 60000;
+    }
+    if (!r.ok) {
+      return null;
+    }
+    const j = JSON.parse(r.text);
+    if (j.error) {
+      // (Wikipedia's search is "too busy" now and then, and says so with a 200)
+      if (!again && /too-busy/.test(j.error.code || "")) {
+        await waitForRetry(900, signal);
+        return picJson(url, signal, opts, true);
+      }
+      return null;
+    }
+    picMemo.set(url, j);
+    return j;
+  }
+  const WIKI = "https://en.wikipedia.org/w/api.php?";
+  const wikiAsk = (what, signal) =>
+    picJson(
+      WIKI +
+        new URLSearchParams({
+          action: "query",
+          format: "json",
+          formatversion: "2",
+          redirects: "1",
+          prop: "pageimages|description|info",
+          inprop: "url",
+          piprop: "thumbnail",
+          pithumbsize: "500",
+          pilicense: "any",
+          pilimit: "50",
+          ...what,
+        }),
+      signal
+    );
+  // a photo or a poster, not a logo, a flag or a map
+  const picOfPage = (p, name) => {
+    const src = p?.thumbnail?.source || "";
+    if (!/^https:\/\//.test(src) || /\.svg\b|logo|flag[ _]of|locator|_map\b|map_of|icon/i.test(decodeURIComponent(src)) || PIC_NEVER.test(`${p.title} ${p.description || ""}`)) {
+      return null;
+    }
+    return { src, url: p.fullurl, name: name ? name[0].toUpperCase() + name.slice(1) : p.title, about: p.description || "", from: "Wikipedia", w: p.thumbnail.width || 0, h: p.thumbnail.height || 0 };
+  };
+  const picFile = (s) => {
+    try {
+      return decodeURIComponent(String(s || "")).replace(/^File:/, "").match(/([^/]+?\.(?:jpe?g|png|webp))/i)?.[1].replace(/ /g, "_").toLowerCase() || "";
+    } catch {
+      return "";
+    }
+  };
+  // The photos in an article on Wikipedia, the ones named after its subject first: it has some of the subject's relatives and its skull too
+  const PIC_ASIDE = /\b(?:maps?|range|distribution|charts?|graphs?|diagrams?|plans?|logo|signature|flags?|coat of arms|skulls?|skeletons?|fossils?|mating|dissect\w*|anatomy|reconstruct\w*|stamps?|grave|tomb)\b/i;
+  async function articlePictures(url, name, signal) {
+    const [, site, title] = String(url).match(/^(https:\/\/[a-z-]+\.wikipedia\.org)\/wiki\/([^?#]+)/) || [];
+    const media = site && (await picJson(`${site}/api/rest_v1/page/media-list/${encodeURIComponent(decodeURIComponent(title))}`, signal).catch(() => null));
+    const words = picWords(name),
+      sure = (p) => {
+        const has = picWords(p.file + " " + p.name);
+        return words.every((w) => has.includes(w));
+      };
+    return (media?.items || [])
+      .filter((x) => x.type === "image" && x.showInGallery && /\.(?:jpe?g|webp)$/i.test(x.title || "") && x.srcset?.length)
+      .map((x) => {
+        const file = x.title.replace(/^File:|\.\w+$/g, "").replace(/_/g, " ");
+        return {
+          src: x.srcset.at(-1).src.replace(/^\/\//, "https://"),
+          url: `https://commons.wikimedia.org/wiki/${encodeURIComponent(x.title.replace(/ /g, "_"))}`,
+          name: (x.caption?.text || file.replace(/\s*\((?:\d+|cropped\d*)\)/g, "")).replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim().slice(0, 120),
+          from: "Wikipedia",
+          file,
+        };
+      })
+      .filter((p) => !PIC_ASIDE.test(p.file + " " + p.name) || PIC_ASIDE.test(name))
+      .sort((x, y) => sure(y) - sure(x));
+  }
+  // One picture for each name. sort: what they are (PIC_SORTS); strict: only things there's a point in seeing.
+  // titled: called what Wikipedia calls them, not as they were typed ("capital of peru").
+  // All of them in one request, by title, then a search for one or two that came to nothing: Wikipedia takes about 15 requests a minute.
+  async function namedPictures(names, { sort = null, strict = true, titled = false, signal } = {}) {
+    const found = new Map();
+    const called = (p, name) => (titled ? p.title.replace(/\s*\([^)]*\)\s*$/, "") : name);
+    // (moved: the name as it is leads to that page, so Wikipedia has them down as the same thing)
+    const fits = (p, name, moved = false) =>
+      !p.missing && (moved || samePicName(name, p.title)) && (sort ? sort.desc.test(p.description || "") || !!(sort.not && !sort.not.test(p.description || "")) : !strict || (PIC_SIGHT.test(p.description || "") && !PIC_GRIM.test(p.description || "")));
+    const wanted = names.filter((n) => !PIC_NEVER.test(n)).slice(0, PIC_MOST);
+    if (!wanted.length) {
+      return [];
+    }
+    const upper = (s) => s[0].toUpperCase() + s.slice(1);
+    const titles = new Map(); // title asked for -> name
+    for (const n of wanted) {
+      const plain = upper(n.replace(/[|#<>[\]{}]/g, " ").trim());
+      const low = upper(plain.toLowerCase());
+      for (const t of sort && sort !== PIC_FOOD ? [`${plain} (${sort.tag})`, plain] : [plain, low, low.replace(/(?<=[^s])s$/, "")]) {
+        titles.set(t, titles.get(t) || n);
+      }
+    }
+    const q = (await wikiAsk({ titles: [...titles.keys()].join("|") }, signal))?.query;
+    for (const [asked, name] of titles) {
+      let t = asked,
+        moved = false;
+      for (const step of [q?.normalized, q?.redirects]) {
+        const to = step?.find((x) => x.from === t)?.to;
+        moved ||= !!to && step === q.redirects;
+        t = to || t;
+      }
+      const p = q?.pages?.find((x) => x.title === t);
+      if (p && !found.has(name) && fits(p, name, moved && !!(sort || strict))) {
+        const pic = picOfPage(p, called(p, name));
+        if (pic) {
+          found.set(name, pic);
+        } else if (p.thumbnail && wanted.length === 1) {
+          // (what stands for the Eiffel Tower on Wikipedia is its logo)
+          const photo = (await articlePictures(p.fullurl, name, signal))[0];
+          if (photo) {
+            found.set(name, { ...photo, url: p.fullurl, name: called(p, name), about: p.description || "" });
+          }
+        }
+      }
+    }
+    for (const name of wanted.filter((n) => !found.has(n)).slice(0, 2)) {
+      const s = (await wikiAsk({ generator: "search", gsrsearch: sort ? `${name} ${sort.tag}` : name, gsrlimit: "4" }, signal))?.query?.pages || [];
+      const p = s.sort((a, b) => a.index - b.index).find((x) => fits(x, name) && picOfPage(x, name));
+      if (p) {
+        found.set(name, picOfPage(p, called(p, name)));
+      }
+    }
+    return wanted.map((n) => found.get(n)).filter((p, i, all) => p && all.findIndex((x) => x?.src === p.src) === i);
+  }
+  const picHost = (u) => hostOf(u).replace(/^www\./, "");
+  // Several pictures of one thing, for when they were asked for
+  async function picturesOf(name, signal) {
+    const enc = encodeURIComponent(name),
+      eng = searchEngine();
+    const tries = [];
+    if (eng === "brave" && searchSetup("brave")) {
+      tries.push(async () =>
+        (
+          (
+            await picJson(`https://api.search.brave.com/res/v1/images/search?q=${enc}&count=12&safesearch=strict`, signal, {
+              headers: { Accept: "application/json", "X-Subscription-Token": searchSetup("brave") },
+            })
+          )?.results || []
+        ).map((x) => ({ src: x.thumbnail?.src, url: x.url, name: stripTags(x.title), from: picHost(x.url) }))
+      );
+    }
+    if (eng === "searxng" && searchSetup("searxng")) {
+      const base = searchSetup("searxng").replace(/\/+$/, "");
+      tries.push(async () =>
+        ((await picJson(`${base}/search?q=${enc}&format=json&categories=images&safesearch=2`, signal))?.results || []).map((x) => ({
+          src: String(x.thumbnail_src || x.img_src || "").replace(/^\/\//, "https://"),
+          url: x.url,
+          name: stripTags(x.title),
+          from: picHost(x.url),
+        }))
+      );
+    }
+    // the pictures in its own article on Wikipedia, then more from Commons if that has only a few
+    tries.push(async () => {
+      const lead = await namedPictures([name], { strict: false, titled: true, signal }).catch(() => []);
+      const own = lead[0]?.from === "Wikipedia" ? (await articlePictures(lead[0].url, name, signal)).filter((p) => picFile(p.src) !== picFile(lead[0].src)) : [];
+      if (lead.length + own.length >= 3) {
+        return [...lead, ...own];
+      }
+      const more = await picJson(
+          "https://commons.wikimedia.org/w/api.php?" +
+            new URLSearchParams({
+              action: "query",
+              format: "json",
+              formatversion: "2",
+              generator: "search",
+              gsrnamespace: "6",
+              gsrsearch: `filetype:bitmap ${name}`,
+              gsrlimit: "16",
+              prop: "imageinfo",
+              iiprop: "url|size|mime",
+              iiurlwidth: "500",
+            }),
+          signal
+        ).catch(() => null);
+      const words = picWords(name);
+      return [
+        ...lead,
+        ...own,
+        ...(more?.query?.pages || [])
+          .sort((a, b) => a.index - b.index)
+          .map((p) => {
+            const i = p.imageinfo?.[0] || {},
+              title = p.title.replace(/^File:/, "").replace(/\.\w+$/, "").replace(/_/g, " ");
+            const has = picWords(title);
+            return i.mime === "image/jpeg" && i.width >= 400 && i.height >= 300 && words.every((w) => has.includes(w))
+              ? { src: i.thumburl, url: i.descriptionurl, name: title, from: "Wikimedia Commons", w: i.thumbwidth || 0, h: i.thumbheight || 0 }
+              : null;
+          })
+          .filter(Boolean),
+      ];
+    });
+    for (const look of tries) {
+      try {
+        const seen = new Set();
+        const pics = (await look()).filter((p) => /^https?:\/\//.test(p.src || "") && /^https?:\/\//.test(p.url || "") && !PIC_NEVER.test(p.name) && !seen.has(p.src) && seen.add(p.src));
+        if (pics.length) {
+          return pics.slice(0, PIC_MOST);
+        }
+      } catch (e) {
+        if (signal?.aborted) {
+          throw e;
+        }
+      }
+    }
+    return [];
+  }
+
+  // ----- showing -----
+  // A picture off the web is decoded in a process of its own, away from the browser's, where Firefox can do that
+  const picAddress = (() => {
+    let safe = false;
+    try {
+      safe = Services.io.getProtocolHandler("moz-remote-image").scheme === "moz-remote-image";
+    } catch {}
+    return (src) => (safe ? "moz-remote-image://?url=" + encodeURIComponent(src) : src);
+  })();
+  // pics: [{ src, url, name, from }]. One stands by itself, more make a row; a press opens the page it's from.
+  function picturesRow(pics, still = false) {
+    const row = h("div", { className: "zia-ai-pics" + (still ? " zia-ai-noanim" : "") });
+    const count = () => {
+      row.dataset.n = row.childElementCount;
+      if (!row.childElementCount) {
+        row.remove();
+      }
+    };
+    pics.slice(0, PIC_MOST).forEach((p, i) => {
+      const img = h("img", { alt: p.name, draggable: false });
+      const card = h(
+        "a",
+        {
+          className: "zia-ai-pic",
+          href: "#",
+          title: `${p.name}\n${p.from}`,
+          style: `animation-delay: ${i * 45}ms`,
+          onclick: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openLink(p.url);
+          },
+        },
+        h("span", { className: "zia-ai-pic-frame" }, img),
+        h("span", { className: "zia-ai-pic-name", textContent: p.name }),
+        h("span", { className: "zia-ai-pic-from", textContent: p.from })
+      );
+      img.addEventListener("load", () => card.classList.add("zia-ai-pic-in"), { once: true });
+      img.addEventListener("error", () => {
+        card.remove();
+        count();
+      }, { once: true });
+      img.src = picAddress(p.src);
+      row.append(card);
+    });
+    count();
+    return row;
+  }
   // ---------- activity flow: what the agent is doing, in a compact style ----------
   // By default you only see ONE small pill for the step that is running right now ("Reading 1 attachment", "Searching the
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
@@ -13717,7 +14390,8 @@
       if (r.width < 50 || r.height < 50) {
         return null;
       }
-      const bmp = await b.drawSnapshot(0, 0, r.width, r.height, Math.min(1, 1280 / r.width), "white");
+      // (no area given: what's in view. An area is counted from the top of the page, however far down you are)
+      const bmp = await b.browsingContext.currentWindowGlobal.drawSnapshot(null, Math.min(1, 1280 / r.width), "white");
       const draw = (w, hh, q) => {
         const c = document.createElementNS(NS, "canvas");
         c.width = w;
@@ -13855,6 +14529,29 @@
     );
   };
 
+  // ---------- looking at the page ----------
+  // The text of a page leaves things out: a chart drawn on a canvas, a map, what colour something is. When a question is about something
+  // seen, when there's hardly any text to go by, or when the model says it can't find the answer, a screenshot of the page (the part in
+  // view) goes with the question, to the model already in use and nobody else. Any model that can read images has it, Apple's own too.
+  // It's only ever kept in memory, for ten minutes, for what's asked next about the same page. It is never in a file or a saved chat.
+  const SHOT_KEEP = 10 * 60000;
+  // Not in a private window, nor on the pages Memory stays away from: money, health, mail and messages, signing in, paying
+  const shotAllowed = (url) =>
+    bool("screenshots", true) &&
+    !IS_PRIVATE &&
+    /^(?:https?|file):/i.test(url || "") &&
+    !(MEM_SENSITIVE_HOST.test(hostOf(url)) || MAIL_APP.test(url) || MEM_PRIVATE_APP.test(url) || MEM_SENSITIVE_PATH.test(url));
+  const SEEN_ASK =
+    /\b(?:charts?|graphs?|plots?|diagrams?|figures?|infographics?|maps?|images?|pictures?|photos?|logos?|icons?|drawings?|illustrations?|cartoons?|memes?|colou?rs?|layout|design|axis|legend|screen)\b|\blooks? like\b|\bwhat am i looking at\b|\bwhat(?:'s| is) (?:this|that|he|she|they) (?:showing|wearing|holding)\b|\bcan you see\b/i;
+  // is there something to see that its text won't tell? (known before asking)
+  const needsEyes = (ask, p) => !PAGE_JOB.test(ask) && !pictureAsk(ask) && (SEEN_ASK.test(ask) || String(p?.text || "").trim().length < 250);
+  // or did the answer come back empty-handed?
+  const CANT_SEE =
+    /\b(?:can(?:'|no)t|can not|unable to|not able to|couldn't|could not|don't have (?:any )?(?:access|a way) to) (?:directly |actually )?(?:see|view|find|tell|determine|identify|access|locate|read|answer)\b|\b(?:isn't|is not|aren't|are not|wasn't) (?:any |enough |clearly )?(?:visible|shown|provided|available|clear|described|information)\b|\bno (?:mention|information|details?|indication|data)\b|\bnot (?:enough|sure what|specified|mentioned|provided)\b/i;
+  const cameUpEmpty = (ask, answer) => {
+    const a = String(answer || "").replace(WEB_MARK, "").replace(/[’‘]/g, "'").trim();
+    return !!a && a.length < 900 && !PAGE_JOB.test(ask) && (CANT_SEE.test(a.slice(0, 450)) || ADMITS_GAP.test(a.slice(0, 450)));
+  };
   // ---------- per-tab session ----------
   // host: where the chat goes when it has the whole tab (43b-full-chat.js). Without one it's in the sidebar, beside the page.
   function makeSession(src, host = null) {
@@ -15861,6 +16558,82 @@
       return row;
     }
 
+    // ----- offering another model, when the one in use failed or stopped short -----
+    // Never switched by itself: another model may be somebody else's computer, and it's yours to say what goes there.
+    const otherModels = () => allModels().filter((m) => m.id !== activeModel().id && llmReady(m));
+    // why: "failed" or "refused" (nothing to keep: the question is asked again), or how the answer was cut off (it's carried on with)
+    function switchOffer(block, why, problem) {
+      const now = activeModel(),
+        again = why === "failed" || why === "refused",
+        others = otherModels();
+      const row = h("div", { className: "zia-ai-switch", role: "group", ariaLabel: "Switch models" });
+      const go = (m) => {
+        if (busy) {
+          return;
+        }
+        pickModel(m);
+        if (why === "failed") {
+          block.remove();
+          generate();
+        } else if (why === "refused") {
+          regenerate();
+        } else {
+          resume(block);
+        }
+      };
+      const away = others.filter((m) => !staysHere(m));
+      row.append(
+        h("span", {
+          className: "zia-ai-switch-text",
+          textContent:
+            why === "failed"
+              ? "Switch models and try again?"
+              : why === "refused"
+                ? `${now.name} wouldn't answer this. Another model might.`
+                : (why === "length"
+                    ? `${now.name} ran out of room, so this answer is cut off.`
+                    : why === "filter"
+                      ? `${now.name} was stopped partway by its provider's filter.`
+                      : `${now.name} stopped partway${problem && !(problem instanceof TypeError) ? `: ${userFacingError(problem).replace(/[.\s]+$/, "")}` : ""}.`) +
+                  (others.length ? " Carry on with another model?" : ""),
+        }),
+        h(
+          "div",
+          { className: "zia-ai-switch-row" },
+          ...others.slice(0, 3).map((m) =>
+            h("button", {
+              className: "zia-ai-weboffer-go",
+              type: "button",
+              textContent: (again ? "Try " : "Continue with ") + m.name,
+              title: `${modelSub(m)}. It stays your model until you change it.`,
+              onclick: () => go(m),
+            })
+          ),
+          h("button", {
+            className: others.length ? "zia-ai-mini" : "zia-ai-weboffer-go",
+            type: "button",
+            textContent: others.length > 3 ? "More models…" : "Add a model…",
+            onclick: () => openModels(),
+          }),
+          h("button", {
+            className: "zia-ai-mini",
+            type: "button",
+            textContent: "Not now",
+            onclick: () => row.remove(),
+          })
+        )
+      );
+      if (away.length && staysHere(now)) {
+        row.append(
+          h("span", {
+            className: "zia-ai-switch-note",
+            textContent: `${now.name} runs on your computer. ${away.length === others.length ? (away.length === 1 ? away[0].name + " doesn't" : "These don't") : away.map((m) => m.name).join(" and ") + (away.length === 1 ? " doesn't" : " don't")}: this chat, and the page or files with it, would be sent there.`,
+          })
+        );
+      }
+      return row;
+    }
+
     // ----- request building -----
     // what to look for in a long page or attachment: the request, and for a short follow-up ("and for kids?") the question before it too
     const focusOf = (m) => {
@@ -15871,6 +16644,16 @@
       const i = convo.indexOf(m),
         prev = i > 0 ? [...convo.slice(0, i)].reverse().find((x) => x.role === "user" && !x.fromSkill) : null;
       return prev ? q + " " + prev.content.slice(0, 300) : q;
+    };
+    // The question a message leans on when it has no subject of its own ("can you send me some?", "any more?"), or ""
+    const leansOn = (m) => {
+      const own = (t) => qterms(t).filter((w) => !GIVE_WORDS.has(w)).length;
+      const t = m?.content || "",
+        i = convo.indexOf(m);
+      if (i < 1 || m.fromSkill || t.split(/\s+/).length > 9 || own(t) || !(GIVE_ASK.test(t) || /\b(?:some|any|more|another|others?)\b/i.test(t))) {
+        return "";
+      }
+      return convo.slice(0, i).findLast((x) => x.role === "user" && !x.fromSkill && own(x.content || "") && !picksOne(x.content))?.content || "";
     };
     // the page text fitted to the model in use, around what was asked (cached per size and question)
     function pageCtx(query = "") {
@@ -16007,7 +16790,8 @@
     // soft: a second try after Apple's safety filter refused a harmless request. The same request goes out with less around it
     // (no earlier chat, only the passages of the page that matter, a neutral framing), since what trips the filter is usually
     // something on the page (a news story, a crime novel) rather than the question.
-    function buildRequest(resuming, webCtx, deep, lead, queryHint = "", soft = false, tight = false) {
+    // part: on Apple, one part of a long answer, or its plan (see 17b-long-answers.js)
+    function buildRequest(resuming, webCtx, deep, lead, queryHint = "", soft = false, tight = false, part = null) {
       const lastU = [...convo].reverse().find((m) => m.role === "user");
       const firstU = convo.find((m) => m.role === "user");
       const firstTurn = lastU === firstU;
@@ -16022,8 +16806,9 @@
           ? lastU?.pageContext !== false
           : !pageRefPromoted || (apple && (lastU?.refs || []).some((r) => r.pageSource)))
       );
-      const whole = wholePageTask(lastU || { content: "" }),
-        look = focusOf(lastU);
+      const one = part?.kind === "part"; // (a part about one thing: the passages about that, even when it's a summary)
+      const whole = !one && wholePageTask(lastU || { content: "" }),
+        look = one ? `${part.title} ${focusOf(lastU)}` : focusOf(lastU);
       const req = lastU?.content || pref("prompt", DEFAULT_PROMPT);
       const noWebNote =
         (full
@@ -16115,7 +16900,7 @@
         (!apple && kind === "terms" && page.text.length > chunkSize() ? "\n\n" + finePrint(page.text, 9000) : "") +
         (!apple && workedOut ? "\n\n" + workedOut : "");
       if (apple) {
-        const piece = resuming || webCtx || deep ? null : textToWorkOn(lastU, convo);
+        const piece = resuming || webCtx || deep || part ? null : textToWorkOn(lastU, convo);
         if (piece && piece.text.length <= 6000) {
           const how = (lastU.formats || [])
             .map((id) => FORMATS.find((f) => f.id === id)?.prompt)
@@ -16132,6 +16917,16 @@
           };
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
+        // (pictures of a fox have nothing to do with the page: given it, the model told of that instead)
+        if (picsAsk && !resuming) {
+          return {
+            system: "You tell people what things are and what they look like, in plain, friendly sentences, from what you know. Leave out anything you're not sure of." + replyRules(),
+            pageBlock: "",
+            web: false,
+            evidence: null,
+            messages: [{ role: "user", content: picsAsk }],
+          };
+        }
         // (in a chat with nothing to go by but the question, instructions about pages and material had the small model talk of a page
         // that isn't there)
         const bare =
@@ -16160,20 +16955,37 @@
           .filter((f) => MEM_FOOD.test(f.text))
           .map((f) => `“${f.text}”`)
           .join(", ");
-        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(req));
+        const before = resuming || pageOn ? "" : leansOn(lastU),
+          asks = before ? `${before} ${req}` : req,
+          things = !resuming && !part && !picsNote && !pageOn && !attachedTo(lastU).length && (wantsThings(req) || isFoodAsk(asks) || (!!before && wantsThings(before)));
+        const picked = resuming || part ? "" : pickedOne(lastU);
+        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(asks));
+        const big = longAsk(lastU, { page: includePage ? page.text : "", kind }).big;
+        const given = !!(pageOn || webCtx || memPages || attachedTo(lastU).length);
         const system =
-          systemPrompt(full, open ? "open" : bare) +
+          (part?.kind === "plan"
+            ? PLAN_SYSTEM(part.n) + replyRules()
+            : part
+              ? PART_SYSTEM + (open ? PART_KNOWN + PART_OPEN : given ? PART_GIVEN : PART_KNOWN).trim() + replyRules()
+              : systemPrompt(full, open ? "open" : bare, things ? "things" : big)) +
           memNote(true, req) +
-          leadNote +
-          (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
-          appleKindNote(kind, page, lastU) +
+          (part && part.kind !== "open" ? "" : leadNote) +
+          (webDown && !webCtx
+            ? webDownNote
+            : foundNothing && !webCtx
+              ? foundNothingNote
+              : lastU?.web
+                ? ""
+                : (part ? "" : noWebShort) + memWork()) +
+          (part ? "" : appleKindNote(kind, page, lastU)) +
           (soft
             ? `\n\nThis is an ordinary, harmless request${pageOn ? " about a web page the user is reading" : ""}. If ${pageOn ? "the page" : "it"} touches on sensitive subjects, stay factual and neutral and simply help with what was asked.`
             : "");
         const calc = resuming ? "" : calcHints(req);
         const attached = attachedTo(lastU),
           docs = attached.filter(hasText),
-          images = attached.filter((r) => r.kind === "image");
+          look1 = !resuming && !part && pageOn ? shotNow() : null,
+          images = [...attached.filter((r) => r.kind === "image"), ...(look1 ? [look1] : [])];
         const units = resuming
           ? ""
           : unitHints(req, [pageOn ? page.text : "", ...docs.map((r) => r.text)].filter(Boolean)[0] || ""); // "in grams", "in km"
@@ -16185,14 +16997,20 @@
         // A long earlier answer in the prompt gets said all over again before the new one. Only a request about that answer ("make it shorter",
         // "what was the second point?") needs all of it; for anything else its opening is enough to know what was talked about.
         const reworks = resuming || writing || ABOUT_ANSWER.test(req),
-          keep = (m, i, all) => (m.role === "user" ? 300 : reworks && i === all.length - 1 ? 900 : reworks ? 500 : 220);
-        const tfull = soft
+          keep = (m, i, all) =>
+            m.role === "user" ? 300 : (reworks || before) && i === all.length - 1 ? 900 : reworks ? 500 : 220;
+        // (a long answer has no room for a chat it doesn't lean on)
+        const tfull = soft || (part && !LEANS_BACK.test(req) && !ABOUT_ANSWER.test(req))
           ? ""
           : upto
               .slice(-4)
               .map((m, i, all) => {
                 const t = m.label || m.content,
                   n = keep(m, i, all);
+                // (one that stopped short is carried on from its end, not from where it began)
+                if (resuming && i === all.length - 1 && t.length > n) {
+                  return `Assistant: […] ${t.slice(-n).replace(/^\S*\s+/, "")}`;
+                }
                 return `${m.role === "user" ? "User" : "Assistant"}: ${t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + " […]" : t}`;
               })
               .join("\n");
@@ -16229,7 +17047,7 @@
           : unstamp(puzzle ? leanBoard(page.text) : kind === "album" ? voiceOf(page.text, req) : page.text);
         const head = (what) =>
           `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}${tight ? "" : cameLine}\n\n`;
-        const outline = whole || puzzle ? "" : outlineOf(pageText);
+        const outline = (whole && !part) || puzzle ? "" : outlineOf(pageText);
         const here = !includePage || answerIsHere(look || req, page.text);
         const make = () => {
           const transcript = tfull.length <= cap.chat ? tfull : "…" + tfull.slice(-cap.chat);
@@ -16252,7 +17070,9 @@
             body =
               head("") +
               fitPage(pageText, room, whole ? "" : look) +
-              (pageText.length > room && !whole && !puzzle
+              (pageText.length > room && part?.kind === "plan" && outline
+                ? `\n(It's a long page, shortened here. Its sections: ${outline}.)`
+                : pageText.length > room && !whole && !puzzle && !part
                 ? "\n(It's a long page: these are the parts that match the question." +
                   (outline ? " Its sections: " + outline + "." : "") +
                   ")"
@@ -16261,7 +17081,13 @@
           }
           const pageContext = includePage ? fit(body, limit + 120) + linkTxt : linkTxt.trim();
           const webContext = webCtx
-            ? fit(webCtx.text, cap.web)
+            ? one && webCtx.sources?.length && !webCtx.many
+              ? "=== WEB SEARCH RESULTS ===\n" +
+                webCtx.sources
+                  .map((s, i) => `[${i + 1}] ${focusText(s, look, Math.floor(cap.web / webCtx.sources.length))}`)
+                  .join("\n\n") +
+                "\n\nPut the number of a result, like [1], right after a fact taken from it."
+              : fit(webCtx.text, cap.web)
             : earlierWeb
               ? "=== FOUND ON THE WEB FOR THE QUESTION BEFORE ===\n" +
                 fitPage(earlierWeb, Math.min(2200, cap.web), look)
@@ -16294,15 +17120,20 @@
             (transcript && !reworks
               ? "\n\n(Answer only this newest request, and start with the answer itself. The user has already read the conversation above: don't repeat or sum up any of it.)"
               : "") +
-            (!resuming && effort() >= 2 && (pageContext || webContext)
+            (part ? partTell(part) : "") +
+            (look1 ? SHOT_NOTE : "") +
+            (picked ? `\n\n(The one they mean is “${picked}”, from the list above.)` : "") +
+            (things ? thingsTell(asks, { before, web: !!webContext, diet, more: !!before, picked }) : "") +
+            (!resuming && !part && !things && effort() >= 2 && (pageContext || webContext)
               ? JUDGING.test(req)
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
-                  : open && isFoodAsk(req)
-                    ? `\n\n(${diet ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. ` : ""}Give it yourself, from what you know; use a result only if it's about exactly this. For a recipe: a line on the dish, then the ingredients with amounts as a list, then numbered steps. For ideas: three to five as a list, each with a few words on it. Don't mention the results.)`
                   : open
-                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then one or two paragraphs of two to four connected sentences each: the main reasons or facts, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Keep it under 130 words.)"
+                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then " +
+                      (effort() >= 3 ? "four or five full paragraphs" : "two or three paragraphs") +
+                      ", each with one of the main reasons or facts and what's behind it, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Write " +
+                      (effort() >= 3 ? "about 400 words.)" : "200 to 250 words.)")
                   : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
                     ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
                       `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
@@ -16374,6 +17205,7 @@
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
                     noPage: full && !pageOn,
+                    own: things && isFoodAsk(asks), // (a recipe's from what it knows: its amounts and times aren't in the results)
                     base: [
                       pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
                       cameLine,
@@ -16401,13 +17233,14 @@
       // so a long page went out again with every message of a chat. Keeping it out of the history also keeps the history the same from
       // one message to the next, so Claude's prompt cache can reuse it.
       const context = [pageBlock, memPages, webCtx?.text].filter(Boolean).join("\n\n");
+      const seen = !resuming && pageOn ? shotNow() : null;
       const msgs = convo.slice(-24).map((m) => {
         if (m.role === "assistant") {
           return { role: "assistant", content: m.content };
         }
-        const own = userText(m, m === lastU);
+        const own = userText(m, m === lastU) + (m === lastU && !resuming ? picsNote + (seen ? SHOT_NOTE : "") : "");
         const text = m === lastU && context ? `${context}\n\n=== THE USER'S MESSAGE ===\n${own}` : own;
-        return { role: "user", content: apiContent(text, (m.refs || []).filter(sendsRaw)) };
+        return { role: "user", content: apiContent(text, [...(m.refs || []).filter(sendsRaw), ...(seen && m === lastU ? [seen] : [])]) };
       });
       while (msgs[0]?.role === "assistant") {
         msgs.shift();
@@ -17049,6 +17882,114 @@
       dispatch(next);
     }
 
+    // ----- pictures in an answer (26b-pictures.js finds them) -----
+    let picsNote = "", // told to the model when the pictures they asked for are already there
+      picsAsk = ""; // what the small model is asked in place of "show me pictures of…": it says it can't, with the pictures right above
+    const answerBefore = (m) => convo.slice(0, Math.max(0, convo.indexOf(m))).findLast((x) => x.role === "assistant")?.content || "";
+    // which of the things in the last answer a message picks out ("the recipe for the first one")
+    const pickedOne = (m) => (m && !m.fromSkill ? nthNamed(m.content || "", answerBefore(m)) : "");
+    // Pictures asked for in so many words, or null when they weren't
+    async function askedPictures(m, signal) {
+      let name = pictureAsk(m?.content);
+      if (!name || !picturesOn() || m.fromSkill || m.manage) {
+        return null;
+      }
+      const picked = pickedOne(m);
+      if (picked) {
+        name = picked;
+      } else if (name === "it") {
+        // of what was being talked about: the things just listed, or the subject of the last question that had one
+        const users = convo.slice(0, convo.indexOf(m)).filter((x) => x.role === "user" && !x.fromSkill);
+        const names = listedNames(answerBefore(m)),
+          root = leansOn(users.at(-1)) || users.at(-1)?.content || "";
+        const subject = (x) => {
+          const asked = pictureAsk(x.content);
+          return (asked !== "it" && asked) || pictureDish(x.content) || pictureSubject(x.content);
+        };
+        if (names.length > 1 && !subject({ content: root })) {
+          return { name: "", pics: await namedPictures(names, { sort: picSort(root), strict: false, signal }) };
+        }
+        name = users.map(subject).filter(Boolean).at(-1) || "";
+      }
+      return name ? { name, pics: await picturesOf(name, signal) } : null;
+    }
+    // Pictures nobody asked for, where they help: of the things an answer lists, the dish it's a recipe for, or who or what it's about
+    async function fittingPictures(m, answer, signal) {
+      const text = m?.content || "";
+      if (!picturesOn() || !text || m.fromSkill || m.manage || m.formats?.length || isWriting(m) || PIC_NEVER.test(text) || isRefusal(answer)) {
+        return [];
+      }
+      const root = leansOn(m) || text,
+        picked = pickedOne(m),
+        dish = pictureDish(text) || (isFoodAsk(text) && ONE_DISH.test(text) ? picked : "");
+      if (dish) {
+        return namedPictures([dish], { sort: PIC_FOOD, titled: true, signal });
+      }
+      if (ONE_DISH.test(text)) {
+        return []; // (what a recipe lists is its ingredients)
+      }
+      const subject = picked || pictureSubject(text);
+      if (subject) {
+        const pics = await namedPictures([subject], { sort: picked ? picSort(root) : null, titled: true, signal });
+        return pics.filter((p) => picked || picAgrees(p, answer));
+      }
+      if (PIC_GRIM.test(root) || !(wantsThings(root) || isFoodAsk(root) || LISTS_SIGHTS.test(root))) {
+        return [];
+      }
+      const names = listedNames(answer);
+      const pics = names.length > 1 ? await namedPictures(names, { sort: picSort(root), signal }) : [];
+      return pics.length > 1 ? pics : []; // (one out of five looks like it's the pick of them)
+    }
+    // Puts them in the answer and keeps them with the chat. top: above the words (they were asked for)
+    function showPictures(block, pics, top) {
+      if (!pics?.length) {
+        return;
+      }
+      block.querySelector(".zia-ai-pics")?.remove();
+      const answers = block.querySelectorAll(".zia-ai-answer"),
+        row = picturesRow(pics, block.classList.contains("zia-ai-noanim"));
+      if (top) {
+        answers[0].before(row);
+      } else {
+        [...answers].at(-1).after(row);
+      }
+    }
+    const keptPictures = (pics) => pics.map(({ src, url, name, from }) => ({ src, url, name, from }));
+    // ----- a screenshot of the page, for a question its text can't answer (29b-screenshots.js) -----
+    let shot = null, // { kind, mime, b64, key: the page it's of, model: whom it was taken for }
+      shotTimer = null;
+    const dropShot = () => {
+      clearTimeout(shotTimer);
+      shotTimer = null;
+      shot = null;
+    };
+    const canLook = () => !full && !!page && !page.none && canSeeFiles() && shotAllowed(srcUrl()) && !pageMoved();
+    // the one there is, while it's still of this page and for this model
+    const shotNow = () => (shot && shot.key === srcKey() && shot.model === activeModel().id && canLook() ? shot : null);
+    async function lookAtPage(flow) {
+      if (!canLook()) {
+        return false;
+      }
+      const m = activeModel(),
+        key = srcKey();
+      const step = flow.begin("Taking a screenshot of the page", {
+        kind: "read",
+        ico: "camera",
+        done: staysHere(m) ? "Looked at a screenshot of the page" : `Sent ${m.name} a screenshot of the page`,
+      });
+      const cap = await captureBrowser(src.linkedBrowser);
+      if (!cap || closed || key !== srcKey()) {
+        step.drop();
+        return false;
+      }
+      dropShot();
+      shot = { kind: "image", mime: "image/jpeg", b64: cap.b64, key, model: m.id };
+      shotTimer = setTimeout(dropShot, SHOT_KEEP);
+      step.done();
+      return true;
+    }
+    const SHOT_NOTE =
+      "\n\n(The picture is a screenshot of the page: the part they had in view. Use it for whatever the page's text leaves out: charts, pictures, colours, what's where. Read names and numbers off it exactly. If the answer is in neither, say so.)";
     // ----- generation -----
     async function generate(opts = {}) {
       ctrl?.abort();
@@ -17063,6 +18004,7 @@
       generating = true;
       setBusy(true);
       const prior = opts.resume ? convo.at(-1) : null; // the partial assistant message being continued
+      logEl?.querySelectorAll(".zia-ai-switch").forEach((n) => n.remove()); // an offer to switch was about the answer before
       const block = opts.block || h("div", { className: "zia-ai-msg zia-ai-ai" });
       block.classList.add("zia-ai-streaming");
       block.classList.remove("zia-ai-pending");
@@ -17090,6 +18032,9 @@
       renderQueue();
       let acc = prior ? prior.content : "";
       let failed = false,
+        cut = "", // why the answer stopped short: see the "end" event in streamLLM
+        problem = null, // and the error that stopped it, if there was one
+        shownPics = null, // the pictures asked for, once they're found
         thinkEl = null,
         thinkBody = null,
         thinkAcc = "",
@@ -17481,6 +18426,36 @@
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
           webDown = foundNothing = plainFact = aboutYou = false;
+          // Pictures they asked for are found first: the model is told whether they're there
+          picsNote = picsAsk = "";
+          if (!prior && pictureAsk(lastU?.content)) {
+            const ps = flow.begin("Looking for pictures", { kind: "search", ico: "globe", done: "Found pictures" });
+            const got = await askedPictures(lastU, signal).catch((e) => {
+              if (signal.aborted) {
+                throw e;
+              }
+              return { name: "", pics: [] };
+            });
+            if (got?.pics.length) {
+              ps.done();
+              shownPics = keptPictures(got.pics);
+              showPictures(block, shownPics, true);
+              if (!got.name) {
+                direct = "Here they are."; // (one of each thing in the last answer: that said what they are)
+              }
+              const of = got.name ? ` of ${got.name}` : "";
+              picsAsk = `In two or three sentences: what is ${got.name}, and what does it look like?`;
+              picsNote = `\n\n(Pictures${of} are already on show right above your answer. Never say you can't show pictures, don't link to any, and don't say what's in them: you can't see them. Write two or three sentences on it: what it is and what it looks like.)`;
+            } else if (got) {
+              ps.done("Found no pictures");
+              direct =
+                Date.now() < picPause
+                  ? "I couldn't get any pictures just now: Wikipedia has had a lot of requests from here. Try again in a minute."
+                  : `I couldn't find any pictures${got.name ? ` of ${got.name}` : ""}.`;
+            } else {
+              ps.drop();
+            }
+          }
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -18116,11 +19091,13 @@
                 const whole = (r) => r === box || evidenceCoverage([r], query).best >= 0.99;
                 // (a short question in a chat, with a page that has all of it: that page's own words go to the model. Notes on three pages
                 // took the small model a quarter of a minute, and brought in figures nobody asked for)
-                plainFact = noPage && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
+                // (nor is a request for things to choose from a fact: and notes on the results would leave out the names)
+                const things = noPage && (wantsThings(askText) || isFoodAsk(askText) || !!leansOn(lastU));
+                plainFact = noPage && !things && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
                 if (apple && plainFact && used.some(whole)) {
                   used = used.filter(whole);
                 }
-                if (apple && effort() >= 2 && !plainFact) {
+                if (apple && effort() >= 2 && !plainFact && !things) {
                   // ("how many people live there" says nothing on its own: the query names the place)
                   await noteSources(used, full && !sameQuery(askText, query) ? `${askText} (${query})` : askText, signal, s2);
                 }
@@ -18235,6 +19212,7 @@
               (MEM_ONLY_YOU.test(askText) || memSent.some((f) => ftokens(f.text).some((w) => asked.has(w) && !MEM_VERBS.has(w)))));
           const wantsSearch =
             !prior &&
+            !shownPics &&
             !aboutYou &&
             !(full && memHit) &&
             !direct &&
@@ -18289,16 +19267,22 @@
           // and any effort does it after AFM Server gave up on a request that held the page itself.
           // A follow-up gets the passages about it plus the notes kept from the first read; High and Max also read the parts about it again.
           let deep = null;
+          // A long answer written in parts reads the page as it goes: each part gets the passages about it
+          const wants = longAsk(lastU, { page: pageOn ? page.text : "", kind }),
+            inParts = onApple && working && !direct && !verdict && !aboutYou && !album ? wants.parts : 0;
           const toRead = pageOn && page.text ? (kind === "album" ? voiceOf(page.text, question) : page.text) : "";
           const canDeep = () =>
             onApple &&
             working &&
             !direct &&
+            !inParts &&
+            !shownPics &&
             pageOn &&
             lastU?.pageContext !== false &&
             !puzzle &&
             !writing &&
-            !(here && effort() < 4) && // the passages themselves, word for word, beat notes on them
+            // the passages themselves, word for word, beat notes on them (Max read a whole article, half a minute, to give one date from it)
+            !(here && (effort() < 4 || !wants.big)) &&
             !(wholePageTask(lastU) && isListPage(toRead)) &&
             toRead.length > chunkSize() * 1.3;
           const readInParts = async (most) => {
@@ -18420,7 +19404,112 @@
               await sleep(22);
             }
           }
-          let revived = false;
+          // A long answer, planned and then written a part at a time (17b-long-answers.js). False when it came to nothing: then it's
+          // written in one go, below.
+          const writeInParts = async () => {
+            const start = acc.length;
+            const ps = flow.begin("Planning the answer", { kind: "plan", dots: true, done: "Planned the answer" });
+            let heads = [];
+            try {
+              const r = buildRequest(false, webCtx, deep, lead, "", false, false, { kind: "plan", n: inParts });
+              heads = planHeads(await askOnce(r.system, r.messages[0].content, signal, true, 700), inParts);
+            } catch (e) {
+              if (signal.aborted) {
+                throw e;
+              }
+            }
+            ps.done();
+            if (heads.length < 3) {
+              return false;
+            }
+            let written = 0;
+            const write = async (part) => {
+              const before = acc.slice(start),
+                at = acc.length,
+                top = part.title ? `\n\n### ${part.title}\n` : "";
+              // (a second try, when the safety filter or the window was in the way: the same with less around it)
+              for (const again of [false, true]) {
+                const req = buildRequest(false, webCtx, deep, lead, "", again, again, part);
+                let out = "";
+                try {
+                  for await (const ev of streamLLM(req, signal)) {
+                    if (ev.t !== "text") {
+                      continue;
+                    }
+                    out += ev.d;
+                    const round = loopStart(out);
+                    if (round >= 0) {
+                      out = out.slice(0, round);
+                    }
+                    // (a refusal is short: nothing is shown until it can't be one)
+                    if (out.length > 160) {
+                      acc = acc.slice(0, at) + top + out.trimStart();
+                      schedule();
+                    }
+                    if (round >= 0 || out.length > PART_MOST) {
+                      break;
+                    }
+                  }
+                } catch (e) {
+                  if (signal.aborted || e instanceof TypeError) {
+                    throw e;
+                  }
+                  out = toLastSentence(out);
+                }
+                // (it writes the heading as well now and then)
+                out = out.trim().replace(/^(?:#{1,4} [^\n]*|\*\*[^*\n]{2,80}\*\*:?)\n+/, "");
+                if (part.title && out.toLowerCase().startsWith(part.title.toLowerCase() + ".")) {
+                  out = out.slice(part.title.length + 1).trimStart();
+                }
+                const own = withoutRepeats(toLastSentence(out), before);
+                if (out.length > 200 && own.length < 200) {
+                  unsay(at);
+                  return false;
+                } // the parts before it have said all of this
+                out = own;
+                if (out.length < 40 || isRefusal(out)) {
+                  unsay(at);
+                  continue;
+                }
+                if (effort() >= 3 && req.evidence && !noCheck && groundAnswer(out, req.evidence).unsupported.length) {
+                  out = (await checkAndFix(req, out, signal, setStatus, true)) || out;
+                  if (flow.active?.state === "active") {
+                    flow.active.done();
+                  }
+                }
+                if (acc.slice(at) !== top + out) {
+                  acc = acc.slice(0, at) + top + out;
+                  unsay(acc.length);
+                }
+                evidenceNow = req.evidence || evidenceNow;
+                return true;
+              }
+              return false;
+            };
+            const opened = await write({ kind: "open" });
+            for (const title of heads) {
+              written += await write({ kind: "part", title, heads });
+              // the filter objects to the subject itself: no use asking three more times
+              if (!opened && !written) {
+                break;
+              }
+            }
+            if (written < 2) {
+              unsay(start);
+              return false;
+            }
+            return true;
+          };
+          if (inParts && !handled) {
+            handled = await writeInParts();
+          }
+          let revived = false,
+            sightless = "", // what it said before it was shown the page
+            blind = false; // it wouldn't take the picture
+          const mayLook = pageOn && !lastU?.pageSkipped && lastU?.pageContext !== false && !prior && !direct && !handled && !puzzle && !writing && !picsNote;
+          if (mayLook && !webCtx && needsEyes(askText, page)) {
+            await lookAtPage(flow);
+          }
           for (let attempt = 0; !direct && !handled; attempt++) {
             const at = acc.length; // where this attempt's text starts
             try {
@@ -18446,7 +19535,9 @@
               } else {
                 flow.wait();
               }
-              let calledTool = false;
+              let calledTool = false,
+                looked = at; // how far the answer has been checked for going round in circles
+              cut = "";
               for await (const ev of streamLLM(reqNow, signal)) {
                 if (ev.t === "tool") {
                   calledTool = true;
@@ -18471,6 +19562,10 @@
                         : { kind: "misc" }
                     );
                   }
+                  continue;
+                }
+                if (ev.t === "end") {
+                  cut = ev.d;
                   continue;
                 }
                 if (ev.t === "query") {
@@ -18508,13 +19603,35 @@
                   continue;
                 }
                 endThink();
+                if (prior?.cut && acc === prior.content && /^[\p{L}\p{N}"“(*]/u.test(ev.d)) {
+                  acc += " ";
+                } // carried on after a whole word
                 acc = acc.length > 20 && ev.d.startsWith(acc) ? ev.d : acc + ev.d; // tolerate cumulative streams
+                if (provider() === "apple" && !writing && acc.length - looked > 240) {
+                  looked = acc.length;
+                  const round = loopStart(acc.slice(at));
+                  if (round >= 0) {
+                    acc = acc.slice(0, at + round).trimEnd();
+                    unsay(acc.length);
+                    break;
+                  }
+                }
                 if (!flaggedWeb && acc.includes("[[")) {
                   flaggedWeb = /\[\[\s*suggest-web\s*\]\]/i.test(acc);
                 }
                 schedule();
               }
               const said = acc.slice(at).trim();
+              if (cut === "none" || (!cut && provider() === "apple")) {
+                cut = looksCut(said, cut === "none" ? 80 : 400) ? (cut === "none" ? "dropped" : "length") : "";
+              }
+              // It couldn't find the answer in the text of the page: it's asked once more with a picture of it
+              if (mayLook && !webCtx && !sightless && !shotNow() && cameUpEmpty(askText, said) && (await lookAtPage(flow))) {
+                sightless = said;
+                flaggedWeb = false;
+                unsay(at);
+                continue;
+              }
               if (provider() === "apple" && !prior) {
                 // it called the placeholder tool instead of writing: ask once more, for plain text
                 if (!said && calledTool && !plain) {
@@ -18563,6 +19680,7 @@
                     flow.active.done();
                   }
                   if (fixed && fixed !== said) {
+                    cut = "";
                     acc = acc.slice(0, at) + fixed;
                     renderMd(answerEl, view(acc.slice(segStart)), seek, Infinity, cites);
                     shown = acc.length;
@@ -18571,6 +19689,18 @@
               }
               break;
             } catch (e) {
+              // the picture may be what it couldn't take: what it said without one stands, or it's asked without
+              if (shotNow() && mayLook && !signal.aborted && e.name !== "AbortError" && !(e instanceof TypeError) && !isGuardrailError(e) && ![401, 403, 429].includes(responseStatus(e)) && !blind) {
+                dropShot();
+                blind = true;
+                unsay(at);
+                if (sightless) {
+                  acc = acc.slice(0, at) + sightless;
+                  cut = "";
+                  break;
+                }
+                continue;
+              }
               // the built-in search tool was refused before any answer: remember it and search from the browser instead
               if (e.webUnavailable && attempt === 0 && !acc && !prior && canWeb) {
                 searchBroken.add(provider());
@@ -18611,8 +19741,24 @@
                 }
                 continue;
               }
+              // it failed part of the way through: what's there is kept, and can be carried on with
+              if (!signal.aborted && e.name !== "AbortError" && (prior || acc.slice(at).trim().length > 200)) {
+                cut = TOO_LONG.test(String(e.message || "")) ? "length" : "dropped";
+                problem = e;
+                break;
+              }
               throw e;
             }
+          }
+          if (cut) {
+            acc = toLastSentence(acc);
+          }
+          if (!acc.trim() && !signal.aborted) {
+            throw new Error(
+              cut === "length"
+                ? `${activeModel().name} ran out of room before it wrote anything.`
+                : `${activeModel().name} stopped without writing anything.`
+            );
           }
           clearTimeout(paintTimer);
           paintTimer = null;
@@ -18621,7 +19767,7 @@
           if (plainChat && !prior && evidenceNow?.noPage && webCtx && !(askedNow?.refs || []).length && acc.length > segStart) {
             acc = acc.slice(0, segStart) + tidyAnswer(acc.slice(segStart));
           }
-          if (evidenceNow && effort() >= 2 && !prior && acc.length > segStart) {
+          if (evidenceNow && !evidenceNow.own && effort() >= 2 && !prior && acc.length > segStart) {
             // figures, dates and quotes must be in the sources; citations are checked
             const seg = acc.slice(segStart),
               g = groundAnswer(seg, evidenceNow);
@@ -18651,7 +19797,8 @@
           } else if (my === gen) {
             failed = true;
             block.append(
-              h("p", { className: "zia-ai-error", textContent: "That took too long and was cancelled. Try again." })
+              h("p", { className: "zia-ai-error", textContent: "That took too long and was cancelled. Try again." }),
+              switchOffer(block, "failed")
             );
           }
         } else {
@@ -18690,11 +19837,6 @@
             errRow.append(
               h("button", {
                 className: "zia-ai-mini",
-                textContent: "Choose another model",
-                onclick: () => openModels(),
-              }),
-              h("button", {
-                className: "zia-ai-mini",
                 textContent: "Check Gemini limits",
                 onclick: () => openLink(GEMINI_USAGE_URL),
               })
@@ -18717,6 +19859,10 @@
             );
           }
           block.append(errRow);
+          // (setting Apple Intelligence up has its own note, with what to do)
+          if (!e.setup || otherModels().length) {
+            block.append(switchOffer(block, "failed"));
+          }
           if (unreachable && !acc && page?.text && convo.length === 1) {
             const fb = h("div");
             renderMd(fb, extractive(page.text), seek);
@@ -18733,9 +19879,10 @@
         let entry = prior;
         if (prior) {
           prior.content = acc;
-          prior.partial = stopped;
+          prior.partial = stopped || !!cut;
+          prior.cut = !!cut;
         } else {
-          entry = { role: "assistant", content: acc, partial: stopped };
+          entry = { role: "assistant", content: acc, partial: stopped || !!cut, cut: !!cut };
           const u = [...convo].reverse().find((m) => m.role === "user");
           if ((isWriting(u) || u?.formats?.includes("email")) && !partsJob(u, page, convo)?.page) {
             entry.writing = true;
@@ -18750,6 +19897,10 @@
         }
         if (queries.length) {
           entry.queries = queries;
+        }
+        if (shownPics) {
+          entry.pics = shownPics;
+          entry.picsTop = true;
         }
         if (webCtx) {
           entry.webText = (webCtx.full || webCtx.bare || webCtx.text).slice(0, 24000);
@@ -18778,9 +19929,31 @@
         if (mu) {
           block.append(memNotice(block, mu));
         }
-        block.append(actionsRow(block, stopped));
+        block.append(actionsRow(block, stopped || !!cut));
+        // pictures that fit the answer come in under it, a moment later
+        const asker = [...convo].reverse().find((m) => m.role === "user"),
+          told = blockEntry.get(block);
+        if (!stopped && !cut && !prior && !shownPics && !told.memUsed?.pages?.length && (asker?.web || searchesAlone())) {
+          fittingPictures(asker, told.content)
+            .then((pics) => {
+              if (closed || !pics.length || !block.isConnected || blockEntry.get(block) !== told) {
+                return;
+              }
+              told.pics = keptPictures(pics);
+              showPictures(block, told.pics, false);
+              fitRoom();
+              saveChat();
+            })
+            .catch((e) => console.warn("[Zia] AI sidebar: no pictures for this answer", e));
+        }
+        const refused = !stopped && !prior && isRefusal(acc);
+        if (!stopped && (cut || refused)) {
+          block.append(switchOffer(block, refused ? "refused" : cut, problem));
+        }
         const askedU = [...convo].reverse().find((m) => m.role === "user");
-        if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
+        if (cut || refused) {
+          // one offer at a time
+        } else if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
           block.append(webOffer(block, askedU));
         } else if (!stopped && !prior && askedU && offersMemory(askedU)) {
           block.append(memOffer(block, askedU));
@@ -18789,13 +19962,14 @@
       setBusy(false);
       fitRoom();
       saveChat();
-      if (acc && !failed && !stopped && !prior) {
+      if (acc && !failed && !stopped && !cut && !prior) {
         learnFrom(
           [...convo].reverse().find((m) => m.role === "user"),
           block
         );
       } // in the background
-      if ((!stopped && !failed) || drainAfter) {
+      // (what's queued waits when this one fell short: sent now, it would take the place of carrying on)
+      if ((!stopped && !failed && !cut) || drainAfter) {
         drainAfter = false;
         drainQueue();
       }
@@ -19951,6 +21125,8 @@
                 queries: m.queries,
                 numbered: m.numbered,
                 memUsed: m.memUsed,
+                pics: m.pics,
+                picsTop: m.picsTop,
               }
         ),
       });
@@ -20023,6 +21199,7 @@
         );
         renderMd(block.firstChild, extractActions(m.content).text, seek, Infinity, citesOf(m));
         blockEntry.set(block, m);
+        showPictures(block, m.pics, m.picsTop);
         const srow = sourcesRow(m);
         if (srow) {
           block.append(srow);
@@ -20571,9 +21748,9 @@
       if (provider() === "apple") {
         return [
           "Quick, short answers.",
-          "One careful pass. The answer is as long as the question needs.",
-          "Reads long pages in full, drafts an answer, then fact-checks it against the page. Slower.",
-          "The same, and reads more: links, attachments and long pages. Slowest.",
+          "A few paragraphs when there's something to explain, a sentence when there isn't.",
+          "Longer answers. Reads long pages in full, then checks its facts against the page. Slower.",
+          "The longest: plans big questions and writes them part by part. Reads more links and files too. Slowest.",
         ][v - 1];
       }
       const base = ["Quick, short answers.", "Balanced answers.", "Thorough answers.", "The most careful answers."][
@@ -21606,6 +22783,7 @@
     function newChat(keepSplit = true) {
       ctrl?.abort();
       gen++;
+      dropShot();
       page = null;
       convo = [];
       refs = [];
@@ -22148,6 +23326,7 @@
       }
       hideCite(true);
       gen++;
+      dropShot();
       ctrl?.abort();
       webOrb?.destroy();
       webOrb = null;
@@ -22573,10 +23752,42 @@
       text
     ) && !NOWISH.test(text) && !/\d/.test(text);
   // something to cook: the small model knows plenty, and said a recipe "isn't available in the information provided"
+  const MAKES_DISH =
+    /\bhow (?:do (?:i|you)|to|can i|would i) (?:cook|bake|make) (?:[\p{L}'’-]+ ){0,3}(?:pancakes?|waffles?|cr[eê]pes?|omelett?es?|(?:scrambled|poached|fried|boiled) eggs?|toast|sandwich(?:es)?|bread|pizza|pasta|lasagn[ae]|spaghetti|carbonara|noodles?|ramen|risotto|rice|curry|chill?i|stew|soup|salad|burgers?|tacos?|burritos?|fajitas|stir[- ]fry|sushi|steak|chicken|fries|chips|pies?|cakes?|cupcakes?|brownies?|cookies?|biscuits?|scones?|muffins?|gravy|sauce|pesto|hummus|guacamole|dough|frosting|icing|custard|porridge|smoothies?|lemonade|hot chocolate)\b/iu;
   const isFoodAsk = (text) =>
+    MAKES_DISH.test(text) ||
     MEM_FOOD_ASK.test(text) &&
     !/\b(?:restaurants?|takeaway|takeout|near|open|calories|history|who|when|where|why)\b/i.test(text) &&
-    /\b(?:recipes?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
+    /\b(?:rec[ie]p(?:e|ie|ey)s?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
+  // One dish, written out, rather than a few to choose from
+  const ONE_DISH =
+    /\b(?:an?|the|your|this|that) (?:[\p{L}'’-]+ ){0,4}rec[ie]p(?:e|ie|ey)\b|\brec[ie]p(?:e|ie|ey)s? for (?!me\b|us\b|dinner|lunch|breakfast|tonight|tomorrow|a picky|picky|someone|kids|two\b|one\b|\d)|\bhow (?:do i|to|do you) (?:cook|make|bake)\b/iu;
+  // "Can you find me some films like Alien?", "send me a few", "any ideas for a gift?": asking for the things themselves. The small model
+  // took the first word at its word ("Yes, I can find you recipes you can eat") and then told of a website that has 500 of them.
+  const GIVE_ASK =
+    /^\s*(?:(?:and|so|ok(?:ay)?|hey|hi|please|pls|yes|yeah|sure|then)[\s,]+)*(?:(?:can|could|would|will) (?:you|u) (?:please |pls |just )?|i(?:['’]?d| would) (?:like|love) (?:you to )?|i (?:want|need) (?:you to )?|help me )?(?:find|get|give|send|show|list|recommend|suggest|share|name)\b(?! (?:out|the|my|it|this|that|up|when|where|who|why|how|what|whether|if)\b)(?! (?:me |us )(?:out|the|my|it|this|that|when|where|who|why|how|what|whether|if|an? (?:summary|overview|explanation|answer|hint|clue|definition|moment|minute|break|hand|report|essay|article|guide|joke|riddle|poem|story))\b)|\b(?:any|some|a few|more) (?:[a-z'’-]+ ){0,2}(?:ideas?|suggestions?|recommendations?|recs)\b|^\s*what are (?:some|a few|the best)\b/i;
+  // words that say nothing of what it is they want
+  const GIVE_WORDS = new Set("find get give send show list recommend suggest share name please pls some any more another other others few couple want need like would could will can you ideas idea suggestions options ones one yes yeah sure okay just now actually".split(" "));
+  const wantsThings = (text) => GIVE_ASK.test(text) && !WRITE_TASK.test(text) && !DETAIL_ASK.test(text);
+  // What a request for things asks of the model. before: the question it leans on ("can you send me some?")
+  const thingsTell = (text, { before = "", web = false, diet = "", more = false, picked = "" } = {}) => {
+    const food = isFoodAsk(text),
+      lvl = effort(),
+      n = ["three", "five", "six", "eight"][lvl - 1];
+    const suits = diet
+      ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. `
+      : "";
+    const what =
+      food && ONE_DISH.test(text)
+        ? `Write the recipe${picked ? ` for ${picked}` : ""} out, from what you know: a line on the dish, then the ingredients with amounts as a list, then numbered steps that say how long and how hot.`
+        : food
+          ? `Give ${n} dishes by name, from what you know, chosen to suit what they've said about themselves. Write them as a numbered list, one to a line, like “1. **Name of the dish**: About it.” About each, write ${lvl <= 1 ? "a few words on it" : lvl === 2 ? "two sentences: what's in it and how it's made" : "three or four sentences: what's in it, how it's made step by step, how long it takes, and why it suits them"}. After the list, ask in one short sentence which one they'd like the full recipe for.`
+          : `Give ${n} of what they asked for, each by its real name${web ? ", taken from the results above with the result's number after it" : ", and only ones you're certain exist"}. Write them as a numbered list, one to a line, like “1. **Name**: About it.” About each, write ${lvl <= 1 ? "a few words on it" : lvl === 2 ? "a sentence or two on what it is and why it fits" : "two or three sentences on what it is and why it fits what they said"}.`;
+    return (
+      (before ? `\n\n(This is about what they asked before: “${before.slice(0, 300)}”)` : "") +
+      `\n\n(They're asking you to do it, not whether you can. Never say "Yes, I can", never say how many a website has, and never send them to one: give them the things themselves, now. ${suits}${what}${more ? " Don't repeat any that were given earlier in the conversation." : ""} Don't mention the results.)`
+    );
+  };
   const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
   const nothingToLookUp = (text) =>
     NO_LOOKUP.test(text) ||

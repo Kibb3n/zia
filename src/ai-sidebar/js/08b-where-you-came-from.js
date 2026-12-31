@@ -70,7 +70,7 @@
   }
   const sharesTrail = () => {
     const p = pref("camefrom", "local");
-    return p === "all" || (p !== "false" && p !== "off" && isLocal());
+    return p === "all" || (p !== "false" && p !== "off" && staysHere());
   };
   // "searched Google for “boots”, then went to the page “The 10 best hiking boots” at outdoorgearlab.com, then opened this page", or ""
   // (in words: with arrows, the small model took a page's title for something that had been searched for)

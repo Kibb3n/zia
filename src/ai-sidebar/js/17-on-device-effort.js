@@ -143,7 +143,29 @@
   // Once, and for a few seconds at most: the answer is already there to read. It used to go round twice, half a minute of "Correcting the
   // answer…" for a change that was as often for the worse.
   const CHECK_MS = 8000;
+  // A long one is corrected a piece at a time, and only where a figure, a date or a quote isn't in the source: the model is shown 1,500
+  // characters of a draft, so what it wrote in place of a longer one had lost the rest.
+  const CHECK_MOST = 1500;
   async function checkAndFix(req, draft, stop, setStatus, judging) {
+    if (draft.length > CHECK_MOST) {
+      const pieces = [];
+      for (const para of draft.split(/\n{2,}/)) {
+        if (pieces.length && pieces.at(-1).length + para.length < CHECK_MOST - 100) {
+          pieces[pieces.length - 1] += "\n\n" + para;
+        } else {
+          pieces.push(para);
+        }
+      }
+      let changed = false;
+      for (const [i, piece] of pieces.entries()) {
+        const fixed = piece.length > CHECK_MOST ? null : await checkAndFix(req, piece, stop, setStatus, true);
+        if (fixed) {
+          pieces[i] = fixed;
+          changed = true;
+        }
+      }
+      return changed ? pieces.join("\n\n") : null;
+    }
     const signal = AbortSignal.any([stop, AbortSignal.timeout(CHECK_MS)].filter(Boolean));
     const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + "…");
     const c = req.messages[0].content,

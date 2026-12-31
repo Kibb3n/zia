@@ -42,10 +42,42 @@
       text
     ) && !NOWISH.test(text) && !/\d/.test(text);
   // something to cook: the small model knows plenty, and said a recipe "isn't available in the information provided"
+  const MAKES_DISH =
+    /\bhow (?:do (?:i|you)|to|can i|would i) (?:cook|bake|make) (?:[\p{L}'’-]+ ){0,3}(?:pancakes?|waffles?|cr[eê]pes?|omelett?es?|(?:scrambled|poached|fried|boiled) eggs?|toast|sandwich(?:es)?|bread|pizza|pasta|lasagn[ae]|spaghetti|carbonara|noodles?|ramen|risotto|rice|curry|chill?i|stew|soup|salad|burgers?|tacos?|burritos?|fajitas|stir[- ]fry|sushi|steak|chicken|fries|chips|pies?|cakes?|cupcakes?|brownies?|cookies?|biscuits?|scones?|muffins?|gravy|sauce|pesto|hummus|guacamole|dough|frosting|icing|custard|porridge|smoothies?|lemonade|hot chocolate)\b/iu;
   const isFoodAsk = (text) =>
+    MAKES_DISH.test(text) ||
     MEM_FOOD_ASK.test(text) &&
     !/\b(?:restaurants?|takeaway|takeout|near|open|calories|history|who|when|where|why)\b/i.test(text) &&
-    /\b(?:recipes?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
+    /\b(?:rec[ie]p(?:e|ie|ey)s?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
+  // One dish, written out, rather than a few to choose from
+  const ONE_DISH =
+    /\b(?:an?|the|your|this|that) (?:[\p{L}'’-]+ ){0,4}rec[ie]p(?:e|ie|ey)\b|\brec[ie]p(?:e|ie|ey)s? for (?!me\b|us\b|dinner|lunch|breakfast|tonight|tomorrow|a picky|picky|someone|kids|two\b|one\b|\d)|\bhow (?:do i|to|do you) (?:cook|make|bake)\b/iu;
+  // "Can you find me some films like Alien?", "send me a few", "any ideas for a gift?": asking for the things themselves. The small model
+  // took the first word at its word ("Yes, I can find you recipes you can eat") and then told of a website that has 500 of them.
+  const GIVE_ASK =
+    /^\s*(?:(?:and|so|ok(?:ay)?|hey|hi|please|pls|yes|yeah|sure|then)[\s,]+)*(?:(?:can|could|would|will) (?:you|u) (?:please |pls |just )?|i(?:['’]?d| would) (?:like|love) (?:you to )?|i (?:want|need) (?:you to )?|help me )?(?:find|get|give|send|show|list|recommend|suggest|share|name)\b(?! (?:out|the|my|it|this|that|up|when|where|who|why|how|what|whether|if)\b)(?! (?:me |us )(?:out|the|my|it|this|that|when|where|who|why|how|what|whether|if|an? (?:summary|overview|explanation|answer|hint|clue|definition|moment|minute|break|hand|report|essay|article|guide|joke|riddle|poem|story))\b)|\b(?:any|some|a few|more) (?:[a-z'’-]+ ){0,2}(?:ideas?|suggestions?|recommendations?|recs)\b|^\s*what are (?:some|a few|the best)\b/i;
+  // words that say nothing of what it is they want
+  const GIVE_WORDS = new Set("find get give send show list recommend suggest share name please pls some any more another other others few couple want need like would could will can you ideas idea suggestions options ones one yes yeah sure okay just now actually".split(" "));
+  const wantsThings = (text) => GIVE_ASK.test(text) && !WRITE_TASK.test(text) && !DETAIL_ASK.test(text);
+  // What a request for things asks of the model. before: the question it leans on ("can you send me some?")
+  const thingsTell = (text, { before = "", web = false, diet = "", more = false, picked = "" } = {}) => {
+    const food = isFoodAsk(text),
+      lvl = effort(),
+      n = ["three", "five", "six", "eight"][lvl - 1];
+    const suits = diet
+      ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. `
+      : "";
+    const what =
+      food && ONE_DISH.test(text)
+        ? `Write the recipe${picked ? ` for ${picked}` : ""} out, from what you know: a line on the dish, then the ingredients with amounts as a list, then numbered steps that say how long and how hot.`
+        : food
+          ? `Give ${n} dishes by name, from what you know, chosen to suit what they've said about themselves. Write them as a numbered list, one to a line, like “1. **Name of the dish**: About it.” About each, write ${lvl <= 1 ? "a few words on it" : lvl === 2 ? "two sentences: what's in it and how it's made" : "three or four sentences: what's in it, how it's made step by step, how long it takes, and why it suits them"}. After the list, ask in one short sentence which one they'd like the full recipe for.`
+          : `Give ${n} of what they asked for, each by its real name${web ? ", taken from the results above with the result's number after it" : ", and only ones you're certain exist"}. Write them as a numbered list, one to a line, like “1. **Name**: About it.” About each, write ${lvl <= 1 ? "a few words on it" : lvl === 2 ? "a sentence or two on what it is and why it fits" : "two or three sentences on what it is and why it fits what they said"}.`;
+    return (
+      (before ? `\n\n(This is about what they asked before: “${before.slice(0, 300)}”)` : "") +
+      `\n\n(They're asking you to do it, not whether you can. Never say "Yes, I can", never say how many a website has, and never send them to one: give them the things themselves, now. ${suits}${what}${more ? " Don't repeat any that were given earlier in the conversation." : ""} Don't mention the results.)`
+    );
+  };
   const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
   const nothingToLookUp = (text) =>
     NO_LOOKUP.test(text) ||

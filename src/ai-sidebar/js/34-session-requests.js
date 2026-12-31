@@ -50,6 +50,82 @@
       return row;
     }
 
+    // ----- offering another model, when the one in use failed or stopped short -----
+    // Never switched by itself: another model may be somebody else's computer, and it's yours to say what goes there.
+    const otherModels = () => allModels().filter((m) => m.id !== activeModel().id && llmReady(m));
+    // why: "failed" or "refused" (nothing to keep: the question is asked again), or how the answer was cut off (it's carried on with)
+    function switchOffer(block, why, problem) {
+      const now = activeModel(),
+        again = why === "failed" || why === "refused",
+        others = otherModels();
+      const row = h("div", { className: "zia-ai-switch", role: "group", ariaLabel: "Switch models" });
+      const go = (m) => {
+        if (busy) {
+          return;
+        }
+        pickModel(m);
+        if (why === "failed") {
+          block.remove();
+          generate();
+        } else if (why === "refused") {
+          regenerate();
+        } else {
+          resume(block);
+        }
+      };
+      const away = others.filter((m) => !staysHere(m));
+      row.append(
+        h("span", {
+          className: "zia-ai-switch-text",
+          textContent:
+            why === "failed"
+              ? "Switch models and try again?"
+              : why === "refused"
+                ? `${now.name} wouldn't answer this. Another model might.`
+                : (why === "length"
+                    ? `${now.name} ran out of room, so this answer is cut off.`
+                    : why === "filter"
+                      ? `${now.name} was stopped partway by its provider's filter.`
+                      : `${now.name} stopped partway${problem && !(problem instanceof TypeError) ? `: ${userFacingError(problem).replace(/[.\s]+$/, "")}` : ""}.`) +
+                  (others.length ? " Carry on with another model?" : ""),
+        }),
+        h(
+          "div",
+          { className: "zia-ai-switch-row" },
+          ...others.slice(0, 3).map((m) =>
+            h("button", {
+              className: "zia-ai-weboffer-go",
+              type: "button",
+              textContent: (again ? "Try " : "Continue with ") + m.name,
+              title: `${modelSub(m)}. It stays your model until you change it.`,
+              onclick: () => go(m),
+            })
+          ),
+          h("button", {
+            className: others.length ? "zia-ai-mini" : "zia-ai-weboffer-go",
+            type: "button",
+            textContent: others.length > 3 ? "More models…" : "Add a model…",
+            onclick: () => openModels(),
+          }),
+          h("button", {
+            className: "zia-ai-mini",
+            type: "button",
+            textContent: "Not now",
+            onclick: () => row.remove(),
+          })
+        )
+      );
+      if (away.length && staysHere(now)) {
+        row.append(
+          h("span", {
+            className: "zia-ai-switch-note",
+            textContent: `${now.name} runs on your computer. ${away.length === others.length ? (away.length === 1 ? away[0].name + " doesn't" : "These don't") : away.map((m) => m.name).join(" and ") + (away.length === 1 ? " doesn't" : " don't")}: this chat, and the page or files with it, would be sent there.`,
+          })
+        );
+      }
+      return row;
+    }
+
     // ----- request building -----
     // what to look for in a long page or attachment: the request, and for a short follow-up ("and for kids?") the question before it too
     const focusOf = (m) => {
@@ -60,6 +136,16 @@
       const i = convo.indexOf(m),
         prev = i > 0 ? [...convo.slice(0, i)].reverse().find((x) => x.role === "user" && !x.fromSkill) : null;
       return prev ? q + " " + prev.content.slice(0, 300) : q;
+    };
+    // The question a message leans on when it has no subject of its own ("can you send me some?", "any more?"), or ""
+    const leansOn = (m) => {
+      const own = (t) => qterms(t).filter((w) => !GIVE_WORDS.has(w)).length;
+      const t = m?.content || "",
+        i = convo.indexOf(m);
+      if (i < 1 || m.fromSkill || t.split(/\s+/).length > 9 || own(t) || !(GIVE_ASK.test(t) || /\b(?:some|any|more|another|others?)\b/i.test(t))) {
+        return "";
+      }
+      return convo.slice(0, i).findLast((x) => x.role === "user" && !x.fromSkill && own(x.content || "") && !picksOne(x.content))?.content || "";
     };
     // the page text fitted to the model in use, around what was asked (cached per size and question)
     function pageCtx(query = "") {
@@ -196,7 +282,8 @@
     // soft: a second try after Apple's safety filter refused a harmless request. The same request goes out with less around it
     // (no earlier chat, only the passages of the page that matter, a neutral framing), since what trips the filter is usually
     // something on the page (a news story, a crime novel) rather than the question.
-    function buildRequest(resuming, webCtx, deep, lead, queryHint = "", soft = false, tight = false) {
+    // part: on Apple, one part of a long answer, or its plan (see 17b-long-answers.js)
+    function buildRequest(resuming, webCtx, deep, lead, queryHint = "", soft = false, tight = false, part = null) {
       const lastU = [...convo].reverse().find((m) => m.role === "user");
       const firstU = convo.find((m) => m.role === "user");
       const firstTurn = lastU === firstU;
@@ -211,8 +298,9 @@
           ? lastU?.pageContext !== false
           : !pageRefPromoted || (apple && (lastU?.refs || []).some((r) => r.pageSource)))
       );
-      const whole = wholePageTask(lastU || { content: "" }),
-        look = focusOf(lastU);
+      const one = part?.kind === "part"; // (a part about one thing: the passages about that, even when it's a summary)
+      const whole = !one && wholePageTask(lastU || { content: "" }),
+        look = one ? `${part.title} ${focusOf(lastU)}` : focusOf(lastU);
       const req = lastU?.content || pref("prompt", DEFAULT_PROMPT);
       const noWebNote =
         (full
@@ -304,7 +392,7 @@
         (!apple && kind === "terms" && page.text.length > chunkSize() ? "\n\n" + finePrint(page.text, 9000) : "") +
         (!apple && workedOut ? "\n\n" + workedOut : "");
       if (apple) {
-        const piece = resuming || webCtx || deep ? null : textToWorkOn(lastU, convo);
+        const piece = resuming || webCtx || deep || part ? null : textToWorkOn(lastU, convo);
         if (piece && piece.text.length <= 6000) {
           const how = (lastU.formats || [])
             .map((id) => FORMATS.find((f) => f.id === id)?.prompt)
@@ -321,6 +409,16 @@
           };
         }
         const upto = resuming ? convo : convo.slice(0, convo.lastIndexOf(lastU));
+        // (pictures of a fox have nothing to do with the page: given it, the model told of that instead)
+        if (picsAsk && !resuming) {
+          return {
+            system: "You tell people what things are and what they look like, in plain, friendly sentences, from what you know. Leave out anything you're not sure of." + replyRules(),
+            pageBlock: "",
+            web: false,
+            evidence: null,
+            messages: [{ role: "user", content: picsAsk }],
+          };
+        }
         // (in a chat with nothing to go by but the question, instructions about pages and material had the small model talk of a page
         // that isn't there)
         const bare =
@@ -349,20 +447,37 @@
           .filter((f) => MEM_FOOD.test(f.text))
           .map((f) => `“${f.text}”`)
           .join(", ");
-        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(req));
+        const before = resuming || pageOn ? "" : leansOn(lastU),
+          asks = before ? `${before} ${req}` : req,
+          things = !resuming && !part && !picsNote && !pageOn && !attachedTo(lastU).length && (wantsThings(req) || isFoodAsk(asks) || (!!before && wantsThings(before)));
+        const picked = resuming || part ? "" : pickedOne(lastU);
+        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(asks));
+        const big = longAsk(lastU, { page: includePage ? page.text : "", kind }).big;
+        const given = !!(pageOn || webCtx || memPages || attachedTo(lastU).length);
         const system =
-          systemPrompt(full, open ? "open" : bare) +
+          (part?.kind === "plan"
+            ? PLAN_SYSTEM(part.n) + replyRules()
+            : part
+              ? PART_SYSTEM + (open ? PART_KNOWN + PART_OPEN : given ? PART_GIVEN : PART_KNOWN).trim() + replyRules()
+              : systemPrompt(full, open ? "open" : bare, things ? "things" : big)) +
           memNote(true, req) +
-          leadNote +
-          (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
-          appleKindNote(kind, page, lastU) +
+          (part && part.kind !== "open" ? "" : leadNote) +
+          (webDown && !webCtx
+            ? webDownNote
+            : foundNothing && !webCtx
+              ? foundNothingNote
+              : lastU?.web
+                ? ""
+                : (part ? "" : noWebShort) + memWork()) +
+          (part ? "" : appleKindNote(kind, page, lastU)) +
           (soft
             ? `\n\nThis is an ordinary, harmless request${pageOn ? " about a web page the user is reading" : ""}. If ${pageOn ? "the page" : "it"} touches on sensitive subjects, stay factual and neutral and simply help with what was asked.`
             : "");
         const calc = resuming ? "" : calcHints(req);
         const attached = attachedTo(lastU),
           docs = attached.filter(hasText),
-          images = attached.filter((r) => r.kind === "image");
+          look1 = !resuming && !part && pageOn ? shotNow() : null,
+          images = [...attached.filter((r) => r.kind === "image"), ...(look1 ? [look1] : [])];
         const units = resuming
           ? ""
           : unitHints(req, [pageOn ? page.text : "", ...docs.map((r) => r.text)].filter(Boolean)[0] || ""); // "in grams", "in km"
@@ -374,14 +489,20 @@
         // A long earlier answer in the prompt gets said all over again before the new one. Only a request about that answer ("make it shorter",
         // "what was the second point?") needs all of it; for anything else its opening is enough to know what was talked about.
         const reworks = resuming || writing || ABOUT_ANSWER.test(req),
-          keep = (m, i, all) => (m.role === "user" ? 300 : reworks && i === all.length - 1 ? 900 : reworks ? 500 : 220);
-        const tfull = soft
+          keep = (m, i, all) =>
+            m.role === "user" ? 300 : (reworks || before) && i === all.length - 1 ? 900 : reworks ? 500 : 220;
+        // (a long answer has no room for a chat it doesn't lean on)
+        const tfull = soft || (part && !LEANS_BACK.test(req) && !ABOUT_ANSWER.test(req))
           ? ""
           : upto
               .slice(-4)
               .map((m, i, all) => {
                 const t = m.label || m.content,
                   n = keep(m, i, all);
+                // (one that stopped short is carried on from its end, not from where it began)
+                if (resuming && i === all.length - 1 && t.length > n) {
+                  return `Assistant: […] ${t.slice(-n).replace(/^\S*\s+/, "")}`;
+                }
                 return `${m.role === "user" ? "User" : "Assistant"}: ${t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + " […]" : t}`;
               })
               .join("\n");
@@ -418,7 +539,7 @@
           : unstamp(puzzle ? leanBoard(page.text) : kind === "album" ? voiceOf(page.text, req) : page.text);
         const head = (what) =>
           `=== PAGE THE USER IS VIEWING${what} ===\nTitle: ${page.title}\nURL: ${page.url}${tight ? "" : cameLine}\n\n`;
-        const outline = whole || puzzle ? "" : outlineOf(pageText);
+        const outline = (whole && !part) || puzzle ? "" : outlineOf(pageText);
         const here = !includePage || answerIsHere(look || req, page.text);
         const make = () => {
           const transcript = tfull.length <= cap.chat ? tfull : "…" + tfull.slice(-cap.chat);
@@ -441,7 +562,9 @@
             body =
               head("") +
               fitPage(pageText, room, whole ? "" : look) +
-              (pageText.length > room && !whole && !puzzle
+              (pageText.length > room && part?.kind === "plan" && outline
+                ? `\n(It's a long page, shortened here. Its sections: ${outline}.)`
+                : pageText.length > room && !whole && !puzzle && !part
                 ? "\n(It's a long page: these are the parts that match the question." +
                   (outline ? " Its sections: " + outline + "." : "") +
                   ")"
@@ -450,7 +573,13 @@
           }
           const pageContext = includePage ? fit(body, limit + 120) + linkTxt : linkTxt.trim();
           const webContext = webCtx
-            ? fit(webCtx.text, cap.web)
+            ? one && webCtx.sources?.length && !webCtx.many
+              ? "=== WEB SEARCH RESULTS ===\n" +
+                webCtx.sources
+                  .map((s, i) => `[${i + 1}] ${focusText(s, look, Math.floor(cap.web / webCtx.sources.length))}`)
+                  .join("\n\n") +
+                "\n\nPut the number of a result, like [1], right after a fact taken from it."
+              : fit(webCtx.text, cap.web)
             : earlierWeb
               ? "=== FOUND ON THE WEB FOR THE QUESTION BEFORE ===\n" +
                 fitPage(earlierWeb, Math.min(2200, cap.web), look)
@@ -483,15 +612,20 @@
             (transcript && !reworks
               ? "\n\n(Answer only this newest request, and start with the answer itself. The user has already read the conversation above: don't repeat or sum up any of it.)"
               : "") +
-            (!resuming && effort() >= 2 && (pageContext || webContext)
+            (part ? partTell(part) : "") +
+            (look1 ? SHOT_NOTE : "") +
+            (picked ? `\n\n(The one they mean is “${picked}”, from the list above.)` : "") +
+            (things ? thingsTell(asks, { before, web: !!webContext, diet, more: !!before, picked }) : "") +
+            (!resuming && !part && !things && effort() >= 2 && (pageContext || webContext)
               ? JUDGING.test(req)
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
-                  : open && isFoodAsk(req)
-                    ? `\n\n(${diet ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. ` : ""}Give it yourself, from what you know; use a result only if it's about exactly this. For a recipe: a line on the dish, then the ingredients with amounts as a list, then numbered steps. For ideas: three to five as a list, each with a few words on it. Don't mention the results.)`
                   : open
-                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then one or two paragraphs of two to four connected sentences each: the main reasons or facts, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Keep it under 130 words.)"
+                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then " +
+                      (effort() >= 3 ? "four or five full paragraphs" : "two or three paragraphs") +
+                      ", each with one of the main reasons or facts and what's behind it, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Write " +
+                      (effort() >= 3 ? "about 400 words.)" : "200 to 250 words.)")
                   : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
                     ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
                       `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
@@ -563,6 +697,7 @@
               : (pageOn && page.text) || deep || docs.length || webCtx?.sources?.length || memPages
                 ? {
                     noPage: full && !pageOn,
+                    own: things && isFoodAsk(asks), // (a recipe's from what it knows: its amounts and times aren't in the results)
                     base: [
                       pageOn ? (page.title || "") + "\n" + page.url + "\n" + page.text : "",
                       cameLine,
@@ -590,13 +725,14 @@
       // so a long page went out again with every message of a chat. Keeping it out of the history also keeps the history the same from
       // one message to the next, so Claude's prompt cache can reuse it.
       const context = [pageBlock, memPages, webCtx?.text].filter(Boolean).join("\n\n");
+      const seen = !resuming && pageOn ? shotNow() : null;
       const msgs = convo.slice(-24).map((m) => {
         if (m.role === "assistant") {
           return { role: "assistant", content: m.content };
         }
-        const own = userText(m, m === lastU);
+        const own = userText(m, m === lastU) + (m === lastU && !resuming ? picsNote + (seen ? SHOT_NOTE : "") : "");
         const text = m === lastU && context ? `${context}\n\n=== THE USER'S MESSAGE ===\n${own}` : own;
-        return { role: "user", content: apiContent(text, (m.refs || []).filter(sendsRaw)) };
+        return { role: "user", content: apiContent(text, [...(m.refs || []).filter(sendsRaw), ...(seen && m === lastU ? [seen] : [])]) };
       });
       while (msgs[0]?.role === "assistant") {
         msgs.shift();

@@ -232,7 +232,7 @@
   const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
   // as what you eat does to anything about food
   const MEM_FOOD_ASK =
-    /\b(?:recipes?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
+    /\b(?:rec[ie]p(?:e|ie|ey)s?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
   const MEM_FOOD =
     /\b(?:vegetarian|vegan|pescatarian|veggie|halal|kosher|keto|coeliac|celiac|diabetic|diet|allerg\w+|intoleran\w+|(?:gluten|dairy|lactose|nut)s?|(?:don['’]?t|do not|can['’]?t|cannot|never) eat)\b/i;
   const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;

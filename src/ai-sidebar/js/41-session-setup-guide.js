@@ -321,6 +321,7 @@
     function newChat(keepSplit = true) {
       ctrl?.abort();
       gen++;
+      dropShot();
       page = null;
       convo = [];
       refs = [];

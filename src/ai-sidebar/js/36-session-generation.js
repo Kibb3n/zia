@@ -12,6 +12,7 @@
       generating = true;
       setBusy(true);
       const prior = opts.resume ? convo.at(-1) : null; // the partial assistant message being continued
+      logEl?.querySelectorAll(".zia-ai-switch").forEach((n) => n.remove()); // an offer to switch was about the answer before
       const block = opts.block || h("div", { className: "zia-ai-msg zia-ai-ai" });
       block.classList.add("zia-ai-streaming");
       block.classList.remove("zia-ai-pending");
@@ -39,6 +40,9 @@
       renderQueue();
       let acc = prior ? prior.content : "";
       let failed = false,
+        cut = "", // why the answer stopped short: see the "end" event in streamLLM
+        problem = null, // and the error that stopped it, if there was one
+        shownPics = null, // the pictures asked for, once they're found
         thinkEl = null,
         thinkBody = null,
         thinkAcc = "",
@@ -430,6 +434,36 @@
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
           webDown = foundNothing = plainFact = aboutYou = false;
+          // Pictures they asked for are found first: the model is told whether they're there
+          picsNote = picsAsk = "";
+          if (!prior && pictureAsk(lastU?.content)) {
+            const ps = flow.begin("Looking for pictures", { kind: "search", ico: "globe", done: "Found pictures" });
+            const got = await askedPictures(lastU, signal).catch((e) => {
+              if (signal.aborted) {
+                throw e;
+              }
+              return { name: "", pics: [] };
+            });
+            if (got?.pics.length) {
+              ps.done();
+              shownPics = keptPictures(got.pics);
+              showPictures(block, shownPics, true);
+              if (!got.name) {
+                direct = "Here they are."; // (one of each thing in the last answer: that said what they are)
+              }
+              const of = got.name ? ` of ${got.name}` : "";
+              picsAsk = `In two or three sentences: what is ${got.name}, and what does it look like?`;
+              picsNote = `\n\n(Pictures${of} are already on show right above your answer. Never say you can't show pictures, don't link to any, and don't say what's in them: you can't see them. Write two or three sentences on it: what it is and what it looks like.)`;
+            } else if (got) {
+              ps.done("Found no pictures");
+              direct =
+                Date.now() < picPause
+                  ? "I couldn't get any pictures just now: Wikipedia has had a lot of requests from here. Try again in a minute."
+                  : `I couldn't find any pictures${got.name ? ` of ${got.name}` : ""}.`;
+            } else {
+              ps.drop();
+            }
+          }
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -1065,11 +1099,13 @@
                 const whole = (r) => r === box || evidenceCoverage([r], query).best >= 0.99;
                 // (a short question in a chat, with a page that has all of it: that page's own words go to the model. Notes on three pages
                 // took the small model a quarter of a minute, and brought in figures nobody asked for)
-                plainFact = noPage && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
+                // (nor is a request for things to choose from a fact: and notes on the results would leave out the names)
+                const things = noPage && (wantsThings(askText) || isFoodAsk(askText) || !!leansOn(lastU));
+                plainFact = noPage && !things && askText.split(/\s+/).length <= 14 && cov.best >= 0.99;
                 if (apple && plainFact && used.some(whole)) {
                   used = used.filter(whole);
                 }
-                if (apple && effort() >= 2 && !plainFact) {
+                if (apple && effort() >= 2 && !plainFact && !things) {
                   // ("how many people live there" says nothing on its own: the query names the place)
                   await noteSources(used, full && !sameQuery(askText, query) ? `${askText} (${query})` : askText, signal, s2);
                 }
@@ -1184,6 +1220,7 @@
               (MEM_ONLY_YOU.test(askText) || memSent.some((f) => ftokens(f.text).some((w) => asked.has(w) && !MEM_VERBS.has(w)))));
           const wantsSearch =
             !prior &&
+            !shownPics &&
             !aboutYou &&
             !(full && memHit) &&
             !direct &&
@@ -1238,16 +1275,22 @@
           // and any effort does it after AFM Server gave up on a request that held the page itself.
           // A follow-up gets the passages about it plus the notes kept from the first read; High and Max also read the parts about it again.
           let deep = null;
+          // A long answer written in parts reads the page as it goes: each part gets the passages about it
+          const wants = longAsk(lastU, { page: pageOn ? page.text : "", kind }),
+            inParts = onApple && working && !direct && !verdict && !aboutYou && !album ? wants.parts : 0;
           const toRead = pageOn && page.text ? (kind === "album" ? voiceOf(page.text, question) : page.text) : "";
           const canDeep = () =>
             onApple &&
             working &&
             !direct &&
+            !inParts &&
+            !shownPics &&
             pageOn &&
             lastU?.pageContext !== false &&
             !puzzle &&
             !writing &&
-            !(here && effort() < 4) && // the passages themselves, word for word, beat notes on them
+            // the passages themselves, word for word, beat notes on them (Max read a whole article, half a minute, to give one date from it)
+            !(here && (effort() < 4 || !wants.big)) &&
             !(wholePageTask(lastU) && isListPage(toRead)) &&
             toRead.length > chunkSize() * 1.3;
           const readInParts = async (most) => {
@@ -1369,7 +1412,112 @@
               await sleep(22);
             }
           }
-          let revived = false;
+          // A long answer, planned and then written a part at a time (17b-long-answers.js). False when it came to nothing: then it's
+          // written in one go, below.
+          const writeInParts = async () => {
+            const start = acc.length;
+            const ps = flow.begin("Planning the answer", { kind: "plan", dots: true, done: "Planned the answer" });
+            let heads = [];
+            try {
+              const r = buildRequest(false, webCtx, deep, lead, "", false, false, { kind: "plan", n: inParts });
+              heads = planHeads(await askOnce(r.system, r.messages[0].content, signal, true, 700), inParts);
+            } catch (e) {
+              if (signal.aborted) {
+                throw e;
+              }
+            }
+            ps.done();
+            if (heads.length < 3) {
+              return false;
+            }
+            let written = 0;
+            const write = async (part) => {
+              const before = acc.slice(start),
+                at = acc.length,
+                top = part.title ? `\n\n### ${part.title}\n` : "";
+              // (a second try, when the safety filter or the window was in the way: the same with less around it)
+              for (const again of [false, true]) {
+                const req = buildRequest(false, webCtx, deep, lead, "", again, again, part);
+                let out = "";
+                try {
+                  for await (const ev of streamLLM(req, signal)) {
+                    if (ev.t !== "text") {
+                      continue;
+                    }
+                    out += ev.d;
+                    const round = loopStart(out);
+                    if (round >= 0) {
+                      out = out.slice(0, round);
+                    }
+                    // (a refusal is short: nothing is shown until it can't be one)
+                    if (out.length > 160) {
+                      acc = acc.slice(0, at) + top + out.trimStart();
+                      schedule();
+                    }
+                    if (round >= 0 || out.length > PART_MOST) {
+                      break;
+                    }
+                  }
+                } catch (e) {
+                  if (signal.aborted || e instanceof TypeError) {
+                    throw e;
+                  }
+                  out = toLastSentence(out);
+                }
+                // (it writes the heading as well now and then)
+                out = out.trim().replace(/^(?:#{1,4} [^\n]*|\*\*[^*\n]{2,80}\*\*:?)\n+/, "");
+                if (part.title && out.toLowerCase().startsWith(part.title.toLowerCase() + ".")) {
+                  out = out.slice(part.title.length + 1).trimStart();
+                }
+                const own = withoutRepeats(toLastSentence(out), before);
+                if (out.length > 200 && own.length < 200) {
+                  unsay(at);
+                  return false;
+                } // the parts before it have said all of this
+                out = own;
+                if (out.length < 40 || isRefusal(out)) {
+                  unsay(at);
+                  continue;
+                }
+                if (effort() >= 3 && req.evidence && !noCheck && groundAnswer(out, req.evidence).unsupported.length) {
+                  out = (await checkAndFix(req, out, signal, setStatus, true)) || out;
+                  if (flow.active?.state === "active") {
+                    flow.active.done();
+                  }
+                }
+                if (acc.slice(at) !== top + out) {
+                  acc = acc.slice(0, at) + top + out;
+                  unsay(acc.length);
+                }
+                evidenceNow = req.evidence || evidenceNow;
+                return true;
+              }
+              return false;
+            };
+            const opened = await write({ kind: "open" });
+            for (const title of heads) {
+              written += await write({ kind: "part", title, heads });
+              // the filter objects to the subject itself: no use asking three more times
+              if (!opened && !written) {
+                break;
+              }
+            }
+            if (written < 2) {
+              unsay(start);
+              return false;
+            }
+            return true;
+          };
+          if (inParts && !handled) {
+            handled = await writeInParts();
+          }
+          let revived = false,
+            sightless = "", // what it said before it was shown the page
+            blind = false; // it wouldn't take the picture
+          const mayLook = pageOn && !lastU?.pageSkipped && lastU?.pageContext !== false && !prior && !direct && !handled && !puzzle && !writing && !picsNote;
+          if (mayLook && !webCtx && needsEyes(askText, page)) {
+            await lookAtPage(flow);
+          }
           for (let attempt = 0; !direct && !handled; attempt++) {
             const at = acc.length; // where this attempt's text starts
             try {
@@ -1395,7 +1543,9 @@
               } else {
                 flow.wait();
               }
-              let calledTool = false;
+              let calledTool = false,
+                looked = at; // how far the answer has been checked for going round in circles
+              cut = "";
               for await (const ev of streamLLM(reqNow, signal)) {
                 if (ev.t === "tool") {
                   calledTool = true;
@@ -1420,6 +1570,10 @@
                         : { kind: "misc" }
                     );
                   }
+                  continue;
+                }
+                if (ev.t === "end") {
+                  cut = ev.d;
                   continue;
                 }
                 if (ev.t === "query") {
@@ -1457,13 +1611,35 @@
                   continue;
                 }
                 endThink();
+                if (prior?.cut && acc === prior.content && /^[\p{L}\p{N}"“(*]/u.test(ev.d)) {
+                  acc += " ";
+                } // carried on after a whole word
                 acc = acc.length > 20 && ev.d.startsWith(acc) ? ev.d : acc + ev.d; // tolerate cumulative streams
+                if (provider() === "apple" && !writing && acc.length - looked > 240) {
+                  looked = acc.length;
+                  const round = loopStart(acc.slice(at));
+                  if (round >= 0) {
+                    acc = acc.slice(0, at + round).trimEnd();
+                    unsay(acc.length);
+                    break;
+                  }
+                }
                 if (!flaggedWeb && acc.includes("[[")) {
                   flaggedWeb = /\[\[\s*suggest-web\s*\]\]/i.test(acc);
                 }
                 schedule();
               }
               const said = acc.slice(at).trim();
+              if (cut === "none" || (!cut && provider() === "apple")) {
+                cut = looksCut(said, cut === "none" ? 80 : 400) ? (cut === "none" ? "dropped" : "length") : "";
+              }
+              // It couldn't find the answer in the text of the page: it's asked once more with a picture of it
+              if (mayLook && !webCtx && !sightless && !shotNow() && cameUpEmpty(askText, said) && (await lookAtPage(flow))) {
+                sightless = said;
+                flaggedWeb = false;
+                unsay(at);
+                continue;
+              }
               if (provider() === "apple" && !prior) {
                 // it called the placeholder tool instead of writing: ask once more, for plain text
                 if (!said && calledTool && !plain) {
@@ -1512,6 +1688,7 @@
                     flow.active.done();
                   }
                   if (fixed && fixed !== said) {
+                    cut = "";
                     acc = acc.slice(0, at) + fixed;
                     renderMd(answerEl, view(acc.slice(segStart)), seek, Infinity, cites);
                     shown = acc.length;
@@ -1520,6 +1697,18 @@
               }
               break;
             } catch (e) {
+              // the picture may be what it couldn't take: what it said without one stands, or it's asked without
+              if (shotNow() && mayLook && !signal.aborted && e.name !== "AbortError" && !(e instanceof TypeError) && !isGuardrailError(e) && ![401, 403, 429].includes(responseStatus(e)) && !blind) {
+                dropShot();
+                blind = true;
+                unsay(at);
+                if (sightless) {
+                  acc = acc.slice(0, at) + sightless;
+                  cut = "";
+                  break;
+                }
+                continue;
+              }
               // the built-in search tool was refused before any answer: remember it and search from the browser instead
               if (e.webUnavailable && attempt === 0 && !acc && !prior && canWeb) {
                 searchBroken.add(provider());
@@ -1560,8 +1749,24 @@
                 }
                 continue;
               }
+              // it failed part of the way through: what's there is kept, and can be carried on with
+              if (!signal.aborted && e.name !== "AbortError" && (prior || acc.slice(at).trim().length > 200)) {
+                cut = TOO_LONG.test(String(e.message || "")) ? "length" : "dropped";
+                problem = e;
+                break;
+              }
               throw e;
             }
+          }
+          if (cut) {
+            acc = toLastSentence(acc);
+          }
+          if (!acc.trim() && !signal.aborted) {
+            throw new Error(
+              cut === "length"
+                ? `${activeModel().name} ran out of room before it wrote anything.`
+                : `${activeModel().name} stopped without writing anything.`
+            );
           }
           clearTimeout(paintTimer);
           paintTimer = null;
@@ -1570,7 +1775,7 @@
           if (plainChat && !prior && evidenceNow?.noPage && webCtx && !(askedNow?.refs || []).length && acc.length > segStart) {
             acc = acc.slice(0, segStart) + tidyAnswer(acc.slice(segStart));
           }
-          if (evidenceNow && effort() >= 2 && !prior && acc.length > segStart) {
+          if (evidenceNow && !evidenceNow.own && effort() >= 2 && !prior && acc.length > segStart) {
             // figures, dates and quotes must be in the sources; citations are checked
             const seg = acc.slice(segStart),
               g = groundAnswer(seg, evidenceNow);
@@ -1600,7 +1805,8 @@
           } else if (my === gen) {
             failed = true;
             block.append(
-              h("p", { className: "zia-ai-error", textContent: "That took too long and was cancelled. Try again." })
+              h("p", { className: "zia-ai-error", textContent: "That took too long and was cancelled. Try again." }),
+              switchOffer(block, "failed")
             );
           }
         } else {
@@ -1639,11 +1845,6 @@
             errRow.append(
               h("button", {
                 className: "zia-ai-mini",
-                textContent: "Choose another model",
-                onclick: () => openModels(),
-              }),
-              h("button", {
-                className: "zia-ai-mini",
                 textContent: "Check Gemini limits",
                 onclick: () => openLink(GEMINI_USAGE_URL),
               })
@@ -1666,6 +1867,10 @@
             );
           }
           block.append(errRow);
+          // (setting Apple Intelligence up has its own note, with what to do)
+          if (!e.setup || otherModels().length) {
+            block.append(switchOffer(block, "failed"));
+          }
           if (unreachable && !acc && page?.text && convo.length === 1) {
             const fb = h("div");
             renderMd(fb, extractive(page.text), seek);
@@ -1682,9 +1887,10 @@
         let entry = prior;
         if (prior) {
           prior.content = acc;
-          prior.partial = stopped;
+          prior.partial = stopped || !!cut;
+          prior.cut = !!cut;
         } else {
-          entry = { role: "assistant", content: acc, partial: stopped };
+          entry = { role: "assistant", content: acc, partial: stopped || !!cut, cut: !!cut };
           const u = [...convo].reverse().find((m) => m.role === "user");
           if ((isWriting(u) || u?.formats?.includes("email")) && !partsJob(u, page, convo)?.page) {
             entry.writing = true;
@@ -1699,6 +1905,10 @@
         }
         if (queries.length) {
           entry.queries = queries;
+        }
+        if (shownPics) {
+          entry.pics = shownPics;
+          entry.picsTop = true;
         }
         if (webCtx) {
           entry.webText = (webCtx.full || webCtx.bare || webCtx.text).slice(0, 24000);
@@ -1727,9 +1937,31 @@
         if (mu) {
           block.append(memNotice(block, mu));
         }
-        block.append(actionsRow(block, stopped));
+        block.append(actionsRow(block, stopped || !!cut));
+        // pictures that fit the answer come in under it, a moment later
+        const asker = [...convo].reverse().find((m) => m.role === "user"),
+          told = blockEntry.get(block);
+        if (!stopped && !cut && !prior && !shownPics && !told.memUsed?.pages?.length && (asker?.web || searchesAlone())) {
+          fittingPictures(asker, told.content)
+            .then((pics) => {
+              if (closed || !pics.length || !block.isConnected || blockEntry.get(block) !== told) {
+                return;
+              }
+              told.pics = keptPictures(pics);
+              showPictures(block, told.pics, false);
+              fitRoom();
+              saveChat();
+            })
+            .catch((e) => console.warn("[Zia] AI sidebar: no pictures for this answer", e));
+        }
+        const refused = !stopped && !prior && isRefusal(acc);
+        if (!stopped && (cut || refused)) {
+          block.append(switchOffer(block, refused ? "refused" : cut, problem));
+        }
         const askedU = [...convo].reverse().find((m) => m.role === "user");
-        if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
+        if (cut || refused) {
+          // one offer at a time
+        } else if (!stopped && !prior && askedU && !askedU.web && !searchesAlone() && offerWeb(askedU, acc, flaggedWeb)) {
           block.append(webOffer(block, askedU));
         } else if (!stopped && !prior && askedU && offersMemory(askedU)) {
           block.append(memOffer(block, askedU));
@@ -1738,13 +1970,14 @@
       setBusy(false);
       fitRoom();
       saveChat();
-      if (acc && !failed && !stopped && !prior) {
+      if (acc && !failed && !stopped && !cut && !prior) {
         learnFrom(
           [...convo].reverse().find((m) => m.role === "user"),
           block
         );
       } // in the background
-      if ((!stopped && !failed) || drainAfter) {
+      // (what's queued waits when this one fell short: sent now, it would take the place of carrying on)
+      if ((!stopped && !failed && !cut) || drainAfter) {
         drainAfter = false;
         drainQueue();
       }

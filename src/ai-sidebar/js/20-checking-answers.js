@@ -156,7 +156,8 @@
   ];
   function fewerBolds(text) {
     let n = 0;
-    return String(text).replace(/\*\*([^*\n]+)\*\*/g, (m, t) => (++n <= 2 ? m : t));
+    // (the name that starts each line of a list isn't one of them)
+    return String(text).replace(/(^[ \t]*(?:[-*•]|\d+[.)])[ \t]+)?\*\*([^*\n]+)\*\*/gm, (m, item, t) => (item || ++n <= 2 ? m : t));
   }
   function tidyAnswer(text) {
     if (/```|^\s*\|/m.test(text)) {

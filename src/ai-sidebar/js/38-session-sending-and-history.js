@@ -217,6 +217,8 @@
                 queries: m.queries,
                 numbered: m.numbered,
                 memUsed: m.memUsed,
+                pics: m.pics,
+                picsTop: m.picsTop,
               }
         ),
       });
@@ -289,6 +291,7 @@
         );
         renderMd(block.firstChild, extractActions(m.content).text, seek, Infinity, citesOf(m));
         blockEntry.set(block, m);
+        showPictures(block, m.pics, m.picsTop);
         const srow = sourcesRow(m);
         if (srow) {
           block.append(srow);

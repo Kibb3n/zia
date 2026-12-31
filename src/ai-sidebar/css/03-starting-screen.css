@@ -192,4 +192,35 @@
   .zia-ai-weboffer-go:hover {
     background: color-mix(in srgb, var(--accent) 32%, transparent);
   }
+  /* offering another model, under an answer that failed or was cut off: names can be long, so the buttons wrap */
+  .zia-ai-switch {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 11px 13px;
+    border-radius: 16px;
+    background: var(--soft);
+    font-size: 12.5px;
+    color: var(--mute);
+    animation: zia-ai-in 0.32s var(--ease) both;
+  }
+  .zia-ai-switch-text {
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .zia-ai-switch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .zia-ai-switch .zia-ai-weboffer-go {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .zia-ai-switch-note {
+    font-size: 11.5px;
+  }
 }

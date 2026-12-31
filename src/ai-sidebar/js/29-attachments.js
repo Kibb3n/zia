@@ -129,7 +129,8 @@
       if (r.width < 50 || r.height < 50) {
         return null;
       }
-      const bmp = await b.drawSnapshot(0, 0, r.width, r.height, Math.min(1, 1280 / r.width), "white");
+      // (no area given: what's in view. An area is counted from the top of the page, however far down you are)
+      const bmp = await b.browsingContext.currentWindowGlobal.drawSnapshot(null, Math.min(1, 1280 / r.width), "white");
       const draw = (w, hh, q) => {
         const c = document.createElementNS(NS, "canvas");
         c.width = w;

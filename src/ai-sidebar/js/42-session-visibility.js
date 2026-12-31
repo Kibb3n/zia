@@ -68,6 +68,7 @@
       }
       hideCite(true);
       gen++;
+      dropShot();
       ctrl?.abort();
       webOrb?.destroy();
       webOrb = null;

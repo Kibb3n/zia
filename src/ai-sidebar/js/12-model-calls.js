@@ -5,7 +5,8 @@
     return list.filter((s) => s.url && !seen.has(s.url) && seen.add(s.url));
   };
   // req = { system, pageBlock, messages, web, forceWeb, model }. (model: one of allModels(), or the one in use when it isn't given)
-  // Yields { t: "text" | "think" | "status" | "query" | "sources", d }.
+  // Yields { t: "text" | "think" | "status" | "query" | "sources", d }, and { t: "end", d } when the answer didn't end by itself:
+  // "length" (it ran out of room), "filter" (the provider stopped it), "dropped" (the connection went) or "none" (the server doesn't say).
   // If the provider rejects its built-in search tool before answering, the error carries webUnavailable = true
   // so the caller can search from the browser instead.
   async function* streamLLM(req, signal) {
@@ -129,7 +130,7 @@
         const body = {
           system_instruction: { parts: [{ text: system + (req.pageBlock ? "\n\n" + req.pageBlock : "") }] },
           contents,
-          generationConfig: { maxOutputTokens: 8192 },
+          generationConfig: { maxOutputTokens: 8192 + tb }, // thinking counts against it, and took all of it at Max
         };
         if (req.web) {
           body.tools = [{ google_search: {} }];
@@ -145,7 +146,8 @@
           }
         }
         let got = false,
-          gotText = false;
+          gotText = false,
+          finish = "";
         const srcs = new Map(),
           seenQ = new Set(),
           tok = { in: 0, out: 0 };
@@ -194,12 +196,16 @@
                 }
               }
             }
+            finish = c.finishReason || finish;
             if (c.finishReason && !gotText && !/^(STOP|MAX_TOKENS)$/.test(c.finishReason)) {
               throw new Error("Gemini stopped without an answer (" + c.finishReason + ")");
             }
           }
           if (srcs.size) {
             yield { t: "sources", d: [...srcs.values()].slice(0, 8) };
+          }
+          if (finish !== "STOP") {
+            yield { t: "end", d: finish === "MAX_TOKENS" ? "length" : finish ? "filter" : "dropped" };
           }
           return;
         } catch (e) {
@@ -294,6 +300,7 @@
     let sawTool = false,
       toolIdx = -1,
       toolBuf = "";
+    let finish = ""; // why it stopped, as the provider puts it
     const results = [],
       cited = [];
     // AFM Server answers with a stand-in when the on-device model fails (the request was too long for its window, Apple Intelligence
@@ -339,6 +346,9 @@
                 if (u.output_tokens) {
                   tok.out = u.output_tokens;
                 }
+              }
+              if (j.type === "message_delta") {
+                finish = j.delta?.stop_reason || finish;
               }
               if (j.type === "content_block_start") {
                 const cb = j.content_block || {};
@@ -389,6 +399,7 @@
                 tok.in = j.usage.prompt_tokens || 0;
                 tok.out = j.usage.completion_tokens || 0;
               } // servers that report it, usually in the last chunk
+              finish = j.choices?.[0]?.finish_reason || finish;
               const dl = j.choices?.[0]?.delta || j.choices?.[0]?.message;
               if (!dl) {
                 continue;
@@ -483,6 +494,18 @@
     const src = dedupeSources(cited.length ? cited : results);
     if (src.length) {
       yield { t: "sources", d: src.slice(0, 8) };
+    }
+    const end = /^(?:length|max_tokens|model_context_window_exceeded|pause_turn)$/.test(finish)
+      ? "length"
+      : /^(?:refusal|content_filter)$/.test(finish)
+        ? "filter"
+        : finish
+          ? ""
+          : prov === "anthropic"
+            ? "dropped"
+            : "none";
+    if (end) {
+      yield { t: "end", d: end };
     }
   }
 
