@@ -429,6 +429,11 @@
       --toggle-dot-background-color-on-pressed-hover: rgb(255, 255, 255) !important;
     }
 
+    :root[zia-light] & .zen-library-row-actions moz-toggle {
+      --toggle-dot-background-color: rgb(255, 255, 255) !important;
+      --toggle-dot-background-color-hover: rgb(255, 255, 255) !important;
+    }
+
     /* media: essential-shaped tiles */
     & .zen-library-media-grid {
       gap: 8px !important;

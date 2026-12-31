@@ -320,15 +320,21 @@
     const sections = [];
     const rows = [];
     let section = null;
+    let clicked = null;
     const newSection = (label) => {
       const el = make("div", "zia-set-section", listEl);
       make("div", "zia-set-section-title", el, label);
       const group = make("div", "zia-set-group", el);
       const link = make("button", "zia-set-nav-item", nav, label);
       link.type = "button";
-      link.addEventListener("click", () => el.scrollIntoView({ behavior: "smooth", block: "start" }));
-      section = { el, group, link, rows: [] };
-      sections.push(section);
+      const own = { el, group, link, rows: [] };
+      link.addEventListener("click", () => {
+        clicked = own;
+        lightSection();
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      section = own;
+      sections.push(own);
     };
     for (const entry of list) {
       if (entry.type === "separator") {
@@ -469,22 +475,28 @@
       listEl.scrollTop = 0;
     });
 
-    // the section in view lit in the side list
-    const lit = new IntersectionObserver(
-      (seen) => {
-        for (const item of seen) {
-          if (item.isIntersecting) {
-            for (const part of sections) {
-              part.link.classList.toggle("cur", part.el === item.target);
-            }
-          }
-        }
-      },
-      { root: listEl, rootMargin: "0px 0px -70% 0px" }
-    );
-    for (const part of sections) {
-      lit.observe(part.el);
+    // The section in view lit in the side list: the last to have come up past the list's upper
+    // third, or, at its end, the last of all. One that was clicked stays lit till you scroll
+    // yourself: the ones at the end can't come up that far.
+    const lightSection = () => {
+      const shown = sections.filter((part) => part.el.getBoundingClientRect().height > 0);
+      const box = listEl.getBoundingClientRect();
+      const atEnd = listEl.scrollTop > 0 && listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 2;
+      const inView = atEnd ? shown.at(-1) : shown.findLast((part) => part.el.getBoundingClientRect().top <= box.top + box.height * 0.3);
+      const lit = shown.includes(clicked) ? clicked : inView || shown[0];
+      for (const part of sections) {
+        part.link.classList.toggle("cur", part === lit);
+      }
+    };
+    listEl.addEventListener("scroll", lightSection);
+    for (const type of ["wheel", "pointerdown", "keydown"]) {
+      listEl.addEventListener(type, () => (clicked = null), { passive: true });
     }
+    search.addEventListener("input", () => {
+      clicked = null;
+      lightSection();
+    });
+    lightSection();
 
     // a "New" row once on screen counts as seen, from the next opening
     const seenNow = new Set();
@@ -541,7 +553,6 @@
       }
       overlay.setAttribute("closing", "");
       window.removeEventListener("keydown", onKey, true);
-      lit.disconnect();
       spotted.disconnect();
       if (seenNow.size) {
         // (kept to the stamped settings, so the list never outgrows them)
