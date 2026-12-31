@@ -18,7 +18,7 @@
   --zia-pop-list-pad: 6px;
   --zia-pop-bottom-trim: 10px;
   --zia-loading-color: rgb(90, 185, 245);
-  --zia-urlbar-radius: calc(var(--zia-urlbar-height) / 2);
+  --zia-urlbar-radius: 6px;
   --zia-urlbar-open-offset: 0px;
   --zia-urlbar-open-top: 0px;
   /* Zen stores this already multiplied by --zen-squircle-value, because its
@@ -111,7 +111,8 @@
      has round ends, as the buttons in the address pop-up's foot, and a button that's only an
      icon is a circle: always with corner-shape: round, as a squircle this round is a blunt
      one. Not what has lines of text or sits in a list (cards, menus, tabs and other rows):
-     ends that round would cut into its words, or leave gaps between rows. */
+     ends that round would cut into its words, or leave gaps between rows. Nor the address
+     bar, which is as round as the tabs under it, with its own small tiles inside. */
   --zia-pill: 999px;
   /* the corners of the masks that cut shines and tiles to those squircles
      (each a corner's quarter, stretched to its radius) */
@@ -204,7 +205,7 @@
   corner-shape: round !important;
 }
 
-:root :is(.toolbarbutton-1:not(#tabs-newtab-button), .urlbar-page-action, .identity-box-button, #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
+:root :is(.toolbarbutton-1:not(#tabs-newtab-button), #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
   --toolbarbutton-border-radius: var(--zia-pill) !important;
 }
 
@@ -627,9 +628,10 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
-  /* ...as tall as a tab, with round ends, as every field has */
+  /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
+     under it) */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
-    --zia-urlbar-radius: calc(var(--zia-tab-height) / 2) !important;
+    --zia-urlbar-radius: var(--zia-tab-radius) !important;
     height: var(--zia-tab-height) !important;
     min-height: var(--zia-tab-height) !important;
     max-height: var(--zia-tab-height) !important;
@@ -746,7 +748,7 @@
   /* (out past its edges at the end, for its shadow) */
   @keyframes zia-urlbar-unroll {
     from {
-      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round calc(var(--zia-tab-height) / 2));
+      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
     }
     to {
       clip-path: inset(-60px -60px -60px -60px round var(--zia-pop-radius));
@@ -1142,16 +1144,15 @@
     list-style-image: url("chrome://sine/content/zia/icons/ui/check.svg") !important;
   }
 
-  /* (as big as Dia's tile, measured: 22 square, 26px from one icon to the next. At
-     26 square it nearly filled the bar's height, with three times as much room to its
-     right. A circle, where Dia's has a 3.5px corner: a square stuck out of the bar's
-     round end) */
+  /* (Dia's tile, measured: 22 square with a 3.5px corner, 26px from one icon
+     to the next. At 26 square it nearly filled the bar's height, with three
+     times as much room to its right; Zen's 8px corner made it near round) */
   #urlbar :is(#zia-copy-link-button, #zen-site-data-icon-button) {
     width: 22px !important;
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: var(--zia-pill) !important;
+    border-radius: 3.5px !important;
     padding: 0 !important;
     box-sizing: border-box !important;
     justify-content: center !important;
@@ -1170,7 +1171,7 @@
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: var(--zia-pill) !important;
+    border-radius: 3.5px !important;
     padding-block: 0 !important;
     margin-inline-start: 3px !important;
     box-sizing: border-box !important;
@@ -1624,6 +1625,33 @@
 
   &[hidden] {
     display: none;
+  }
+}
+
+/* light mode: the card's light then, and its white words were lost on it */
+:root[zia-light] #zia-color-pick {
+  & :is(.zia-color-pick-loupe, .zia-color-pick-bar, .zia-color-pick-input, .zia-color-pick-reset, .zia-color-pick-cancel) {
+    color: rgb(28, 28, 32);
+  }
+
+  & .zia-color-pick-hint {
+    color: rgba(28, 28, 32, 0.8);
+  }
+
+  & :is(.zia-color-pick-input, .zia-color-pick-reset, .zia-color-pick-cancel) {
+    background-color: rgba(0, 0, 0, 0.07);
+
+    &:is(:hover, :focus) {
+      background-color: rgba(0, 0, 0, 0.12);
+    }
+  }
+
+  & .zia-color-pick-input[invalid] {
+    color: rgb(190, 40, 30);
+  }
+
+  & .zia-color-pick-swatch {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
   }
 }
 #zia-workspace-slot {
@@ -5659,7 +5687,10 @@ zen-workspace arrowscrollbox::part(scrollbox) {
   justify-content: center;
   gap: 9px;
   border: 1px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 9px;
+  /* (the card's own corner, as far in as the line is, so the gap between them is even all the
+     way round: a plain 9px one drew away from it at the corners) */
+  border-radius: calc(var(--zia-split-card-radius) * var(--zia-squircle-grow) - 6px);
+  corner-shape: var(--zia-squircle) !important;
   color: rgba(255, 255, 255, 0.55);
   font-size: 14px;
   font-weight: 500;
@@ -8001,6 +8032,8 @@ zen-folder .tab-reset-button {
     --zia-pop-radius: 22px;
     --zia-pop-list-pad: 0px;
     --zia-pop-width: 652px;
+    /* how strong a row's keys are: dark on light needs more than light on dark to be read */
+    --zia-pop-keys: light-dark(rgba(28, 28, 30, 0.66), color-mix(in srgb, currentColor 34%, transparent));
 
     /* the pin on a pinned shortcut and the star on a bookmark, small over the names' start */
     & .urlbarView-type-icon {
@@ -8025,6 +8058,13 @@ zen-folder .tab-reset-button {
 
     & .urlbarView-row[selected] {
       background-color: light-dark(rgba(28, 28, 30, 0.11), rgba(255, 255, 255, 0.2)) !important;
+    }
+
+    /* (Zen makes all of a picked row white, for its own dark one: on a light one, the keys and
+       notes at its end, mixed from that, all but went) */
+    & .urlbarView-row[selected],
+    & .urlbarView-row[selected] > .urlbarView-row-inner {
+      color: inherit !important;
     }
 
     & .urlbarView-row[has-url]:not(:hover, [selected]) {
@@ -8109,7 +8149,7 @@ zen-folder .tab-reset-button {
         top: 50%;
         translate: 0 -50%;
         font-size: var(--zia-text-size);
-        color: color-mix(in srgb, currentColor 34%, transparent);
+        color: var(--zia-pop-keys);
         white-space: nowrap;
       }
     }
@@ -8132,14 +8172,14 @@ zen-folder .tab-reset-button {
     & :is(.urlbarView-dynamic-ziaChat-where, .urlbarView-dynamic-ziaChat-keys) {
       flex: none;
       font-size: var(--zia-text-size);
-      color: color-mix(in srgb, currentColor 58%, transparent);
+      color: color-mix(in srgb, currentColor 58%, transparent) !important;
       margin-inline-start: 0.4em;
     }
 
     & .urlbarView-dynamic-ziaChat-keys {
       margin-inline-start: auto;
       padding-inline-start: 12px;
-      color: color-mix(in srgb, currentColor 34%, transparent);
+      color: var(--zia-pop-keys) !important;
     }
   }
 
@@ -11819,6 +11859,157 @@ button[part~="dialog-button"][default]::after {
 
   :root[zia-light] findbar {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), inset 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  }
+}
+/* With Glass on (zia.glass), what floats over the page and was still solid is glass too, as the
+   hover cards and the address pop-up are: the messages that wait for an answer, Zia Settings,
+   the buttons beside a glance, the cards a tab's dropped on to split, and the toolbar colour
+   picker (an easel's tools are in its own page: easel/easel.css). Each is its own colour let
+   through a little, with what's behind blurred: enough of the colour that its words read over
+   any page. Not what sits on the sidebar rather than the page: there's nothing to see through
+   it but the sidebar. */
+@media -moz-pref("zia.glass") {
+  /* (solid while the page shows a video, as the compact sidebar: 16-compact-mode) */
+  :root:not([zia-video]):not(#zia-none) {
+    & #zia-settings .zia-set-card {
+      background: color-mix(in srgb, var(--zia-tab-card-bg) 74%, transparent);
+      backdrop-filter: blur(32px) saturate(1.6);
+    }
+
+    /* (its smaller words were made for a plain card: stronger over a page's colours, and a
+       light card, with the window dimmed behind it, less see-through) */
+    & #zia-settings {
+      --zia-set-dim: color-mix(in srgb, var(--zia-set-ink) 68%, transparent);
+    }
+
+    &[zia-light] #zia-settings .zia-set-card {
+      background: color-mix(in srgb, var(--zia-tab-card-bg) 86%, transparent);
+    }
+
+    & :is(.zen-glance-sidebar-container, #zia-color-pick .zia-color-pick-bar, #zia-color-pick .zia-color-pick-loupe) {
+      background-color: color-mix(in srgb, var(--zia-tab-card-bg) 68%, transparent);
+      backdrop-filter: blur(24px) saturate(1.6);
+    }
+
+    /* (darker than the others: big, over a page that may be white, with quiet words on it) */
+    & .zia-split-zone {
+      background: rgba(31, 31, 31, 0.76);
+      backdrop-filter: blur(24px) saturate(1.6);
+
+      &[active] {
+        background: rgba(23, 44, 52, 0.8);
+      }
+
+      &:not([active]) .zia-split-zone-label {
+        --zia-shine-base: rgba(255, 255, 255, 0.8);
+      }
+
+      &:not([active]) .zia-split-zone-inner {
+        color: rgba(255, 255, 255, 0.8);
+        border-color: rgba(255, 255, 255, 0.24);
+      }
+    }
+
+    & :is(#window-modal-dialog, .content-prompt-dialog) .dialogBox {
+      background-color: light-dark(rgba(255, 255, 255, 0.78), rgba(28, 28, 28, 0.74)) !important;
+      backdrop-filter: blur(32px) saturate(1.6) !important;
+    }
+
+    /* the page behind one a layer Firefox composites itself, so the blur sees it, only while
+       it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
+    &:has(#zia-settings, #zia-color-pick, #zia-split-drop[open], #window-modal-dialog[open], .content-prompt-dialog, .zen-glance-sidebar-container) #tabbrowser-tabpanels .browserSidebarContainer {
+      will-change: transform !important;
+      backface-visibility: hidden !important;
+    }
+  }
+
+  .zen-glance-sidebar-container {
+    box-shadow: var(--zia-glass-edge-lit), 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  :root:not(#zia-none) :is(#window-modal-dialog, .content-prompt-dialog) .dialogBox {
+    border-color: transparent !important;
+    box-shadow: light-dark(0 0 transparent, 0 0 0 0.5px rgba(255, 255, 255, 0.1)), var(--zia-glass-edge-lit), 0 24px 60px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  /* (the message is a page of its own in that box, with a colour of its own) */
+  :root#commonDialogWindow[subdialog] {
+    background-color: transparent !important;
+  }
+
+  /* Settings came and went by fading whole, dim and all. Faded that way there's nothing behind
+     the card to blur, and the page snapped out of focus at the end: the two fade apart */
+  #zia-settings#zia-settings {
+    opacity: 1;
+    background: transparent;
+    transition: background-color 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+
+    & .zia-set-card {
+      opacity: 0;
+      transition: translate 0.32s var(--zia-spring, ease), scale 0.32s var(--zia-spring, ease), opacity 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    &[shown]:not([closing]) {
+      background: rgba(0, 0, 0, 0.45);
+
+      & .zia-set-card {
+        opacity: 1;
+      }
+    }
+  }
+
+  /* The round buttons (under the address bar's list, in the notes in the corner and in the
+     messages): the glass's rim in place of an outline, a little lighter all over when pressed.
+     (Not the light under the pointer that essentials have: on something this small it was a
+     smudge.) */
+  :root:not(#zia-none):not(#zia-none-2) {
+    & .zia-pop-foot :is(.zia-pop-chip, .zia-pop-go),
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+      border-color: transparent !important;
+      box-shadow: var(--zia-bead-edge, var(--zia-glass-edge)) !important;
+    }
+
+    & .zia-pop-foot .zia-pop-chip,
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+      background-color: color-mix(in srgb, currentColor 9%, transparent) !important;
+
+      &:hover {
+        background-color: color-mix(in srgb, currentColor 14%, transparent) !important;
+      }
+
+      &:active {
+        background-color: color-mix(in srgb, currentColor 22%, transparent) !important;
+      }
+    }
+
+    & .zia-pop-foot .zia-pop-go {
+      box-shadow: var(--zia-glass-edge-light) !important;
+    }
+
+    /* (the pop-up can be light over a dark space, or the other way about) */
+    & #urlbar[zia-pop-site="light"] {
+      --zia-bead-edge: var(--zia-glass-edge-light);
+    }
+
+    & #urlbar[zia-pop-site="dark"] {
+      --zia-bead-edge: var(--zia-glass-edge-dark);
+    }
+  }
+
+  button[part~="dialog-button"] {
+    --button-background-color: color-mix(in srgb, currentColor 9%, transparent) !important;
+    --button-background-color-hover: color-mix(in srgb, currentColor 14%, transparent) !important;
+    --button-background-color-active: color-mix(in srgb, currentColor 22%, transparent) !important;
+    border-color: transparent !important;
+    box-shadow: var(--zia-glass-edge-dark) !important;
+
+    @media (prefers-color-scheme: light) {
+      box-shadow: var(--zia-glass-edge-light) !important;
+    }
+  }
+
+  button[part~="dialog-button"][default] {
+    box-shadow: var(--zia-glass-edge-light) !important;
   }
 }
 /* Ultra (zia.ultra, on by default): effects ported from Libraries.dev

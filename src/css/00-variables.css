@@ -18,7 +18,7 @@
   --zia-pop-list-pad: 6px;
   --zia-pop-bottom-trim: 10px;
   --zia-loading-color: rgb(90, 185, 245);
-  --zia-urlbar-radius: calc(var(--zia-urlbar-height) / 2);
+  --zia-urlbar-radius: 6px;
   --zia-urlbar-open-offset: 0px;
   --zia-urlbar-open-top: 0px;
   /* Zen stores this already multiplied by --zen-squircle-value, because its
@@ -111,7 +111,8 @@
      has round ends, as the buttons in the address pop-up's foot, and a button that's only an
      icon is a circle: always with corner-shape: round, as a squircle this round is a blunt
      one. Not what has lines of text or sits in a list (cards, menus, tabs and other rows):
-     ends that round would cut into its words, or leave gaps between rows. */
+     ends that round would cut into its words, or leave gaps between rows. Nor the address
+     bar, which is as round as the tabs under it, with its own small tiles inside. */
   --zia-pill: 999px;
   /* the corners of the masks that cut shines and tiles to those squircles
      (each a corner's quarter, stretched to its radius) */
@@ -204,7 +205,7 @@
   corner-shape: round !important;
 }
 
-:root :is(.toolbarbutton-1:not(#tabs-newtab-button), .urlbar-page-action, .identity-box-button, #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
+:root :is(.toolbarbutton-1:not(#tabs-newtab-button), #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
   --toolbarbutton-border-radius: var(--zia-pill) !important;
 }
 

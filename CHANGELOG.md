@@ -23,11 +23,15 @@ Every release of Zia, newest first. The format follows
   Swipe again to catch it, or rest your fingers before lifting them to leave it right there.
   With your system's reduced motion on, it stops as before.
 - Buttons, search fields, chips and tips have round ends all over Zia, as the buttons under the address bar's
-  list do, and buttons that are only an icon are circles: in the toolbar, address bar, find bar, tabs, Library,
-  site panel, AI sidebar, easels, picture-in-picture and Settings. Tabs, menus and cards keep their corners.
+  list do, and buttons that are only an icon are circles: in the toolbar, find bar, tabs, Library, site panel,
+  AI sidebar, easels, picture-in-picture and Settings. Tabs, menus, cards and the address bar keep their corners.
 - The little notes in the corner ("Copied current URL") have round ends too.
 - The message before Zen quits, and any other that waits for an answer, has the same buttons: the one Return
   presses filled in your space's colour, the others outlined. A site's permission prompts have round ones too.
+- With Glass on, more is glass: the message before Zen quits and others like it, Zia Settings, the buttons
+  beside a glance, the cards you drop a tab on to split, the toolbar colour picker, and an easel's tools and
+  panels let what's behind them through, blurred. The round buttons under the address bar's list, in the notes
+  in the corner and in messages have the glass's rim. "Glass edges" in Settings is now "Glass".
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
   "Thinking" and "Searching the web". With Ultra off the icons stay as they were.
@@ -41,6 +45,12 @@ Every release of Zia, newest first. The format follows
   coloured outline.
 - AI sidebar and chats in a tab: notes in the message box ("Web search is off…") slide in and out, and menus
   fade as they close.
+
+### Fixed
+
+- In light mode, the keys on the address bar's picked row, and the word Chat on that row, were white on grey.
+- In light mode, the toolbar colour picker's words were white on its light bar.
+- The dashed line inside the cards you drop a tab on to split drew away from the card's edge at the corners.
 
 ## [2.133.0] — 2026-12-31
 

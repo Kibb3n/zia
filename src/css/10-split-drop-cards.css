@@ -78,7 +78,10 @@
   justify-content: center;
   gap: 9px;
   border: 1px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 9px;
+  /* (the card's own corner, as far in as the line is, so the gap between them is even all the
+     way round: a plain 9px one drew away from it at the corners) */
+  border-radius: calc(var(--zia-split-card-radius) * var(--zia-squircle-grow) - 6px);
+  corner-shape: var(--zia-squircle) !important;
   color: rgba(255, 255, 255, 0.55);
   font-size: 14px;
   font-weight: 500;

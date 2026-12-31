@@ -15,6 +15,8 @@
     --zia-pop-radius: 22px;
     --zia-pop-list-pad: 0px;
     --zia-pop-width: 652px;
+    /* how strong a row's keys are: dark on light needs more than light on dark to be read */
+    --zia-pop-keys: light-dark(rgba(28, 28, 30, 0.66), color-mix(in srgb, currentColor 34%, transparent));
 
     /* the pin on a pinned shortcut and the star on a bookmark, small over the names' start */
     & .urlbarView-type-icon {
@@ -39,6 +41,13 @@
 
     & .urlbarView-row[selected] {
       background-color: light-dark(rgba(28, 28, 30, 0.11), rgba(255, 255, 255, 0.2)) !important;
+    }
+
+    /* (Zen makes all of a picked row white, for its own dark one: on a light one, the keys and
+       notes at its end, mixed from that, all but went) */
+    & .urlbarView-row[selected],
+    & .urlbarView-row[selected] > .urlbarView-row-inner {
+      color: inherit !important;
     }
 
     & .urlbarView-row[has-url]:not(:hover, [selected]) {
@@ -123,7 +132,7 @@
         top: 50%;
         translate: 0 -50%;
         font-size: var(--zia-text-size);
-        color: color-mix(in srgb, currentColor 34%, transparent);
+        color: var(--zia-pop-keys);
         white-space: nowrap;
       }
     }
@@ -146,14 +155,14 @@
     & :is(.urlbarView-dynamic-ziaChat-where, .urlbarView-dynamic-ziaChat-keys) {
       flex: none;
       font-size: var(--zia-text-size);
-      color: color-mix(in srgb, currentColor 58%, transparent);
+      color: color-mix(in srgb, currentColor 58%, transparent) !important;
       margin-inline-start: 0.4em;
     }
 
     & .urlbarView-dynamic-ziaChat-keys {
       margin-inline-start: auto;
       padding-inline-start: 12px;
-      color: color-mix(in srgb, currentColor 34%, transparent);
+      color: var(--zia-pop-keys) !important;
     }
   }
 

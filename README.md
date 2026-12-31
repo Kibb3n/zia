@@ -230,7 +230,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Site-tinted glow | Off |
 | Dim asleep tabs | Off |
 | Hide pinned-tab slash | Off |
-| Glass edges | Off |
+| Glass | Off |
 | Blur over video | Off |
 | Zia page corners | On |
 | Edge-to-edge page | Off |
