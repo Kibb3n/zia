@@ -578,8 +578,12 @@
    title in it, the copy-link and site buttons, the pop-up), with "Zia's
    address bar" on, zia.urlbar.zia-look; off leaves the bar as Zen draws
    it and keeps the rest of Zia */
+#zia-url-slot {
+  display: none;
+}
+
 @media -moz-pref("zia.urlbar.zia-look") {
-  #urlbar:not(:hover):not([focused]):not([breakout-extend]) > .urlbar-background {
+  #urlbar:not(:hover, [focused]:not([zen-newtab]), [breakout-extend]) > .urlbar-background {
     background: transparent !important;
     box-shadow: none !important;
     border-color: transparent !important;
@@ -587,7 +591,9 @@
 
   #urlbar:not([breakout-extend]) > .urlbar-background {
     border-radius: var(--zia-urlbar-radius) !important;
-    transition: background-color 0.06s linear !important;
+    /* (no fade: closing, the pop-up's dark fill faded out in the little bar, which flashed
+       near black) */
+    transition: none !important;
   }
 
   :root:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
@@ -612,7 +618,7 @@
     align-items: center !important;
   }
 
-  #urlbar:is(:hover, [focused]):not([breakout-extend]) > .urlbar-background {
+  #urlbar:is(:hover, [focused]:not([zen-newtab])):not([breakout-extend]) > .urlbar-background {
     background: var(--zia-urlbar-hover-bg) !important;
     box-shadow: none !important;
     outline: none !important;
@@ -620,11 +626,11 @@
 
   /* In the sidebar (Zen's single toolbar) the bar is a field of its own, as in Dia: no
      toolbar around it to say where it is, so it keeps a faint fill, brighter on hover */
-  :root[zen-single-toolbar="true"] #urlbar:not([breakout-extend]) > .urlbar-background {
-    background: color-mix(in srgb, currentColor 7%, transparent) !important;
+  :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend]) > .urlbar-background {
+    background: color-mix(in srgb, var(--toolbar-field-color, currentColor) 7%, transparent) !important;
   }
 
-  :root[zen-single-toolbar="true"] #urlbar:is(:hover, [focused]):not([breakout-extend]) > .urlbar-background {
+  :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:is(:hover, [focused]:not([zen-newtab])):not([breakout-extend]) > .urlbar-background {
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
@@ -643,6 +649,63 @@
       inset: 0 !important;
       margin: 0 !important;
       border-width: 0 !important;
+    }
+  }
+
+  /* ...and the place it leaves while it floats over the page (Cmd/Ctrl+T) looks just as it
+     did, the page's title in it (zia.uc.js): Zen fills that in as an empty field of its own,
+     taller, narrower and rounder, so the bar went blank and changed shape */
+  :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar-container:has(> #urlbar[zen-floating-urlbar="true"]) {
+    position: relative !important;
+    box-sizing: border-box !important;
+    height: var(--zia-tab-height) !important;
+    min-height: 0 !important;
+    margin-inline: 1px !important;
+    border-radius: var(--zia-tab-radius) !important;
+    color: var(--toolbar-field-color, currentColor) !important;
+    background: color-mix(in srgb, currentColor 7%, transparent) !important;
+  }
+
+  /* (and in the toolbar above the page, where the bar has no fill of its own at rest; not at
+     the foot of the page or with its text centred, which it isn't lined up for) */
+  @media not -moz-pref("zia.urlbar.center-text") {
+    :root:not([zen-single-toolbar="true"], [zia-split="true"], [zia-urlbar-position="bottom"], [zen-little-window="true"]) #urlbar-container:has(> #urlbar[zen-floating-urlbar="true"]) {
+      --zia-slot-start: 11.2px;
+      position: relative !important;
+      color: var(--toolbar-field-color, currentColor) !important;
+      background: none !important;
+
+      & > #zia-url-slot {
+        display: flex;
+      }
+    }
+  }
+
+  :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar-container:has(> #urlbar[zen-floating-urlbar="true"]) > #zia-url-slot {
+    display: flex;
+  }
+
+  #zia-url-slot {
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    /* (where the bar's own text starts) */
+    padding-inline: var(--zia-slot-start, 10.2px);
+    font-size: var(--zia-text-size);
+    font-weight: var(--zia-tab-weight);
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+
+    & > span {
+      white-space: pre;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    & > .zia-url-title-rest {
+      opacity: 0.55;
     }
   }
 
@@ -716,7 +779,9 @@
   /* In the sidebar (Zen's single toolbar) the pop-up unrolls out of the bar that was clicked,
      its rows with it. Scaled and faded in as above, its rows were there at once over a
      see-through background, with the sidebar's own tabs showing between them. Cut to shape
-     rather than scaled, as its rows are measured while it opens (zia.uc.js) */
+     rather than scaled, as its rows are measured while it opens (zia.uc.js); its corners go
+     from the bar's to its own on the way (--zia-unroll-radius, registered in zia.uc.js), as
+     cut from the bar with the pop-up's large corner it began lopsided */
   :root[zen-single-toolbar="true"]:not([zia-split="true"], [zia-urlbar-position="bottom"]) #urlbar[breakout-extend]:not([zia-classic]):not([zen-floating-urlbar="true"]) {
     --zia-unroll-start: 0px;
     --zia-unroll-end: calc(100% - var(--zia-url-width, 240px));
@@ -727,11 +792,14 @@
     }
 
     & > .urlbar-background {
-      animation: zia-urlbar-unroll 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+      --zia-unroll-radius: calc(var(--zia-pop-radius) * var(--zia-squircle-grow));
+      border-radius: var(--zia-unroll-radius) !important;
+      animation: zia-urlbar-unroll 0.26s !important;
     }
 
+    /* (once there's a card behind them: cut to shape as well, their edge lagged the card's) */
     & > .urlbarView {
-      animation: zia-urlbar-unroll-rows 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+      animation: zia-urlbar-unroll-rows 0.26s ease-out;
     }
 
     & > :is(#urlbar-input-container, .urlbar-input-container) {
@@ -745,24 +813,63 @@
     }
   }
 
-  /* (out past its edges at the end, for its shadow) */
+  /* Zen's plate under the opened bar (black, or white in light), which gives its blur something
+     solid to work on: with the pop-up's own corners, as Zen's tighter ones stuck out past them
+     as black slivers, and unrolled with it, or it was there whole at once, a black block with
+     the pop-up still opening over it */
+  :root:has(#urlbar[breakout-extend]:not([zia-classic])) #zen-urlbar-underlay {
+    /* (and a pixel in from them, or it showed as a dark hairline round them) */
+    box-sizing: border-box !important;
+    border: 1px solid transparent !important;
+    background-clip: padding-box !important;
+    border-radius: calc(var(--zia-pop-radius) * var(--zia-squircle-grow)) !important;
+    corner-shape: var(--zia-squircle) !important;
+  }
+
+  @media not -moz-pref("zia.urlbar.longer-list") {
+    #zen-urlbar-underlay {
+      --zia-pop-radius: 22px;
+    }
+  }
+
+  :root[zen-single-toolbar="true"]:not([zia-split="true"], [zia-urlbar-position="bottom"]):has(#urlbar[breakout-extend]:not([zia-classic], [zen-floating-urlbar="true"])) #zen-urlbar-underlay {
+    --zia-unroll-start: 0px;
+    --zia-unroll-end: calc(100% - var(--zia-url-width, 240px));
+    --zia-unroll-radius: calc(var(--zia-pop-radius) * var(--zia-squircle-grow));
+    border-radius: var(--zia-unroll-radius) !important;
+    animation: zia-urlbar-unroll 0.26s;
+
+    :root[zen-right-side="true"] & {
+      --zia-unroll-start: calc(100% - var(--zia-url-width, 240px));
+      --zia-unroll-end: 0px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  /* (to its own edges, all four corners round, then out past them for its shadow: straight
+     to the shadow's, the edges it grew by were square) */
   @keyframes zia-urlbar-unroll {
     from {
+      --zia-unroll-radius: var(--zia-tab-radius);
       clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
+      animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    75% {
+      clip-path: inset(0 0 0 0 round var(--zia-pop-radius));
+      animation-timing-function: ease-in;
     }
     to {
-      clip-path: inset(-60px -60px -60px -60px round var(--zia-pop-radius));
+      clip-path: inset(-60px -60px -60px -60px round calc(var(--zia-pop-radius) + 60px));
     }
   }
 
   @keyframes zia-urlbar-unroll-rows {
-    from {
-      clip-path: inset(0 var(--zia-unroll-end) 100% var(--zia-unroll-start));
+    from,
+    30% {
       opacity: 0;
-    }
-    to {
-      clip-path: inset(0);
-      opacity: 1;
     }
   }
 
@@ -1068,16 +1175,17 @@
     text-overflow: ellipsis;
   }
 
-  /* (and while it's pressed in the sidebar, focused but not open yet: zia-pressing, zia.uc.js) */
-  #urlbar[zia-has-title="true"]:not(:hover):not([focused]:not([zia-pressing])):not([breakout-extend]) #zia-url-title {
+  /* (and while it's pressed in the sidebar, focused but not open yet: zia-pressing, zia.uc.js;
+     or about to float over the page for a new tab: zen-newtab, Zen's) */
+  #urlbar[zia-has-title="true"]:not(:hover):not([focused]:not([zia-pressing], [zen-newtab]:not([zen-floating-urlbar]))):not([breakout-extend]) #zia-url-title {
     visibility: visible;
   }
 
-  #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing])):not([breakout-extend]) #zia-url-plain {
+  #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing], [zen-newtab]:not([zen-floating-urlbar]))):not([breakout-extend]) #zia-url-plain {
     visibility: visible;
   }
 
-  #urlbar[zia-has-title="true"]:not([focused]:not([zia-pressing])):not([breakout-extend]) .urlbar-input {
+  #urlbar[zia-has-title="true"]:not([focused]:not([zia-pressing], [zen-newtab]:not([zen-floating-urlbar]))):not([breakout-extend]) .urlbar-input {
     opacity: 0 !important;
   }
 
@@ -1090,7 +1198,7 @@
       text-overflow: ellipsis;
     }
 
-    #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing])):not([breakout-extend]) {
+    #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing], [zen-newtab]:not([zen-floating-urlbar]))):not([breakout-extend]) {
       & #zia-url-title {
         visibility: visible;
       }
@@ -4887,6 +4995,12 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
 
   :root[zia-site-light="true"] #urlbar:not([breakout-extend]) .urlbar-input {
     color: var(--zia-light-ink) !important;
+  }
+
+  /* (in the sidebar, Zen's single toolbar, there's no site colour behind it: in the sidebar's
+     ink, as the title is. In the page's, an address could barely be read there) */
+  :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend]) .urlbar-input {
+    color: var(--toolbar-field-color, currentColor) !important;
   }
 }
 
@@ -12314,7 +12428,7 @@ button[part~="dialog-button"][default]::after {
     display: flex;
     flex-direction: column;
     flex: none;
-    width: min(820px, 100vw - 48px);
+    width: min(862px, 100vw - 48px);
     height: min(600px, 100vh - 48px);
     border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle);
@@ -12339,7 +12453,7 @@ button[part~="dialog-button"][default]::after {
   }
 
   & .zia-set-title {
-    width: 158px;
+    width: 200px;
     flex: none;
     font-weight: 600;
   }
@@ -12420,8 +12534,9 @@ button[part~="dialog-button"][default]::after {
     display: flex;
   }
 
+  /* (wide enough for the longest section's name, which was cut short) */
   & .zia-set-nav {
-    width: 176px;
+    width: 218px;
     flex: none;
     padding: 8px 6px;
     display: flex;

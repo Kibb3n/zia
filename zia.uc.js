@@ -1333,13 +1333,18 @@
   // (an option: the page's whole address, as Firefox shows it, rather than the domain and title)
   const FULL_URL_PREF = "zia.urlbar.full-url";
 
-  function updateTitle() {
-    if (!titleEl) {
-      return;
-    }
-    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
+  // What the closed bar says for the page: [host, rest] as it rests and as it's pointed at, or
+  // null for one it shows the address of
+  function titleOfPage() {
     const browser = gBrowser.selectedBrowser;
     const uri = browser?.currentURI;
+    const title = (browser?.contentTitle || "").trim();
+    // Multiview reads as a browser feature ("Multiview · 3"), not a website, an easel by its
+    // own name, and a chat by what it's about
+    const own = isMultiviewURI(uri) ? "Multiview" : isEaselURI(uri) ? "Easel" : isChatURI(uri) ? "Chat" : "";
+    if (own) {
+      return { rest: [title || own, ""], hover: [title || own, ""] };
+    }
     let host = "";
     try {
       if (uri && /^https?$/.test(uri.scheme)) {
@@ -1348,35 +1353,8 @@
     } catch (err) {
       // (an address with no host)
     }
-    const title = (browser?.contentTitle || "").trim();
-    const valid = urlbar.getAttribute("pageproxystate") === "valid";
-
-    // Multiview reads as a browser feature ("Multiview · 3"), not a website.
-    if (valid && isMultiviewURI(uri)) {
-      showTitle(titleEl, title || "Multiview", "");
-      showTitle(plainEl, title || "Multiview", "");
-      urlbar.setAttribute("zia-has-title", "true");
-      return;
-    }
-    // and an easel by its own name
-    if (valid && isEaselURI(uri)) {
-      renewEaselAddress(uri.spec);
-      showTitle(titleEl, title || "Easel", "");
-      showTitle(plainEl, title || "Easel", "");
-      urlbar.setAttribute("zia-has-title", "true");
-      return;
-    }
-    // and a chat by what it's about
-    if (valid && isChatURI(uri)) {
-      renewEaselAddress(uri.spec);
-      showTitle(titleEl, title || "Chat", "");
-      showTitle(plainEl, title || "Chat", "");
-      urlbar.setAttribute("zia-has-title", "true");
-      return;
-    }
-    if (!host || !valid || isErrorPage(browser) || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
-      urlbar.removeAttribute("zia-has-title");
-      return;
+    if (!host || isErrorPage(browser) || Services.prefs.getBoolPref(FULL_URL_PREF, false)) {
+      return null;
     }
     let isHomePage = false;
     let path = "";
@@ -1387,15 +1365,74 @@
       // (an address without a path)
     }
     const hasTitle = /[\p{L}\p{N}]/u.test(title);
-    // Title only (an option): the title alone, in the domain's place and
-    // colour, even on a site's home page; a page with none shows its domain
-    if (titleOnly() && hasTitle) {
-      showTitle(titleEl, title, "");
-    } else {
-      showTitle(titleEl, host, !isHomePage && hasTitle && title !== host ? ` / ${title}` : "");
+    return {
+      // Title only (an option): the title alone, in the domain's place and
+      // colour, even on a site's home page; a page with none shows its domain
+      rest:
+        titleOnly() && hasTitle ? [title, ""] : [host, !isHomePage && hasTitle && title !== host ? ` / ${title}` : ""],
+      hover: [host, path === "/" ? "" : path],
+    };
+  }
+
+  function updateTitle() {
+    if (!titleEl) {
+      return;
     }
-    showTitle(plainEl, host, path === "/" ? "" : path);
+    const urlbar = gURLBar.textbox || document.getElementById("urlbar");
+    const uri = gBrowser.selectedBrowser?.currentURI;
+    const valid = urlbar.getAttribute("pageproxystate") === "valid";
+    if (valid && (isEaselURI(uri) || isChatURI(uri))) {
+      renewEaselAddress(uri.spec);
+    }
+    // (Zen empties the bar a moment before it floats off for a new tab: it keeps its title till then)
+    const leaving = urlbar.hasAttribute("zen-newtab") && !urlbar.hasAttribute("breakout-extend");
+    const words = (valid || leaving) && titleOfPage();
+    if (!words) {
+      urlbar.removeAttribute("zia-has-title");
+      return;
+    }
+    showTitle(titleEl, ...words.rest);
+    showTitle(plainEl, ...words.hover);
     urlbar.setAttribute("zia-has-title", "true");
+  }
+
+  // While the bar floats over the page (Cmd/Ctrl+T, with "Real new tabs" off), the place it
+  // left in the sidebar goes on saying what page you're on (02-address-bar.css): Zen leaves
+  // it empty, so the bar went blank and came back
+  function keepTitleInSlot(urlbar) {
+    const container = document.getElementById("urlbar-container");
+    if (!container) {
+      return;
+    }
+    const slot = document.createElementNS(XHTML_NS, "div");
+    slot.id = "zia-url-slot";
+    slot.setAttribute("aria-hidden", "true");
+    for (const part of ["host", "rest"]) {
+      const span = document.createElementNS(XHTML_NS, "span");
+      span.className = `zia-url-title-${part}`;
+      slot.append(span);
+    }
+    container.append(slot);
+    const update = () => {
+      if (urlbar.getAttribute("zen-floating-urlbar") !== "true") {
+        // (back in its place: its title at once, or it said "Search…" till Zen had put the
+        // page's address back)
+        updateTitle();
+        return;
+      }
+      const spec = gBrowser.selectedBrowser?.currentURI?.spec || "";
+      const blank = !spec || isBlankPageURL(spec) || root.getAttribute("zen-has-empty-tab") === "true";
+      const words = blank ? ["", gURLBar.inputField?.placeholder || ""] : titleOfPage()?.rest || [plainAddress(spec), ""];
+      showTitle(slot, ...words);
+    };
+    new MutationObserver(update).observe(urlbar, { attributes: true, attributeFilter: ["zen-floating-urlbar"] });
+    // (the page finishing, or another tab, with the bar still out)
+    gBrowser.tabContainer.addEventListener("TabSelect", update);
+    gBrowser.tabContainer.addEventListener("TabAttrModified", (event) => {
+      if (event.target === gBrowser.selectedTab) {
+        update();
+      }
+    });
   }
 
   let urlbarTyping = false;
@@ -1598,6 +1635,12 @@
         closedLength = -1;
       }, 400);
     }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
+  }
+
+  // The corner of the pop-up as it unrolls from the bar in the sidebar (02-address-bar.css):
+  // registered, so it's eased from one to the other rather than switched halfway
+  function registerUnrollRadius() {
+    window.CSS.registerProperty({ name: "--zia-unroll-radius", syntax: "<length>", inherits: true, initialValue: "0px" });
   }
 
   // In the sidebar (Zen's single toolbar) the bar opens as the button's let go, but the press
@@ -26931,6 +26974,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
     safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
+    safely("registerUnrollRadius", registerUnrollRadius);
+    safely("keepTitleInSlot", () => keepTitleInSlot(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);
     safely("foldPanelExtensions", foldPanelExtensions);

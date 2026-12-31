@@ -11,6 +11,12 @@
   :root[zia-site-light="true"] #urlbar:not([breakout-extend]) .urlbar-input {
     color: var(--zia-light-ink) !important;
   }
+
+  /* (in the sidebar, Zen's single toolbar, there's no site colour behind it: in the sidebar's
+     ink, as the title is. In the page's, an address could barely be read there) */
+  :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend]) .urlbar-input {
+    color: var(--toolbar-field-color, currentColor) !important;
+  }
 }
 
 :is(zen-folder, tab-group:not([split-view-group])) > .tab-group-label-container > label,

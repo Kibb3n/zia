@@ -533,6 +533,8 @@
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
     safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
+    safely("registerUnrollRadius", registerUnrollRadius);
+    safely("keepTitleInSlot", () => keepTitleInSlot(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);
     safely("foldPanelExtensions", foldPanelExtensions);

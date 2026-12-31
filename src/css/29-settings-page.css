@@ -54,7 +54,7 @@
     display: flex;
     flex-direction: column;
     flex: none;
-    width: min(820px, 100vw - 48px);
+    width: min(862px, 100vw - 48px);
     height: min(600px, 100vh - 48px);
     border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle);
@@ -79,7 +79,7 @@
   }
 
   & .zia-set-title {
-    width: 158px;
+    width: 200px;
     flex: none;
     font-weight: 600;
   }
@@ -160,8 +160,9 @@
     display: flex;
   }
 
+  /* (wide enough for the longest section's name, which was cut short) */
   & .zia-set-nav {
-    width: 176px;
+    width: 218px;
     flex: none;
     padding: 8px 6px;
     display: flex;
