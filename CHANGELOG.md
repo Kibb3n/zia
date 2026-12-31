@@ -15,22 +15,9 @@ Every release of Zia, newest first. The format follows
 - Renaming downloads with AI can use the AI sidebar's models, Apple Intelligence included, with no key to add
   twice. It goes by whichever the sidebar is using, or one you pick in Settings. That's how it starts out now;
   a service you've already added a key for is kept, and "AI service" in Settings changes it.
-- AI sidebar and chats in a tab: pictures in answers. Ask for them ("show me pictures of a red panda") and they're
-  above the answer. With web search on they also come by themselves where they help: the dishes or films it suggests,
-  a place, an animal, a person. They're from Wikipedia, or from Brave or SearXNG if you search with those, and a click
-  opens the page each is from. "Pictures in answers" in Settings turns them off.
-- AI sidebar and chats in a tab: when a model fails, is cut off partway or won't answer, you're offered your other
-  models. Pick one and it goes on from where the answer stopped, or tries again. If yours runs on your computer and
-  the other doesn't, it says so first.
 
 ### Changed
 
-- Apple Intelligence gives longer, fuller answers to questions with something to explain, and more the higher the
-  effort. On Max it plans the answer and writes it part by part, 500 words or more on any Mac with an M1 or later. A
-  plain fact still gets a line, and "briefly" still means briefly.
-- Ask Apple Intelligence to find, suggest or send you something (recipes, films, gift ideas) and it gives you the things
-  themselves. It used to say "Yes, I can" and tell you of a website that has 500 of them. "Any more?" and "the recipe for
-  the first one" know what you mean.
 - Split view: move, add a pane and expand are buttons in each pane's toolbar, by its address. They were on a pill that
   opened over the panes' buttons from three dots on their edge, which are gone. Drag the move button onto another pane,
   or click it (or right-click the toolbar) for the same moves in a menu. A narrow pane has only the menu, and a very
@@ -76,7 +63,6 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
-- Gemini on high effort could stop mid-answer, as its thinking used up the room for the answer.
 - The note after you clear your tabs says which keys bring them back, Cmd/Ctrl+Z. With Zen Tidy Tabs there was
   nothing where they go.
 - Zia Settings: a click on "Install count" or "Welcome tour" in the side list lights it, not the section above; and in
