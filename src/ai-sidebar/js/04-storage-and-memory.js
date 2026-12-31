@@ -22,6 +22,28 @@
         console.warn("[Zia] AI sidebar: save chats", e);
       }
     };
+    // (one with no time on it is kept)
+    const CHAT_KEPT = 7 * 864e5;
+    const kept = (list) => {
+      if (!deletesOldChats()) {
+        return list;
+      }
+      const since = deletingSince();
+      return list.filter((c) => !(Date.now() - Math.max(c.ts, since) > CHAT_KEPT));
+    };
+    // One change at a time, each reading the file again first, so two at once don't undo each other. fn gives back the new list, or
+    // null for no change
+    let chain = Promise.resolve();
+    const changeChats = (fn) => {
+      const run = chain.then(async () => {
+        const list = fn(await read(FC, []));
+        if (list) {
+          await writeChats(kept(list));
+        }
+      });
+      chain = run.catch(() => {});
+      return run;
+    };
     return {
       skills: () => skills,
       models: () => models,
@@ -38,32 +60,32 @@
           console.warn("[Zia] AI sidebar: save models", e);
         }
       },
-      chats: () => read(FC, []),
-      async upsert(c) {
-        // re-read first so two windows saving at once don't clobber each other
-        const cur = await read(FC, []);
-        const i = cur.findIndex((x) => x.id === c.id);
-        if (i >= 0) {
-          cur[i] = c;
-        } else {
-          cur.unshift(c);
-        }
-        cur.sort((a, b) => b.ts - a.ts);
-        cur.length = Math.min(cur.length, 200);
-        await writeChats(cur);
-      },
-      async rename(id, title) {
-        const cur = await read(FC, []);
-        const c = cur.find((x) => x.id === id);
-        if (c) {
+      chats: async () => kept(await read(FC, [])),
+      upsert: (c) =>
+        changeChats((cur) => {
+          const i = cur.findIndex((x) => x.id === c.id);
+          if (i >= 0) {
+            cur[i] = c;
+          } else {
+            cur.unshift(c);
+          }
+          cur.sort((a, b) => b.ts - a.ts);
+          cur.length = Math.min(cur.length, 200);
+          return cur;
+        }),
+      rename: (id, title) =>
+        changeChats((cur) => {
+          const c = cur.find((x) => x.id === id);
+          if (!c) {
+            return null;
+          }
           c.title = title;
-          await writeChats(cur);
-        }
-      },
-      async remove(id) {
-        await writeChats((await read(FC, [])).filter((x) => x.id !== id));
-      },
-      clear: () => writeChats([]),
+          return cur;
+        }),
+      remove: (id) => changeChats((cur) => cur.filter((x) => x.id !== id)),
+      clear: () => changeChats(() => []),
+      // takes the chats that have had their week off the disk
+      sweep: () => changeChats((cur) => (kept(cur).length < cur.length ? cur : null)),
       async saveSkills(list) {
         skills = list;
         try {

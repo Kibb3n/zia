@@ -192,7 +192,7 @@ Press **Cmd/Ctrl+E**, or the button in the address bar, and an AI sidebar opens 
 
 For a question that isn't about a page, type it in the address bar and pick **Chat**. The chat opens in a tab of its own and searches the web, with its sources under each answer. The **Web** button turns searching off for that chat. It uses the sidebar's models, history, Skills and memory. Behind it are your space's gradient and grain, a little lighter in light mode and a little darker in dark mode; **Chat tab background** keeps them one or the other, or plain.
 
-Your chats, the sidebar's too, are in the Library under **Chats**. Search them by name, site or anything said in them, and right-click one to rename or delete it.
+Your chats, the sidebar's too, are in the Library under **Chats**. Search them by name, site or anything said in them, and right-click one to rename or delete it. A chat is deleted a week after its last message; turn off **Delete chats after a week** to keep them.
 
 <details>
 <summary>Setting it up</summary>
@@ -330,6 +330,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | Memory | Off |
 | Remember pages | On |
 | Chat history | On |
+| Delete chats after a week | On |
 | **Apple Intelligence** (macOS) | — |
 | Runs through | Automatic (best) |
 | Open AFM Server for me | Off |

@@ -276,6 +276,17 @@
     }
   })();
   const keepHistory = () => !IS_PRIVATE && bool("history", pref("savehistory", "true") !== "false");
+  // a saved chat goes a week after its last message, unless you keep them
+  const deletesOldChats = () => bool("deleteoldchats", true);
+  // when that began here: chats from before it get their week from then, so there's time to turn it off
+  const deletingSince = () => {
+    let since = Number(pref("deletingsince", ""));
+    if (!since) {
+      since = Date.now();
+      setPref("deletingsince", since);
+    }
+    return since;
+  };
   // Search provider settings. Google and DuckDuckGo need no API key; configured providers are
   // tried as fallbacks when an endpoint is unavailable or rate-limited.
   const searchEngine = () =>

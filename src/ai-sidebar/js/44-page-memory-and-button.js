@@ -343,6 +343,10 @@
     console.warn("[Zia] AI sidebar: url bar button", e);
   }
 
+  // chats that have had their week: now, and each hour, as a window can stay open for days
+  store.sweep();
+  const sweepTimer = setInterval(() => store.sweep(), 36e5);
+
   gBrowser.tabs.forEach(mountIfLoaded); // chats already open in tabs, when the sidebar is turned back on
   window.ziaAiSidebar = {
     toggle,
@@ -369,6 +373,7 @@
       if (btnTimer) {
         clearInterval(btnTimer);
       }
+      clearInterval(sweepTimer);
       backWatch.disconnect();
       memLeave();
       urlBtn?.remove();

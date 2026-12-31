@@ -24398,6 +24398,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "mod.dia-sidebar.memory": ["Memory", "What you tell it about yourself, and pages you spend time on. Kept on this computer."],
     "mod.dia-sidebar.memorypages": ["Remember pages", "Ones you spend time on. Never banking, health, email, sign-in pages or private windows."],
     "mod.dia-sidebar.history": ["Chat history", "Kept on this computer."],
+    "mod.dia-sidebar.deleteoldchats": ["Delete chats after a week", "Counted from a chat's last message. They can't be brought back. Off: the latest 200 are kept."],
     "mod.dia-sidebar.rerunsetup": ["Setup guide", "Runs it again and removes the models you added. It asks first."],
     "mod.dia-sidebar.appleengine": ["Runs through", "Automatic: macOS 27's own, or else AFM Server."],
     "mod.dia-sidebar.openafm": ["Open AFM Server for me", "When it's needed and isn't running. Better: add it to your login items, so it's always there."],

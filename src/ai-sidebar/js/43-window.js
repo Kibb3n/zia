@@ -201,6 +201,9 @@
         if (data === PREF + "memory" || data === PREF + "memorypages") {
           memWatch();
         }
+        if (data === PREF + "deleteoldchats") {
+          store.sweep();
+        }
       } catch (e) {
         console.warn("[Zia] AI sidebar: settings", e);
       }

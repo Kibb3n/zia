@@ -1364,6 +1364,21 @@
   },
   {
     "type": "checkbox",
+    "label": "Delete chats a week after their last message (they can't be brought back; off: the latest 200 are kept)",
+    "property": "mod.dia-sidebar.deleteoldchats",
+    "since": "2.132.0",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "checkbox",
     "label": "Run the setup guide again (removes the models you added; it asks first)",
     "property": "mod.dia-sidebar.rerunsetup",
     "defaultValue": false,

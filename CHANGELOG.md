@@ -14,6 +14,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- AI sidebar: saved chats are deleted a week after their last message. Those from before this update get a
+  week from when it's installed. "Delete chats after a week" in Settings turns that off, and then the
+  latest 200 are kept, as before.
 - "This site", under the address bar's list, asks the AI sidebar what you typed about the page you're on. The
   sidebar opens beside the page, and the page always goes with the question. It searched the web for pages
   of that site before. With the AI sidebar off, it isn't there.
