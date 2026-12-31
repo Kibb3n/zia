@@ -18,6 +18,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- Split view: what opens from the three dots on a pane's edge (expand, take out of the split, add a pane, drag) looks
+  like the buttons beside a glance, and opens below the panes' toolbars. It was a solid pill in the space's colour, over
+  the buttons there.
 - A new chat in a tab has Zen's logo above the message box, black or white to suit, in place of
   "What would you like to know?".
 - The AI sidebar shows the model you're using as an icon at its top, not its name. Clicking it opens the same

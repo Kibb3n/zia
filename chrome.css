@@ -6552,6 +6552,84 @@ findbar {
   }
 }
 
+/* What the handle opens (expand, take out of the split, add a pane, drag): Zen's is a solid pill in
+   the space's colour, over the panes' toolbars and the buttons at their ends. Zia's is the one beside
+   a glance (20-glance.css), the hover cards' colour with round buttons in it, just below the toolbars.
+   (Solid with Glass on too: it's a pop-up window, whose blur doesn't see the page) */
+.zen-split-view-actions:not(#zia-none) {
+  margin: 4px 14px 22px !important;
+  padding: 4px !important;
+  gap: 2px !important;
+  background: var(--zia-tab-card-bg) !important;
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.3) !important;
+  color: rgb(255, 255, 255) !important;
+
+  :root[zia-light] & {
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 6px 16px rgba(0, 0, 0, 0.14) !important;
+    color: rgb(28, 28, 32) !important;
+  }
+
+  @media -moz-pref("zia.glass") {
+    box-shadow: var(--zia-glass-edge-lit), 0 6px 16px rgba(0, 0, 0, 0.3) !important;
+  }
+
+  & toolbarbutton {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 6px !important;
+    border-radius: 50% !important;
+    corner-shape: round !important;
+    transition: background-color 0.06s linear, scale 0.2s var(--zia-spring) !important;
+
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
+    }
+
+    &:hover:active {
+      scale: 0.92;
+    }
+
+    /* (faded as a whole: overlapping strokes showed brighter) */
+    & > .toolbarbutton-icon {
+      width: 16px !important;
+      height: 16px !important;
+      fill-opacity: 1 !important;
+      opacity: 0.85;
+    }
+
+    &:hover > .toolbarbutton-icon {
+      opacity: 1;
+    }
+  }
+
+  & > .zen-split-view-actions-expand {
+    list-style-image: url("chrome://sine/content/zia/icons/ui/arrows-diagonal.svg") !important;
+  }
+
+  & > .zen-split-view-actions-remove {
+    list-style-image: url("chrome://sine/content/zia/icons/ui/x.svg") !important;
+  }
+
+  & > .zen-split-view-actions-add {
+    list-style-image: url("chrome://sine/content/zia/icons/ui/plus.svg") !important;
+  }
+
+  & > .zen-split-view-actions-rearrange {
+    list-style-image: url("chrome://sine/content/zia/icons/ui/arrows-move.svg") !important;
+  }
+}
+
+:root:not([zia-urlbar-position="bottom"]):has(.zia-pane-bar) #zen-split-view-actions {
+  margin-top: calc(var(--zia-toolbar-height) + 8px) !important;
+}
+
+/* the dots lit while it's open */
+.zen-split-view-dots[zen-split-actions] {
+  opacity: 0.8 !important;
+}
+
 .zia-pane-bar[window-buttons] {
   padding-inline-end: var(--zia-split-buttons-width) !important;
 }
