@@ -6,6 +6,12 @@ Every release of Zia, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- What's new shows once after this update, with everything since 2.123.0: easels, the shorter address bar
+  list, chats in a tab, Memory, picture-in-picture by two fingers and the rest, each with a picture. "What's
+  new" in Zia Settings shows it again.
+
 ### Changed
 
 - Zen's messages have lost their exclamation marks everywhere, in every language: its notes, dialogs, menus
