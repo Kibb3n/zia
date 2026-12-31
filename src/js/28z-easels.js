@@ -245,8 +245,8 @@
     }
     return new Promise((resolve) => picker.open((answer) => resolve(answer === Ci.nsIFilePicker.returnCancel ? null : picker.file.path)));
   }
-  async function saveEaselFile(ids, name) {
-    const path = await pickEaselFile("Export Easel", "modeSave", name);
+  async function saveEaselFile(ids, name, title = "Export Easel") {
+    const path = await pickEaselFile(title, "modeSave", name);
     if (!path) {
       return;
     }
@@ -254,7 +254,7 @@
       await IOUtils.writeUTF8(path, await easelStore().pack(ids), { tmpPath: `${path}.tmp` });
     } catch (err) {
       console.error("[Zia] Couldn't export the easel:", err);
-      Services.prompt.alert(window, "Export Easel", "The file couldn't be written. Nothing was exported.");
+      Services.prompt.alert(window, title, "The file couldn't be written. Nothing was saved.");
     }
   }
   async function backUpEasels() {
@@ -263,7 +263,7 @@
     if (ids.length) {
       const today = new Date();
       const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-      await saveEaselFile(ids, `Easels ${day}`);
+      await saveEaselFile(ids, `Easels ${day}`, "Back Up All Easels");
     }
   }
   // `file` is one dropped on an easel; without it, one's asked for

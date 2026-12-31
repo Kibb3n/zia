@@ -25,6 +25,11 @@
     );
   }
 
+  function shotFailed(err) {
+    console.error("[Zia] Couldn't put the screenshot on an easel:", err);
+    Services.prompt.alert(window, "Take Screenshot", "The screenshot couldn't be put on the easel.");
+  }
+
   // A selection
   function takeEaselShot(browser, { region, page, at }) {
     if (!easelsOn()) {
@@ -43,8 +48,8 @@
         tool.exit(browser);
         await sendShot(id, blob, item);
       } catch (err) {
-        console.error("[Zia] Couldn't put the screenshot on an easel:", err);
         tool.exit(browser);
+        shotFailed(err);
       }
     });
   }
@@ -87,7 +92,7 @@
           preview.close();
           await sendShot(id, blob, item);
         } catch (err) {
-          console.error("[Zia] Couldn't put the screenshot on an easel:", err);
+          shotFailed(err);
         }
       });
     });

@@ -498,6 +498,8 @@ button {
   transition: opacity 0.12s;
 
   & .site {
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
     width: 16px;
     height: 16px;
     margin-inline-end: 2px;
@@ -1077,7 +1079,7 @@ button {
   outline: none;
 }
 .ask {
-  width: 450px;
+  width: 470px;
   max-width: calc(100vw - 40px);
   padding: 38px 28px 28px 38px;
   border: 0;
@@ -1138,9 +1140,12 @@ button {
 }
 .ask-buttons {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 34px;
+  white-space: nowrap;
 
   & button {
     display: flex;

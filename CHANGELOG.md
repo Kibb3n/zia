@@ -100,6 +100,11 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Easels: a picture copied off an easel and pasted keeps its size. It came back as a new picture, at its full size.
+- Easels say when something doesn't work: a picture that can't be added (HEIC, or a damaged one), an image that can't be
+  exported or copied, and a screenshot that can't be put on an easel. Nothing used to happen.
+- Easels: the globe on a capture whose site has no icon can be seen on its dark bar, and "Make it Live" and "Don't ask
+  again" each fit on a line. The window for Back Up All Easels says so, not "Export Easel".
 - Easels: Esc in the box for a link's address could close the whole browser.
 - Easels: the Bold stroke width has a thick line for its icon, where it had a letter B. The orange is called Orange, not
   Pink. A picked text's outline meets its corners, the list of shortcuts has no blue ring round it, the opacity slider

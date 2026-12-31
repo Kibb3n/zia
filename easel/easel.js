@@ -2385,6 +2385,7 @@ function ask({ title, text = "", after = "", field = null, tick = "", confirm, r
 // ---------- Pictures and links
 async function addPictures(files, at = middleOfView()) {
   const added = [];
+  let failed = 0;
   for (const file of files) {
     if (!file.type.startsWith("image/")) {
       continue;
@@ -2396,11 +2397,16 @@ async function addPictures(files, at = middleOfView()) {
       added.push({ id: store.newId(), type: "image", file: name, w, h, x: at.x - w / 2 + shift, y: at.y - h / 2 + shift });
     } catch (err) {
       console.error("[Zia] Couldn't add a picture to the easel:", err);
+      failed++;
     }
   }
   if (added.length) {
     change(() => easel.items.push(...added));
     pick(added.at(-1).id);
+  }
+  if (failed) {
+    const what = failed > 1 ? `${failed} pictures` : "That picture";
+    Services.prompt.alert(browserWindow(), "Add Picture", `${what} couldn't be added. An easel takes PNG, JPEG, GIF, WebP, AVIF and SVG pictures.`);
   }
 }
 
@@ -2521,7 +2527,15 @@ async function readPage(url) {
 
 // ---------- Copying and pasting
 const clipboard = Cc["@mozilla.org/widget/clipboard;1"].getService(Ci.nsIClipboard);
-const clipboardTurn = () => clipboard.getNativeClipboardSequenceNumber?.(Ci.nsIClipboard.kGlobalClipboard) ?? null;
+// (what's on it now, whose `valid` goes once something else is copied. Firefox's count of what was
+// copied is gone, and without it a copied picture came back as a new one, at its full size)
+const clipboardNow = () => {
+  try {
+    return clipboard.getDataSnapshotSync(["text/plain", "image/png"], Ci.nsIClipboard.kGlobalClipboard);
+  } catch (err) {
+    return null;
+  }
+};
 
 function copyPicked(data) {
   const items = pickedItems();
@@ -2530,7 +2544,7 @@ function copyPicked(data) {
   }
   const item = items[0];
   const text = items.map((one) => one.text || one.url).filter(Boolean).join("\n") || easel.title;
-  store.clipboard = { from: easel.id, items: structuredClone(items), text, turn: null };
+  store.clipboard = { from: easel.id, items: structuredClone(items), text, now: null };
   data.setData("text/plain", text);
   // (for other apps too, once the browser has put it there)
   const note = store.clipboard;
@@ -2547,7 +2561,7 @@ function copyPicked(data) {
         console.error("[Zia] Couldn't copy the picture:", err);
       }
     }
-    note.turn = clipboardTurn();
+    note.now = clipboardNow();
   }, 50);
   return true;
 }
@@ -2573,7 +2587,7 @@ document.addEventListener("paste", (event) => {
 async function paste(files, text, at) {
   const own = store.clipboard;
   // Still what was copied off an easel, if nothing has been copied since
-  if (own && (own.turn === null ? own.text === text : own.turn === clipboardTurn())) {
+  if (own && (own.now ? own.now.valid : own.text === text)) {
     const items = retie(regroup(await store.bring(own.items, own.from, easel.id)), own.items);
     const box = around(items);
     // by the ones it's a copy of, or from another easel, in the middle
@@ -3160,14 +3174,24 @@ async function picture(pickBox, mostWide, clear = false) {
 }
 
 async function exportImage(clear = false) {
-  await save();
-  const blob = await picture((bounds) => bounds, 8000, clear);
-  browserWindow().ZiaEasels.saveImage(blob, easel.title);
+  try {
+    await save();
+    const blob = await picture((bounds) => bounds, 8000, clear);
+    await browserWindow().ZiaEasels.saveImage(blob, easel.title);
+  } catch (err) {
+    console.error("[Zia] Couldn't export the easel's picture:", err);
+    Services.prompt.alert(browserWindow(), "Export as Image", "The picture couldn't be saved. Nothing was exported.");
+  }
 }
 async function copyImage() {
-  await save();
-  const blob = await picture((bounds) => bounds, 4000);
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  try {
+    await save();
+    const blob = await picture((bounds) => bounds, 4000);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  } catch (err) {
+    console.error("[Zia] Couldn't copy the easel's picture:", err);
+    Services.prompt.alert(browserWindow(), "Copy as Image", "The picture couldn't be copied.");
+  }
 }
 
 // What a cover shows: everything on the easel, in the middle with a little room round it (its name
