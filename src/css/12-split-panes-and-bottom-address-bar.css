@@ -64,6 +64,11 @@
       background-color: var(--zia-split-backdrop) !important;
       border-radius: var(--zia-card-radius) var(--zia-card-radius) 0 0;
     }
+
+    /* (over the panes, so not see-through) */
+    &[zia-light] #zen-appcontent-navbar-wrapper:is([zen-has-hover], [has-popup-menu], [zen-compact-mode-active]) #PersonalToolbar {
+      background-color: rgb(226, 226, 232) !important;
+    }
   }
 
   /* The toolbar's empty strip still sat, unseen, over the top of each

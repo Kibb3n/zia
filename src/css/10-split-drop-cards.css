@@ -205,6 +205,16 @@
       &.deck-selected {
         outline: 1.5px solid rgba(255, 255, 255, 0.4) !important;
         outline-offset: 0 !important;
+
+        :root[zia-light] & {
+          outline-color: rgba(0, 0, 0, 0.35) !important;
+        }
+
+        /* (Zen marks it too, with a line in its accent colour inside the pane, which ran behind
+           the pane's toolbar: one mark, not one and a half) */
+        &::after {
+          border-color: transparent !important;
+        }
       }
     }
   }

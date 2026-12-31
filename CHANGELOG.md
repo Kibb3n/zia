@@ -59,6 +59,9 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Split view in light mode: the panes lie on a slightly darker shade of the window, as in dark mode, not in a black
+  frame, and the outline round the one you're in shows.
+- Split view: the pane you're in had a second outline inside its own, in the accent colour and cut off at its toolbar.
 - A keyword search's chip in the address bar (type an engine's keyword, or pick Bookmarks or Tabs) had its name off to
   one side and up against the icon. It goes round the icon and the name now, both straight above the ones in the list,
   and its x to leave the search is back.

@@ -229,9 +229,15 @@
   }
 }
 
+/* The tray split panes lie on is a little darker than the window, in a light one too: near-black, it was
+   a hard black frame round them there, and hid the three dots on their edges */
+:root[zia-light] {
+  --zia-split-backdrop: rgba(0, 0, 0, 0.1);
+}
+
 /* Transparent pages show the window through, so split view mustn't lay an opaque tray under them */
 @media -moz-pref("browser.tabs.allow_transparent_browser") {
-  :root {
+  :root:root {
     --zia-split-backdrop: transparent;
   }
 }
@@ -6002,6 +6008,16 @@ zen-workspace arrowscrollbox::part(scrollbox) {
       &.deck-selected {
         outline: 1.5px solid rgba(255, 255, 255, 0.4) !important;
         outline-offset: 0 !important;
+
+        :root[zia-light] & {
+          outline-color: rgba(0, 0, 0, 0.35) !important;
+        }
+
+        /* (Zen marks it too, with a line in its accent colour inside the pane, which ran behind
+           the pane's toolbar: one mark, not one and a half) */
+        &::after {
+          border-color: transparent !important;
+        }
       }
     }
   }
@@ -6395,6 +6411,11 @@ findbar {
       z-index: 5;
       background-color: var(--zia-split-backdrop) !important;
       border-radius: var(--zia-card-radius) var(--zia-card-radius) 0 0;
+    }
+
+    /* (over the panes, so not see-through) */
+    &[zia-light] #zen-appcontent-navbar-wrapper:is([zen-has-hover], [has-popup-menu], [zen-compact-mode-active]) #PersonalToolbar {
+      background-color: rgb(226, 226, 232) !important;
     }
   }
 
