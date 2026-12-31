@@ -79,6 +79,10 @@ Every release of Zia, newest first. The format follows
   names ran into its own. The same goes for a split's tabs.
 - With Glass on, the menus in the AI sidebar and in a chat in a tab are glass too, with the chat blurred behind
   them: the +, / and @ menus, the tab and link picker, the model menu and the one with your chat history.
+- With Glass on, glass bends what's behind it at its edges, as Apple's does, and it's frosted little by little from there
+  to the middle. That's the address bar's list, the AI sidebar's message box and menus, Zia Settings, messages, the find
+  bar, tab and folder cards, the compact sidebar, notes in the corner, split cards and an easel's tools. Where Firefox
+  draws without the graphics card it stays plain frosted glass, and so does the glass of a tab you drag.
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
   "Thinking" and "Searching the web". With Ultra off the icons stay as they were.

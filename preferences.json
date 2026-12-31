@@ -43,7 +43,7 @@
   },
   {
     "type": "checkbox",
-    "label": "Glass: essentials, cards and buttons edged as macOS Tahoe's glass; Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through (off: Zia's fine shine)",
+    "label": "Glass: essentials, cards and buttons edged as macOS Tahoe's glass; Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges (off: Zia's fine shine)",
     "property": "zia.glass",
     "defaultValue": false
   },

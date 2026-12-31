@@ -567,6 +567,9 @@
     safely("watchAiSidebar", watchAiSidebar);
     safely("watchEasels", watchEasels);
     safely("watchLiquidGlass", watchLiquidGlass);
+    safely("watchGlassLens", watchGlassLens);
+    // (an easel's own page asks for its own: easel/easel.js)
+    window.ziaGlassLens = (win) => safely("easel glass", () => watchGlassLens(win));
     safely("fixSettingsConditions", fixSettingsConditions);
     safely("watchInstallCount", watchInstallCount);
 

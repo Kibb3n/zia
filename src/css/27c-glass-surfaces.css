@@ -9,8 +9,8 @@
   /* (solid while the page shows a video, as the compact sidebar: 16-compact-mode) */
   :root:not([zia-video]):not(#zia-none) {
     & #zia-settings .zia-set-card {
-      background: color-mix(in srgb, var(--zia-tab-card-bg) 74%, transparent);
-      backdrop-filter: blur(32px) saturate(1.6);
+      background: color-mix(in srgb, var(--zia-tab-card-bg) calc(74% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(32px) saturate(1.6));
     }
 
     /* (its smaller words were made for a plain card: stronger over a page's colours, and a
@@ -20,21 +20,21 @@
     }
 
     &[zia-light] #zia-settings .zia-set-card {
-      background: color-mix(in srgb, var(--zia-tab-card-bg) 86%, transparent);
+      background: color-mix(in srgb, var(--zia-tab-card-bg) calc(86% - var(--zia-lens-clear, 0) * 1%), transparent);
     }
 
     & :is(.zen-glance-sidebar-container, #zia-color-pick .zia-color-pick-bar, #zia-color-pick .zia-color-pick-loupe) {
-      background-color: color-mix(in srgb, var(--zia-tab-card-bg) 68%, transparent);
-      backdrop-filter: blur(24px) saturate(1.6);
+      background-color: color-mix(in srgb, var(--zia-tab-card-bg) calc(68% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
     }
 
     /* (darker than the others: big, over a page that may be white, with quiet words on it) */
     & .zia-split-zone {
-      background: rgba(31, 31, 31, 0.76);
-      backdrop-filter: blur(24px) saturate(1.6);
+      background: rgba(31, 31, 31, calc(0.76 - var(--zia-lens-clear, 0) * 0.01));
+      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
 
       &[active] {
-        background: rgba(23, 44, 52, 0.8);
+        background: rgba(23, 44, 52, calc(0.8 - var(--zia-lens-clear, 0) * 0.01));
       }
 
       &:not([active]) .zia-split-zone-label {
@@ -48,8 +48,8 @@
     }
 
     & :is(#window-modal-dialog, .content-prompt-dialog) .dialogBox {
-      background-color: light-dark(rgba(255, 255, 255, 0.78), rgba(28, 28, 28, 0.74)) !important;
-      backdrop-filter: blur(32px) saturate(1.6) !important;
+      background-color: light-dark(rgba(255, 255, 255, calc(0.78 - var(--zia-lens-clear, 0) * 0.01)), rgba(28, 28, 28, calc(0.74 - var(--zia-lens-clear, 0) * 0.01))) !important;
+      backdrop-filter: var(--zia-lens, blur(32px) saturate(1.6)) !important;
     }
 
     /* the page behind one a layer Firefox composites itself, so the blur sees it, only while

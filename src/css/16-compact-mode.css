@@ -401,7 +401,7 @@
   :root[zen-compact-mode="true"]:not([zia-video]) {
     & .zen-toolbar-background {
       background: transparent !important;
-      backdrop-filter: blur(28px) saturate(1.6) !important;
+      backdrop-filter: var(--zia-lens, blur(28px) saturate(1.6)) !important;
 
       &::after {
         opacity: calc(var(--zen-background-opacity, 1) * 0.78) !important;

@@ -1192,8 +1192,8 @@ button {
   .panel {
     --glass-top: rgba(255, 255, 255, 0.29);
     --glass-side: rgba(255, 255, 255, 0.14);
-    background: color-mix(in srgb, var(--tool-bar) 70%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
+    background: color-mix(in srgb, var(--tool-bar) calc(70% - var(--zia-lens-clear, 0) * 1%), transparent);
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
     box-shadow:
       inset 0 1px 0.5px -0.5px var(--glass-top),
       inset 0 -1px 0.5px -0.5px var(--glass-top),

@@ -29,8 +29,8 @@ findbar {
   padding: 0 3px 0 12px !important;
   display: flex;
   align-items: center;
-  background: rgba(38, 38, 38, 0.78) !important;
-  backdrop-filter: blur(18px) saturate(1.4);
+  background: rgba(38, 38, 38, calc(0.78 - var(--zia-lens-clear, 0) * 0.01)) !important;
+  backdrop-filter: var(--zia-lens, blur(18px) saturate(1.4));
   border: none !important;
   border-radius: var(--zia-pill);
   /* Zia's glass edge, its sides a faint light line rather than dark ones,
@@ -199,7 +199,7 @@ findbar {
 /* Light mode (a light space, or no space colour in light mode): a pale
    frosted bar with dark ink, as the sidebar and the page are */
 :root[zia-light] findbar {
-  background: rgba(248, 248, 250, 0.82) !important;
+  background: rgba(248, 248, 250, calc(0.82 - var(--zia-lens-clear, 0) * 0.01)) !important;
   box-shadow: var(--zia-glass-edge-soft-light), 0 10px 30px rgba(0, 0, 0, 0.16);
   color: rgba(28, 28, 32, 0.92) !important;
   color-scheme: light;

@@ -173,8 +173,8 @@
    while it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
 @media -moz-pref("zia.urlbar.pop-up-blur") {
   :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
-    background: color-mix(in srgb, var(--zia-toast-bg) 78%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(1.6) !important;
+    background: color-mix(in srgb, var(--zia-toast-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
   :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {

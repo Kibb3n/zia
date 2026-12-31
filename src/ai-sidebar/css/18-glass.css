@@ -9,8 +9,8 @@
       /* (quiet words, and the row you're on, stronger: they were made for a plain card) */
       --mute: color-mix(in srgb, var(--fg) 66%, transparent);
       --soft: color-mix(in srgb, var(--fg) 9%, transparent);
-      background: color-mix(in srgb, var(--pop) 68%, transparent);
-      backdrop-filter: blur(24px) saturate(1.6);
+      background: color-mix(in srgb, var(--pop) calc(68% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
       box-shadow: var(--zia-glass-edge-lit), 0 14px 38px rgba(0, 0, 0, 0.28);
       /* (no border, even a clear one: the rim's inner light would start inside it. Its pixel goes to the padding) */
       border: 0;
@@ -32,8 +32,8 @@
       inset: -1px;
       z-index: -1;
       border-radius: inherit;
-      background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) 72%, transparent);
-      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) calc(72% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(14px));
       pointer-events: none;
     }
   }

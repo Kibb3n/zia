@@ -4985,8 +4985,8 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
    sidebar (16-compact-mode) */
 @media -moz-pref("zia.cards.blur") {
   :root:not([zia-video]) :is(#zia-tab-card, #zia-folder-card, #zia-tip-card) {
-    background-color: color-mix(in srgb, var(--zia-tab-card-bg) 76%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(1.6) !important;
+    background-color: color-mix(in srgb, var(--zia-tab-card-bg) calc(76% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
   /* the page behind a card blurs too (the compositing trick from Floaty UI), only while
@@ -5017,7 +5017,7 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
   /* see-through too: the blur setting's background overrode the tint, leaving it grey */
   @media -moz-pref("zia.cards.blur") {
     :root:not([zia-video]) #zia-folder-card[zia-folder-color]:not([zia-folder-color="white"]) {
-      background-color: color-mix(in srgb, var(--zia-folder-card-bg) 76%, transparent) !important;
+      background-color: color-mix(in srgb, var(--zia-folder-card-bg) calc(76% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
     }
   }
 }
@@ -6281,8 +6281,8 @@ findbar {
   padding: 0 3px 0 12px !important;
   display: flex;
   align-items: center;
-  background: rgba(38, 38, 38, 0.78) !important;
-  backdrop-filter: blur(18px) saturate(1.4);
+  background: rgba(38, 38, 38, calc(0.78 - var(--zia-lens-clear, 0) * 0.01)) !important;
+  backdrop-filter: var(--zia-lens, blur(18px) saturate(1.4));
   border: none !important;
   border-radius: var(--zia-pill);
   /* Zia's glass edge, its sides a faint light line rather than dark ones,
@@ -6451,7 +6451,7 @@ findbar {
 /* Light mode (a light space, or no space colour in light mode): a pale
    frosted bar with dark ink, as the sidebar and the page are */
 :root[zia-light] findbar {
-  background: rgba(248, 248, 250, 0.82) !important;
+  background: rgba(248, 248, 250, calc(0.82 - var(--zia-lens-clear, 0) * 0.01)) !important;
   box-shadow: var(--zia-glass-edge-soft-light), 0 10px 30px rgba(0, 0, 0, 0.16);
   color: rgba(28, 28, 32, 0.92) !important;
   color-scheme: light;
@@ -8072,7 +8072,7 @@ findbar {
   :root[zen-compact-mode="true"]:not([zia-video]) {
     & .zen-toolbar-background {
       background: transparent !important;
-      backdrop-filter: blur(28px) saturate(1.6) !important;
+      backdrop-filter: var(--zia-lens, blur(28px) saturate(1.6)) !important;
 
       &::after {
         opacity: calc(var(--zen-background-opacity, 1) * 0.78) !important;
@@ -8491,8 +8491,8 @@ zen-folder .tab-reset-button {
   /* (the floating bar too while nothing's listed under it yet: never "extended"
      then, it was drawn solid) */
   :root:not(#zia-none):not(#zia-none-2):not([zia-video]) #urlbar#urlbar:is([breakout-extend], [zen-floating-urlbar="true"]):not([zia-classic]) > .urlbar-background {
-    background: color-mix(in srgb, var(--zia-urlbar-open-bg) 78%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(1.6) !important;
+    background: color-mix(in srgb, var(--zia-urlbar-open-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
   /* ...but solid in the sidebar when it's in the toolbar's colour and that's dark over a
@@ -9885,8 +9885,8 @@ zen-folder .tab-reset-button {
 
 @media -moz-pref("zia.cards.blur") {
   :root[zia-swipe-arrow]:not([zia-video]) #zia-swipe {
-    background: color-mix(in srgb, var(--zia-tab-card-bg) 76%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
+    background: color-mix(in srgb, var(--zia-tab-card-bg) calc(76% - var(--zia-lens-clear, 0) * 1%), transparent);
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
   }
 
   /* (the page under it as a layer Firefox composites itself, so the blur sees it, while
@@ -11893,8 +11893,8 @@ zen-workspace-creation {
    while it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
 @media -moz-pref("zia.urlbar.pop-up-blur") {
   :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
-    background: color-mix(in srgb, var(--zia-toast-bg) 78%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(1.6) !important;
+    background: color-mix(in srgb, var(--zia-toast-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
   :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {
@@ -12403,8 +12403,8 @@ button[part~="dialog-button"][default]::after {
   /* (solid while the page shows a video, as the compact sidebar: 16-compact-mode) */
   :root:not([zia-video]):not(#zia-none) {
     & #zia-settings .zia-set-card {
-      background: color-mix(in srgb, var(--zia-tab-card-bg) 74%, transparent);
-      backdrop-filter: blur(32px) saturate(1.6);
+      background: color-mix(in srgb, var(--zia-tab-card-bg) calc(74% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(32px) saturate(1.6));
     }
 
     /* (its smaller words were made for a plain card: stronger over a page's colours, and a
@@ -12414,21 +12414,21 @@ button[part~="dialog-button"][default]::after {
     }
 
     &[zia-light] #zia-settings .zia-set-card {
-      background: color-mix(in srgb, var(--zia-tab-card-bg) 86%, transparent);
+      background: color-mix(in srgb, var(--zia-tab-card-bg) calc(86% - var(--zia-lens-clear, 0) * 1%), transparent);
     }
 
     & :is(.zen-glance-sidebar-container, #zia-color-pick .zia-color-pick-bar, #zia-color-pick .zia-color-pick-loupe) {
-      background-color: color-mix(in srgb, var(--zia-tab-card-bg) 68%, transparent);
-      backdrop-filter: blur(24px) saturate(1.6);
+      background-color: color-mix(in srgb, var(--zia-tab-card-bg) calc(68% - var(--zia-lens-clear, 0) * 1%), transparent);
+      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
     }
 
     /* (darker than the others: big, over a page that may be white, with quiet words on it) */
     & .zia-split-zone {
-      background: rgba(31, 31, 31, 0.76);
-      backdrop-filter: blur(24px) saturate(1.6);
+      background: rgba(31, 31, 31, calc(0.76 - var(--zia-lens-clear, 0) * 0.01));
+      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
 
       &[active] {
-        background: rgba(23, 44, 52, 0.8);
+        background: rgba(23, 44, 52, calc(0.8 - var(--zia-lens-clear, 0) * 0.01));
       }
 
       &:not([active]) .zia-split-zone-label {
@@ -12442,8 +12442,8 @@ button[part~="dialog-button"][default]::after {
     }
 
     & :is(#window-modal-dialog, .content-prompt-dialog) .dialogBox {
-      background-color: light-dark(rgba(255, 255, 255, 0.78), rgba(28, 28, 28, 0.74)) !important;
-      backdrop-filter: blur(32px) saturate(1.6) !important;
+      background-color: light-dark(rgba(255, 255, 255, calc(0.78 - var(--zia-lens-clear, 0) * 0.01)), rgba(28, 28, 28, calc(0.74 - var(--zia-lens-clear, 0) * 0.01))) !important;
+      backdrop-filter: var(--zia-lens, blur(32px) saturate(1.6)) !important;
     }
 
     /* the page behind one a layer Firefox composites itself, so the blur sees it, only while

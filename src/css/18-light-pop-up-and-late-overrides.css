@@ -252,8 +252,8 @@
   /* (the floating bar too while nothing's listed under it yet: never "extended"
      then, it was drawn solid) */
   :root:not(#zia-none):not(#zia-none-2):not([zia-video]) #urlbar#urlbar:is([breakout-extend], [zen-floating-urlbar="true"]):not([zia-classic]) > .urlbar-background {
-    background: color-mix(in srgb, var(--zia-urlbar-open-bg) 78%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(1.6) !important;
+    background: color-mix(in srgb, var(--zia-urlbar-open-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
+    backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
   /* ...but solid in the sidebar when it's in the toolbar's colour and that's dark over a

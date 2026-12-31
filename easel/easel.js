@@ -3268,6 +3268,10 @@ async function start() {
   store.open.set(easel.id, page);
   Services.obs.addObserver(watcher, EASEL_CHANGED);
   followWindow();
+  // (with Glass on, the tools bend the canvas at their edges: src/js/28ma-glass-lens.js)
+  if (!still) {
+    browserWindow().ziaGlassLens?.(window);
+  }
   window.addEventListener("pagehide", () => {
     colors?.disconnect();
     dropLives();

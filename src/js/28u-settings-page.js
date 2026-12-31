@@ -81,7 +81,7 @@
     "zia.tabs.favicon-glow": ["Site-tinted glow", "The selected tab's glow and sound bars take the site's colours."],
     "zia.tabs.dim-asleep": ["Dim asleep tabs", "Also essentials and folders."],
     "zia.tabs.no-pin-slash": ["Hide pinned-tab slash", "In a pinned tab that's moved off its page. Its icon still takes it back."],
-    "zia.glass": ["Glass", "Essentials, cards and buttons edged like macOS Tahoe's glass, and Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through. Off: Zia's fine shine."],
+    "zia.glass": ["Glass", "Essentials, cards and buttons edged like macOS Tahoe's glass, and Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges. Off: Zia's fine shine."],
     "zia.glass.blur-over-video": ["Blur over video", "See-through surfaces keep blurring a video behind them. The video comes out duller, and HDR video loses its HDR."],
     "zia.page.rounding": ["Zia page corners", "Off: Zen's."],
     "zia.page.edge-to-edge": ["Edge-to-edge page", "No gap or rounded corners around the page."],
