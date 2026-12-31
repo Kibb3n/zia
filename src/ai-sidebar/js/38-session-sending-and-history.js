@@ -339,6 +339,13 @@
       panel.append(sheetEl);
       return sheetEl;
     }
+    // (asked as the Library asks, before anything goes for good)
+    function sureToDelete(title, text, button = "Delete") {
+      const { prompt } = Services;
+      const at = Services.wm.getMostRecentWindow("navigator:browser") || window;
+      const buttons = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_CANCEL;
+      return prompt.confirmEx(at, title, text, buttons, button, null, null, null, {}) === 0;
+    }
     async function openHistory() {
       const q = h("input", { type: "text", placeholder: "Search chats" });
       const listEl = h("div", { className: "zia-ai-sheet-body" });
@@ -367,6 +374,9 @@
               title: "Delete chat",
               onclick: (e) => {
                 e.stopPropagation();
+                if (!sureToDelete("Delete Chat", `Delete “${c.title || "Chat"}”? It can't be brought back.`)) {
+                  return;
+                }
                 chats = chats.filter((x) => x.id !== c.id);
                 store.remove(c.id);
                 paint();
@@ -406,6 +416,9 @@
               className: "zia-ai-mini",
               textContent: "Clear all history",
               onclick: () => {
+                if (!sureToDelete("Clear All History", "Delete every saved chat? They can't be brought back.", "Delete All")) {
+                  return;
+                }
                 chats = [];
                 store.clear();
                 paint();
@@ -468,6 +481,9 @@
                     title: "Delete",
                     onclick: (e) => {
                       e.stopPropagation();
+                      if (!sureToDelete("Delete Skill", `Delete “${s.name}”? It can't be brought back.`)) {
+                        return;
+                      }
                       store.saveSkills(store.skills().filter((x) => x.id !== s.id)).then(paint);
                     },
                   },

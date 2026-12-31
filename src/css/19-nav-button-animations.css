@@ -245,6 +245,24 @@
   }
 }
 
+/* A bookmarks folder's menu, from the bookmarks bar: the corners, padding and edge of every
+   other menu (Firefox draws this kind itself, with a grey line round it) */
+:root:not(#zia-none) :is(#PersonalToolbar, #nav-bar) menupopup[placespopup="true"] {
+  --panel-border-color: transparent !important;
+  --panel-border-radius: 12px !important;
+  --panel-padding: 4px !important;
+
+  &::part(content) {
+    border-color: transparent !important;
+    border-radius: 12px !important;
+    padding: 4px !important;
+  }
+
+  & > :is(menuitem, menu) {
+    border-radius: 8px !important;
+  }
+}
+
 /* Firefox's own reload/stop animation would play over Zia's. */
 #stop-reload-button .toolbarbutton-animatable-box {
   display: none !important;

@@ -46,7 +46,7 @@
     {
       name: "copy",
       icon: "card-paperclip",
-      label: "Copy link",
+      label: "Copy Link",
       run: (tab) => copyLink(tab),
       hidden: (tab) => tabCardKind(tab) !== "web",
       keepsCard: true,

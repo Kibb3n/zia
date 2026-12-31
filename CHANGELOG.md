@@ -34,6 +34,7 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- The AI sidebar asks before it deletes a chat, a skill or a model, or clears all your chat history, as the Library does.
 - Taking a tab to another space is easier. Drag it down to the spaces' icons: the nearest one lights up, and letting go
   moves the tab there and opens it. Wait a moment over an icon instead and its space opens with the tab still in your
   hand, to put where you like. Esc takes it back. Splits, folders and several tabs at once go the same way.
@@ -94,6 +95,10 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- AI sidebar: the Effort slider's empty part is no longer bright white in the dark, "Nothing yet…" notes line up with
+  what's around them, and the lines under Memory and Apple Intelligence aren't cut off.
+- A bookmarks folder's menu, on the bookmarks bar, has the same corners and edge as every other menu.
+- Change Icon's menu and the hover card's Copy Link are capitalised as the items beside them are.
 - Dropping a tab near the sidebar's edge no longer sends you on to another space half a second later, without the tab.
   Held there, it goes on one space rather than through them all, and not at all if that's where you picked it up.
 - A tab dragged below the last one stays in view at the foot of the list. It vanished there.

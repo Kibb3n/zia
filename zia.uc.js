@@ -12723,7 +12723,7 @@
     {
       name: "copy",
       icon: "card-paperclip",
-      label: "Copy link",
+      label: "Copy Link",
       run: (tab) => copyLink(tab),
       hidden: (tab) => tabCardKind(tab) !== "web",
       keepsCard: true,
@@ -18588,18 +18588,18 @@
       separator.className = "zia-ext-icon-separator";
       const item = document.createXULElement("menu");
       item.className = "zia-ext-icon-menu";
-      item.setAttribute("label", "Change icon");
+      item.setAttribute("label", "Change Icon");
       const popup = document.createXULElement("menupopup");
       const note = menuItem("This extension changes its own icon");
       note.setAttribute("disabled", "true");
       note.className = "zia-ext-icon-note";
       const noteSeparator = document.createXULElement("menuseparator");
       const upload = menuItem("Choose an SVG…");
-      const choose = menuItem("Pick from Zia's icons…");
+      const choose = menuItem("Pick from Zia's Icons…");
       const keepSeparator = document.createXULElement("menuseparator");
-      const keep = menuItem("Keep the SVG's own colours");
+      const keep = menuItem("Keep the SVG's Own Colors");
       keep.setAttribute("type", "checkbox");
-      const reset = menuItem("Reset to the original icon");
+      const reset = menuItem("Reset to the Original Icon");
       popup.append(note, noteSeparator, upload, choose, keepSeparator, keep, reset);
       item.append(popup);
       menu.append(separator, item);
@@ -18720,14 +18720,14 @@
       }
       const item = document.createXULElement("menu");
       item.className = "zia-own-icon-menu";
-      item.setAttribute("label", "Change icon");
+      item.setAttribute("label", "Change Icon");
       const popup = document.createXULElement("menupopup");
       const upload = menuItem("Choose an SVG…");
-      const choose = menuItem("Pick from Zia's icons…");
+      const choose = menuItem("Pick from Zia's Icons…");
       const keepSeparator = document.createXULElement("menuseparator");
-      const keep = menuItem("Keep the SVG's own colours");
+      const keep = menuItem("Keep the SVG's Own Colors");
       keep.setAttribute("type", "checkbox");
-      const remove = menuItem("Remove icon");
+      const remove = menuItem("Remove Icon");
       popup.append(upload, choose, keepSeparator, keep, remove);
       item.append(popup);
       zens.before(item);

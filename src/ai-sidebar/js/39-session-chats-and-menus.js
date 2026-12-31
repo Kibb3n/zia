@@ -249,9 +249,9 @@
             ? "Not used in private windows"
             : memoryOn()
               ? memChat
-                ? "What it remembers about you and pages you've read"
+                ? "About you, and pages you've read"
                 : "Paused in this chat"
-              : "Off. Have it remember you and what you've read",
+              : "Off. Turn it on here",
           () => openMemory()
         )
       );

@@ -387,7 +387,7 @@
             h("div", {
               className: "zia-ai-row-sub",
               textContent: m.builtin && !m.pcc
-                ? `${m.model} · address and key are under Apple Intelligence in Zia's settings`
+                ? `${m.model} · set up in Zia's settings`
                 : modelSub(m),
             })
           ),
@@ -413,6 +413,9 @@
                     title: "Delete",
                     onclick: (e) => {
                       e.stopPropagation();
+                      if (!sureToDelete("Delete Model", `Delete “${m.name}”? If it has an API key, that goes too.`)) {
+                        return;
+                      }
                       if (pref("activemodel", defaultModelId()) === m.id) {
                         setPref("activemodel", HAS_APPLE ? "apple" : "");
                       }
