@@ -17,6 +17,10 @@
     box-shadow: 0 14px 38px rgba(0, 0, 0, 0.28);
     animation: zia-ai-in 0.2s var(--ease) both;
   }
+  /* (over the button that jumps to the latest, which showed on top of the menu) */
+  .zia-ai-composer:has(> .zia-ai-menu) {
+    z-index: 4;
+  }
   .zia-ai-menu-sep {
     font-size: 11px;
     color: var(--mute);

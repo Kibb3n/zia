@@ -72,6 +72,8 @@ Every release of Zia, newest first. The format follows
   in the corner and in messages have the glass's rim. "Glass edges" in Settings is now "Glass".
 - With Glass on, a tab you drag is glass as well: the tabs it passes over are blurred behind it, where their
   names ran into its own. The same goes for a split's tabs.
+- With Glass on, the menus in the AI sidebar and in a chat in a tab are glass too, with the chat blurred behind
+  them: the +, / and @ menus, the tab and link picker, the model menu and the one with your chat history.
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
   "Thinking" and "Searching the web". With Ultra off the icons stay as they were.
@@ -108,6 +110,7 @@ Every release of Zia, newest first. The format follows
   colours, too faint to read, until it was in place.
 - With the sidebar collapsed to icons, New Tab's + is in line with the tabs' icons. It sat a little to their right.
 - Zia's list in Sine's settings keeps its search and its rounded cards if one of the settings can't be read.
+- AI sidebar and chats in a tab: the button that jumps to the latest message no longer shows on top of an open menu.
 - AI sidebar: the camera button took a picture of the top of the page, however far down you were. It takes what you see.
 - Gemini on high effort could stop mid-answer, as its thinking used up the room for the answer.
 - The note after you clear your tabs says which keys bring them back, Cmd/Ctrl+Z. With Zen Tidy Tabs there was

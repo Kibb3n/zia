@@ -2316,6 +2316,10 @@
     box-shadow: 0 14px 38px rgba(0, 0, 0, 0.28);
     animation: zia-ai-in 0.2s var(--ease) both;
   }
+  /* (over the button that jumps to the latest, which showed on top of the menu) */
+  .zia-ai-composer:has(> .zia-ai-menu) {
+    z-index: 4;
+  }
   .zia-ai-menu-sep {
     font-size: 11px;
     color: var(--mute);
@@ -4300,5 +4304,45 @@
   }
   .zia-ai-dropzone {
     inset: 12px;
+  }
+}
+/* ---------- With Glass on (zia.glass), the menus are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
+   menus, the tab and link picker, and the two at the top. Each is its own colour let through a little, with the chat behind it
+   blurred, and the glass's rim in place of an outline. The rim and its light and dark come from src/css/27-liquid-glass.css. (No need
+   to go solid over a video, as the cards over a page do: what's behind these is the chat) ---------- */
+@media -moz-pref("zia.glass") {
+  :is(#zia-ai-dock, .zia-ai-full) {
+    .zia-ai-menu,
+    .zia-ai-hmenu {
+      /* (quiet words, and the row you're on, stronger: they were made for a plain card) */
+      --mute: color-mix(in srgb, var(--fg) 66%, transparent);
+      --soft: color-mix(in srgb, var(--fg) 9%, transparent);
+      background: color-mix(in srgb, var(--pop) 68%, transparent);
+      backdrop-filter: blur(24px) saturate(1.6);
+      box-shadow: var(--zia-glass-edge-lit), 0 14px 38px rgba(0, 0, 0, 0.28);
+      /* (no border, even a clear one: the rim's inner light would start inside it. Its pixel goes to the padding) */
+      border: 0;
+      padding: 6px;
+    }
+    .zia-ai-picker {
+      padding: 9px 9px 7px;
+    }
+    /* The message box blurs what's behind it, and a menu inside something that does can only blur that far, not the chat. So the
+       box's own colour and blur go on a layer under what's in it, and the menus beside that */
+    .zia-ai-composer {
+      isolation: isolate;
+      background: none;
+      backdrop-filter: none;
+    }
+    .zia-ai-composer::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      z-index: -1;
+      border-radius: inherit;
+      background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) 72%, transparent);
+      backdrop-filter: blur(14px);
+      pointer-events: none;
+    }
   }
 }
