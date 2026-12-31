@@ -5751,6 +5751,37 @@ zen-workspace arrowscrollbox::part(scrollbox) {
   }
 }
 
+/* A card closing fades and sinks on a time of its own. Zen takes it away once all its transitions
+   are done, and with the springs above that left an empty space well after it had faded. An open
+   one folds to its closed height as it goes */
+#zen-media-controls-toolbar .zen-media-card:is([zen-removing], [zen-hiding]):not(#zia-none) {
+  height: var(--zia-media-card-height) !important;
+  transition:
+    translate 0.28s var(--zia-media-ease),
+    opacity 0.22s ease-out,
+    filter 0.28s var(--zia-media-ease),
+    height 0.28s var(--zia-media-ease) !important;
+}
+
+/* With the last card going, its space closes along with it: the tabs had jumped down once it was
+   all over. (The 4px is the buttons' row coming nearer the list once the player's hidden,
+   06-folders-and-sidebar.css, so nothing moves then) */
+#zen-media-controls-toolbar:not([hidden], :has(.zen-media-card:not([hidden], [zen-removing], [zen-hiding]))) {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin-block-end: -4px !important;
+  transition:
+    height 0.28s var(--zia-media-ease),
+    margin-block-end 0.28s var(--zia-media-ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #zen-media-controls-toolbar:not([hidden], :has(.zen-media-card:not([hidden], [zen-removing], [zen-hiding]))),
+  #zen-media-controls-toolbar .zen-media-card:is([zen-removing], [zen-hiding]):not(#zia-none) {
+    transition: none !important;
+  }
+}
+
 /* not while the front card fades away: the one behind showed almost empty until it took its place */
 #zen-media-controls-toolbar:not(:hover):has(.zen-media-card[stacked-behind]):not(:has(.zen-media-card:not([stacked-behind]):is([zen-hiding], [zen-removing]))) .zen-media-card[stacked-behind] {
   mask: linear-gradient(
