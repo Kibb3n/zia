@@ -1,8 +1,7 @@
   // ---------- The pop-up's foot and Chat row, as in Dia's command bar
-  // Unless "Longer pop-up list" is on, the list ends in a bar of its own: + (Zen's menu of new
-  // things), a few buttons for what you're doing (footActions), and one that says what
-  // Return will do with the row picked. What's typed can start a chat too, in a tab of its own (the
-  // AI sidebar's, 28w-ai-sidebar.js), from the last row, or with the keys it shows; the row that searches for it has keys too. The look is in 18b-simple-pop-up.css.
+  // Unless "Longer pop-up list" is on, the list ends in a bar of its own: a few buttons
+  // for what you're doing (footActions), and one that says what Return will do with the row picked.
+  // What's typed can start a chat too, in a tab of its own (the AI sidebar's, 28w-ai-sidebar.js), from the last row, or with the keys it shows; the row that searches for it has keys too. The look is in 18b-simple-pop-up.css.
   // Used elsewhere: watchPopUpFoot, registerChatRow, popUpFoot.
   const CHAT_ICON = "chrome://sine/content/zia/icons/chat.svg";
   const POP_MAC = Services.appinfo.OS === "Darwin";
@@ -200,16 +199,6 @@
     const make = (tag, className, props = {}) => Object.assign(document.createElementNS(XHTML_NS, tag), { className, ...props });
     const foot = make("div", "zia-pop-foot");
 
-    const add = make("button", "zia-pop-add", { title: "New…" });
-    add.setAttribute("aria-label", "New…");
-    add.addEventListener("click", (event) => {
-      const at = add.getBoundingClientRect();
-      const x = window.mozInnerScreenX + at.left;
-      const y = window.mozInnerScreenY + at.bottom + 6;
-      closePopUp();
-      document.getElementById("zenCreateNewPopup")?.openPopupAtScreen(x, y, false, event);
-    });
-
     const chips = make("div", "zia-pop-chips");
     const go = make("button", "zia-pop-go");
     go.append(make("span", ""), make("span", "zia-pop-return"));
@@ -222,10 +211,8 @@
       }
     });
 
-    foot.append(add, chips, go);
-    for (const button of [add, go]) {
-      button.tabIndex = -1;
-    }
+    foot.append(chips, go);
+    go.tabIndex = -1;
     // (a press on the foot leaves the typing where it is: losing it closes the pop-up)
     foot.addEventListener("mousedown", (event) => event.preventDefault());
 

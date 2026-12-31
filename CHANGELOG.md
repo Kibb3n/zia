@@ -17,6 +17,7 @@ Every release of Zia, newest first. The format follows
 - In the Library, Chats' and Easels' icons move when you click them, as the other sections' do: three
   dots type in the chat bubble, and the easel's scribble is drawn over again.
 - The line under a long tab list sits a little lower, nearer the buttons at the sidebar's foot.
+- The bar under the address bar's list no longer has a +. The sidebar's + has the same menu.
 
 ## [2.130.0] — 2026-12-30
 

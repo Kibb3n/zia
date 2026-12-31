@@ -186,15 +186,6 @@
       font-weight: var(--zia-tab-weight);
     }
 
-    & .zia-pop-add {
-      flex: none;
-      width: 32px;
-      background: url("chrome://sine/content/zia/icons/ui/plus.svg") center / 16px no-repeat;
-      -moz-context-properties: fill, fill-opacity;
-      fill: currentColor;
-      fill-opacity: 0.7;
-    }
-
     /* (one that doesn't fit goes whole, onto a line that isn't seen) */
     & .zia-pop-chips {
       display: flex;
@@ -241,11 +232,8 @@
       stroke: currentColor;
     }
 
-    & :is(.zia-pop-add, .zia-pop-chip):hover {
-      background-color: color-mix(in srgb, currentColor 8%, transparent);
-    }
-
     & .zia-pop-chip:hover {
+      background-color: color-mix(in srgb, currentColor 8%, transparent);
       color: inherit;
     }
 
