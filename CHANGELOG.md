@@ -100,6 +100,10 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Easels: Esc in the box for a link's address could close the whole browser.
+- Easels: the Bold stroke width has a thick line for its icon, where it had a letter B. The orange is called Orange, not
+  Pink. A picked text's outline meets its corners, the list of shortcuts has no blue ring round it, the opacity slider
+  is drawn as Zia's others are, and a title's + Aa − buttons match the rest of the tools.
 - Zia's settings: what you type in the search can be read in a light space. It was white on light grey.
 - Zia's settings: each setting is under the one it goes with ("See-through pop-up" was under "Search suggestions", and
   "Folder colour on hover only" under "Springy folders"), ones that do nothing with their main setting off are hidden,

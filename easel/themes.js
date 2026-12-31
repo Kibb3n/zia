@@ -18,7 +18,7 @@ export const THEMES = {
 // over the space's colour: [in a dark space, in a light one]
 export const SHADES = {
   lighter: { label: "Lighter", veil: ["rgba(255, 255, 255, 0.1)", "rgba(255, 255, 255, 0.5)"] },
-  same: { label: "As the space", veil: ["transparent", "transparent"] },
+  same: { label: "Same", veil: ["transparent", "transparent"] },
   darker: { label: "Darker", veil: ["rgba(0, 0, 0, 0.28)", "rgba(0, 0, 0, 0.08)"] },
   deepest: { label: "Darkest", veil: ["rgba(0, 0, 0, 0.55)", "rgba(0, 0, 0, 0.2)"] },
 };

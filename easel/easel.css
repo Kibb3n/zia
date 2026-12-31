@@ -9,9 +9,6 @@
   --base: rgb(28, 28, 32);
   --ink: rgb(255, 255, 255);
   --pick: #7fb8d6;
-  --panel: rgb(0, 0, 0);
-  --panel-ink: rgb(255, 255, 255);
-  --panel-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.35);
   --card: rgb(0, 0, 0);
   --card-line: #686a6b;
   --card-ink: #d8d8d8;
@@ -33,9 +30,6 @@
   --base: rgb(255, 255, 255);
   --ink: rgb(0, 0, 0);
   --pick: #62b5d8;
-  --panel: rgb(255, 255, 255);
-  --panel-ink: rgb(90, 90, 96);
-  --panel-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 14px rgba(0, 0, 0, 0.14);
   --card: rgb(255, 255, 255);
   --card-line: rgba(0, 0, 0, 0.12);
   --card-ink: rgb(40, 40, 44);
@@ -531,8 +525,12 @@ button {
   outline: 2px solid var(--pick);
   pointer-events: none;
 
-  &:is(.text, .link, .capture) {
+  &:is(.link, .capture) {
     border-radius: 10px;
+  }
+  /* (one line of it is so low that round corners left the handles behind) */
+  &.text {
+    border-radius: 3px;
   }
   &.one {
     outline-width: 1px;
@@ -677,9 +675,9 @@ button {
   width: 36px;
   padding: 7px 0;
   border-radius: 18px;
-  color: var(--panel-ink);
-  background: var(--panel);
-  box-shadow: var(--panel-shadow);
+  color: var(--tool-ink);
+  background: var(--tool-bar);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--tool-ink) 16%, transparent), 0 4px 14px rgba(0, 0, 0, 0.22);
   pointer-events: auto;
 
   &::after {
@@ -688,7 +686,7 @@ button {
     top: 38px;
     right: -5px;
     border: 5px solid transparent;
-    border-inline-start-color: var(--panel);
+    border-inline-start-color: var(--tool-bar);
     border-inline-end: 0;
   }
   & button {
@@ -967,8 +965,41 @@ button {
 .slide input {
   display: block;
   width: 100%;
+  height: 18px;
   margin: 0;
-  accent-color: var(--tool-picked);
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  /* (as the AI sidebar's Effort: the browser's own had a grey knob, and in the dark a white track) */
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tool-ink) 16%, transparent);
+  }
+  &::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--tool-picked);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.14),
+      0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 2px var(--pick),
+      0 1px 3px rgba(0, 0, 0, 0.3);
+  }
 }
 .themes {
   display: grid;
@@ -1041,6 +1072,10 @@ button {
 }
 
 /* ---------- questions */
+/* (with nothing in it to focus, as in the list of shortcuts, the box itself is, and had a ring) */
+.ask:focus-visible {
+  outline: none;
+}
 .ask {
   width: 450px;
   max-width: calc(100vw - 40px);

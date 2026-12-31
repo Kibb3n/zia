@@ -48,8 +48,9 @@ const PALETTES = {
     lightBlue: "#55A2BD", darkBlue: "#3139FB", purple: "#A6729D",
   },
 };
+// (Arc's pink is an orange: named as it looks)
 const COLOR_NAMES = {
-  black: "Black", white: "White", gray: "Gray", pink: "Pink", red: "Red", yellow: "Yellow", lightGreen: "Light green",
+  black: "Black", white: "White", gray: "Gray", pink: "Orange", red: "Red", yellow: "Yellow", lightGreen: "Light green",
   darkGreen: "Dark green", lightBlue: "Light blue", darkBlue: "Dark blue", purple: "Purple",
 };
 const FIRST_COLOR = { rectangle: "lightGreen", ellipse: "red", diamond: "yellow", arrow: "lightBlue", line: "black", freehand: "black", note: "yellow" };
@@ -2290,6 +2291,21 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+// Esc, taken before the browser has it: closing a dialog that was opened over a text being
+// written, as Link's is, the browser's own Esc brought the whole of it down. (Not while an input
+// method is composing, whose Esc it is.) Gives back what stops it.
+function onEscape(leave) {
+  const taken = (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      leave();
+    }
+  };
+  window.addEventListener("keydown", taken, true);
+  return () => window.removeEventListener("keydown", taken, true);
+}
+
 // ---------- A question over the easel, as Arc asks before a capture goes live. Its answer is null,
 // what's in its field, or whether its box is ticked.
 function ask({ title, text = "", after = "", field = null, tick = "", confirm, ribbon = "", icon: picture = "" }) {
@@ -2340,11 +2356,13 @@ function ask({ title, text = "", after = "", field = null, tick = "", confirm, r
     row.append(button("Cancel", "esc", "", () => null), button(confirm, "↩", "primary", yes));
     dialog.append(row);
     const end = (answer) => {
+      noEscape();
       dialog.remove();
       placeLives();
       scroller.focus({ preventScroll: true });
       resolve(answer);
     };
+    const noEscape = onEscape(() => end(null));
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       end(null);
@@ -2929,7 +2947,9 @@ function showKeys() {
   }
   dialog.append(heading, columns);
   dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+  const noEscape = onEscape(() => dialog.close());
   dialog.addEventListener("close", () => {
+    noEscape();
     dialog.remove();
     placeLives();
     scroller.focus({ preventScroll: true });

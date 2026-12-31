@@ -108,7 +108,7 @@ export function styleRows({ keys, value, paint, count, grouped, typing, crops })
     if (key === "color" || key === "fill") {
       rows.push(colorRow(key, value(key), paint));
     } else if (key === "format") {
-      const bold = act("bold", "Bold");
+      const bold = act("bold", "Bold", "boldText");
       bold.setAttribute("aria-pressed", !!value(key));
       rows.push(row("Format", "choices", bold, ...(typing ? [act("link", "Link", "chain")] : [])));
     } else if (key === "opacity") {
@@ -167,7 +167,7 @@ export function lookRows({ look, space, palette, gridSnap, isFirst }) {
     return el("label", "check", {}, el("input", "", { type: "checkbox", "data-look": name, ...(on ? { checked: "" } : {}) }), words);
   };
   const first = el("button", "first-look", { "data-act": "firstLook" });
-  first.textContent = isFirst ? "New easels look like this" : "Use for New Easels";
+  first.textContent = isFirst ? "New easels look like this" : "Use for new easels";
   first.disabled = isFirst;
   return [
     row("Theme", "themes", ...themes),
