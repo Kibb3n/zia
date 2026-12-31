@@ -291,10 +291,13 @@
     return !!getProviderAuth(providerKey).apiKey;
   }
 
-  // The AI sidebar's own list, as it is right now
+  // The AI sidebar's own list, as it is right now. A saved model since removed there counts as
+  // the one it's using (12b-for-the-rest-of-zia.js), so it's shown as that, not by its id.
   function sidebarModels() {
-    const models = window.ziaAiSidebar?.modelChoices?.() || [];
-    return [{ value: "active", label: "Same as the sidebar" }, ...models];
+    const models = window.ziaAiSidebar?.modelChoices?.();
+    const saved = getPref(SIDEBAR_MODEL_PREF, "active");
+    const gone = models && saved && !models.some((model) => model.value === saved);
+    return [{ value: gone ? saved : "active", label: "Same as the sidebar" }, ...(models || [])];
   }
 
   async function getProviderModels(providerKey) {
