@@ -1,0 +1,95 @@
+:is(#zia-ai-dock, .zia-ai-full) {
+  /* The light round the message box while there are words in it, and round the pill that says what the assistant is doing
+     (27b-glow.js): a ring in the colours of the page's icon, or of the sites being looked at, out of focus. Only
+     outside (the mask leaves out the inside, round corners and all), so the words stay clear. In the sidebar there's only as much room
+     as there is beside the box */
+  .zia-ai-halo {
+    --reach: 14px;
+    --round: 26px;
+    --lit: 1;
+    position: absolute;
+    inset: calc(-1px - var(--reach));
+    padding: var(--reach);
+    border-radius: calc(var(--round) + var(--reach));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .zia-ai-halo[hidden] {
+    display: none;
+  }
+  .zia-ai-halo.zia-ai-lit {
+    opacity: var(--lit);
+  }
+  /* (words left in the box while you're elsewhere don't keep it lit) */
+  .zia-ai-composer:not(:focus-within) > .zia-ai-halo {
+    opacity: 0;
+  }
+  /* (on a pale window colour reads as a shadow well before it does as light) */
+  :root[zia-light] & .zia-ai-halo {
+    --lit: 0.5;
+  }
+  .zia-ai-halo > div {
+    position: absolute;
+    inset: var(--reach);
+    filter: blur(6px);
+    animation: zia-ai-halo 3.6s ease-in-out infinite alternate;
+  }
+  .zia-ai-ring {
+    position: absolute;
+    inset: -1px;
+    padding: 7px;
+    border-radius: var(--round);
+    overflow: hidden;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .zia-ai-ring > i {
+    --ring-stops:
+      color-mix(in srgb, var(--accent) 65%, white) 0deg, var(--accent) 90deg, color-mix(in srgb, var(--accent) 65%, black) 180deg,
+      var(--accent) 270deg, color-mix(in srgb, var(--accent) 65%, white) 360deg;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 200%;
+    aspect-ratio: 1;
+    background: conic-gradient(var(--ring-stops));
+    transform: translate(-50%, -50%);
+    animation: zia-ai-ring-turn 7s linear infinite;
+  }
+  /* an icon with no colour (GitHub's, say): the text's own, light or dark */
+  .zia-ai-ring > i.zia-ai-ring-grey {
+    --ring-stops:
+      var(--fg) 0deg, color-mix(in srgb, var(--fg) 35%, transparent) 120deg, color-mix(in srgb, var(--fg) 80%, transparent) 200deg,
+      color-mix(in srgb, var(--fg) 30%, transparent) 290deg, var(--fg) 360deg;
+  }
+  :root:-moz-window-inactive & .zia-ai-composer > .zia-ai-halo :is(div, i) {
+    animation-play-state: paused;
+  }
+  .zia-ai-flow-pill > .zia-ai-halo {
+    --round: 18px;
+    inset: calc(-1 * var(--reach));
+  }
+}
+@keyframes zia-ai-ring-turn {
+  from {
+    transform: translate(-50%, -50%);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+@keyframes zia-ai-halo {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0.95;
+  }
+}

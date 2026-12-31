@@ -10,7 +10,7 @@
       cardsEl,
       webBtnEl,
       composerEl,
-      ring = null, // round the message box, from the question being sent till its answer is finished
+      glow = null, // the light round it while there are words in it
       titleEl,
       modelBtnEl,
       sheetEl = null,
@@ -147,6 +147,7 @@
       if (!input) {
         return;
       }
+      syncGlow();
       const h0 = input.getBoundingClientRect().height;
       input.style.transition = "none";
       input.style.height = "auto";
@@ -166,6 +167,15 @@
       input.style.height = target + "px";
       input._settleAt = performance.now() + 220;
     };
+    const pageIcon = () => (full ? "" : src.image);
+    // (sent, the words are gone from the box, and the light with them: the pill has it next, 27-activity.js)
+    function syncGlow() {
+      const typed = !!input.value.trim();
+      if (typed) {
+        glow?.wear([pageIcon()]);
+      }
+      glow?.set(typed);
+    }
     let lastSendMode = "";
     function updateSend() {
       if (!sendBtn) {
@@ -200,7 +210,6 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
-      ring?.set(b, full ? "" : src.image);
       syncWebOrb();
     };
     const updateTitle = () => {

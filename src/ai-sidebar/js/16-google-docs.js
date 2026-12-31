@@ -189,6 +189,7 @@
       if (/json|text\/plain/i.test(ctype)) {
         return { ok: true, title: "", desc: "", text: body.slice(0, 60000) };
       }
+      noteIconLink(url, res.url, body);
       return { ok: true, ...readableFromHtml(body) };
     } finally {
       clearTimeout(timer);

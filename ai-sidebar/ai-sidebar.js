@@ -8211,6 +8211,7 @@
       if (/json|text\/plain/i.test(ctype)) {
         return { ok: true, title: "", desc: "", text: body.slice(0, 60000) };
       }
+      noteIconLink(url, res.url, body);
       return { ok: true, ...readableFromHtml(body) };
     } finally {
       clearTimeout(timer);
@@ -12431,8 +12432,9 @@
   // web" with the favicons of the pages it opens, or three dots while it thinks). A finished step settles into a muted
   // line ("Read 1 attachment"). Click the pill or the line to maximise the whole process (every step, every page it
   // opened, how long it took); click again to minimise it. Beside the words is the loading tab's orb (27c-orb.js), and then the icons
-  // of the pages found, as a tab's own icon takes the orb's place once it has loaded.
-  function makeFlow(block, before, atEnd) {
+  // of the pages found, as a tab's own icon takes the orb's place once it has loaded. Round it is the light the message box had while you
+  // typed (27b-glow.js), in the colours of the page you're on (pageIcon), or of the sites it's looking at.
+  function makeFlow(block, before, { atEnd = false, pageIcon = () => "" } = {}) {
     const t0 = Date.now();
     const root = h("div", { className: "zia-ai-flow zia-ai-live", hidden: true });
     const sumIco = h("span", { className: "zia-ai-sum-ico" });
@@ -12442,7 +12444,38 @@
     const sum = h("button", { className: "zia-ai-flow-sum", type: "button", hidden: true }, sumIco, sumText, chev);
     const list = h("div", { className: "zia-ai-flow-list" });
     const pill = h("button", { className: "zia-ai-flow-pill", type: "button", hidden: true });
+    const pillIn = h("span", { className: "zia-ai-pill-in" }); // (what's in it changes; the glow stays)
+    pill.append(pillIn);
     const pillTime = h("span", { className: "zia-ai-pill-time" });
+    const glow = makeGlow(pill);
+    // the sites it has looked at for this answer: the last few, also once it's thinking about what they said
+    const sites = (block._sites ||= []);
+    let glowTimer = 0;
+    const wearGlow = () => glow.wear(sites.length ? sites.slice(-4) : [pageIcon()]);
+    // it goes as it came: a copy of it fades where it was, over what takes its place
+    const leavePill = () => {
+      const at = pill.getBoundingClientRect();
+      if (!motionOK() || !at.width) {
+        return;
+      }
+      const ghost = pill.cloneNode(true),
+        down = at.top - root.getBoundingClientRect().top;
+      queueMicrotask(() => {
+        if (!pill.hidden || !root.parentNode) {
+          return;
+        } // only on to the next step
+        ghost.inert = true;
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.classList.remove("zia-ai-pill-pop");
+        ghost.style.cssText = `position: absolute; margin-top: ${down}px; pointer-events: none`;
+        root.before(ghost);
+        ghost.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.98)" }], {
+          duration: 220,
+          easing: "ease-out",
+          fill: "forwards",
+        }).onfinish = () => ghost.remove();
+      });
+    };
     root.append(sum, h("div", { className: "zia-ai-flow-body" }, list), pill);
     if (atEnd) {
       block.append(root);
@@ -12488,6 +12521,9 @@
     const paintPill = () => {
       const s = active;
       if (!s || s.state !== "active") {
+        if (!pill.hidden) {
+          leavePill();
+        }
         pill.hidden = true;
         dropOrb();
         pillKey = "";
@@ -12495,6 +12531,8 @@
         return;
       }
       pill.hidden = false;
+      wearGlow();
+      glow.set(true);
       const dots = s.quiet || s.dots;
       const favs = s.favs.slice(0, 3);
       const key = dots ? "dots" : (s.pillText || s.label) + "|" + favs.join("|") + "|" + (s.ico || "");
@@ -12515,12 +12553,12 @@
       if (favs.length && !dots) {
         dropOrb();
         const icons = favs.map((u) => h("img", { src: u, onerror: (e) => e.target.remove() }));
-        pill.replaceChildren(h("span", { className: "zia-ai-favs" }, ...icons), words, pillTime);
+        pillIn.replaceChildren(h("span", { className: "zia-ai-favs" }, ...icons), words, pillTime);
         return;
       }
       orb ||= makeOrb(orbState(s), 18);
       const mark = orb ? orb.el : dots ? null : icon(s.ico || "search");
-      pill.replaceChildren(...(mark ? [h("span", { className: "zia-ai-pill-ico" }, mark)] : []), words, pillTime);
+      pillIn.replaceChildren(...(mark ? [h("span", { className: "zia-ai-pill-ico" }, mark)] : []), words, pillTime);
       orb?.set(orbState(s));
     };
     // the muted line: what has been done so far
@@ -12594,6 +12632,8 @@
           }
           return s;
         },
+        // d.web: a page on the web, whose site the glow takes its colours from. "read" when it's opened from here, "named" when the
+        // model's own search only says it used it
         chip(d) {
           const src = d.icon || "page-icon:" + d.url;
           const c = h(
@@ -12607,6 +12647,26 @@
           s.favs.push(src);
           if (active === s) {
             paintPill();
+          }
+          if (d.web) {
+            siteIcon(d.url, d.web === "read").then((picture) => {
+              if (!picture) {
+                return;
+              }
+              if (!sites.includes(picture)) {
+                sites.push(picture);
+                clearTimeout(glowTimer);
+                glowTimer = setTimeout(wearGlow, 150); // (they come in together: one change of colour)
+              }
+              // its real icon where the grey globe was, with nothing else in the pill moving
+              s.favs = s.favs.map((f) => (f === src ? picture : f));
+              pillKey = pillKey.split(src).join(picture);
+              for (const img of [...c.querySelectorAll("img"), ...pillIn.querySelectorAll("img")]) {
+                if (img.getAttribute("src") === src) {
+                  img.src = picture;
+                }
+              }
+            });
           }
           return {
             done() {
@@ -12735,14 +12795,12 @@
     return api;
   }
 
-  // ---------- the ring round the message box while the assistant thinks and writes ----------
-  // The ring the open essential has, in the colours of the page's own icon, going round the box. It draws itself out of the send
-  // button both ways till its ends meet, and runs back into it once the answer is finished (06b-thinking-ring.css).
-  const RING_IN_MS = 750;
-  const RING_OUT_MS = 480;
-  const ringPalettes = new Map(); // icon -> its colours as gradient stops, "grey", or "" when it can't be read
+  // ---------- the light round the message box, and then round what the assistant is doing ----------
+  // A soft glow in the colours of the page's own icon, going slowly round: at the message box while there are words in it, and once
+  // they're sent at the pill that says what the assistant is doing (06b-glow.css). A box with nothing in it has nothing round it.
+  const iconPalettes = new Map(); // icon -> (a promise of) its colours, "grey", or "" when it can't be read
 
-  // The icon's colours where they are round its middle, as stops for a conic gradient: Instagram's yellow stays at the bottom left
+  // The icon's colours where they are round its middle ({ at: 0 to 1, n: how much of it there is, hsl }): Instagram's yellow stays at the bottom left
   // and its purple at the top right. Slices with no colour of their own are left to blend from the ones beside them.
   function readRingPalette(url) {
     return new Promise((resolve) => {
@@ -12792,17 +12850,15 @@
             .map((s, i) => ({ at: i / slices, n: s.n, hsl: s.n ? ringHsl(s.r / s.n, s.g / s.n, s.b / s.n) : null }))
             .filter((s) => s.n > (total / slices) * 0.15);
           // one colour all over would go round without seeming to move: a lighter and a deeper side to it
-          const plain = stops.every((s) => Math.abs(((s.hsl[0] - stops[0].hsl[0] + 540) % 360) - 180) < 20);
-          const list = plain
-            ? [0, 0.25, 0.5, 0.75].map((at, i) => {
-                const [hue, sat, light] = stops[0].hsl;
-                return { at, hsl: [hue + [0, 12, 0, -12][i], sat, light + [16, 0, -14, 0][i]] };
-              })
-            : stops;
-          const css = (s, turn = 0) =>
-            `hsl(${s.hsl[0].toFixed(0)} ${s.hsl[1].toFixed(0)}% ${s.hsl[2].toFixed(0)}%) ${((s.at + turn) * 360).toFixed(0)}deg`;
-          // (the last and the first again past each end, so it closes without a seam)
-          resolve([css(list.at(-1), -1), ...list.map((s) => css(s)), css(list[0], 1)].join(", "));
+          const plain = stops.every((s) => hueApart(s.hsl[0], stops[0].hsl[0]) < 20);
+          resolve(
+            plain
+              ? [0, 0.25, 0.5, 0.75].map((at, i) => {
+                  const [hue, sat, light] = stops[0].hsl;
+                  return { at, n: 4 - i, hsl: [hue + [0, 12, 0, -12][i], sat, light + [16, 0, -14, 0][i]] };
+                })
+              : stops
+          );
         } catch {
           resolve("");
         }
@@ -12810,7 +12866,7 @@
       img.src = url;
     });
   }
-  // hue in degrees, saturation and lightness in %, as bright as a thin ring needs to be
+  // hue in degrees, saturation and lightness in %, as bright as a glow needs to be
   function ringHsl(r, g, b) {
     const max = Math.max(r, g, b),
       min = Math.min(r, g, b),
@@ -12821,101 +12877,191 @@
     return [(hue * 60 + 360) % 360, Math.min(100, Math.max(70, s * 100)), Math.min(64, Math.max(52, l * 100))];
   }
 
-  // box: the message box; from: what the ring comes out of
-  function makeThinkingRing(box, from) {
-    // the ring, and the light it throws on what's round the box: the same ring again, thicker and out of focus
-    const el = h(
-      "div",
-      { className: "zia-ai-rings", hidden: true },
-      h("div", { className: "zia-ai-ring-glow" }, h("div", {}, h("div", { className: "zia-ai-ring" }, h("i")))),
-      h("div", { className: "zia-ai-ring" }, h("i"))
-    );
+  const hueApart = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+  function iconColours(url) {
+    if (!url) {
+      return Promise.resolve("");
+    }
+    if (iconPalettes.size > 90) {
+      iconPalettes.clear();
+    }
+    if (!iconPalettes.has(url)) {
+      iconPalettes.set(url, readRingPalette(url));
+    }
+    return iconPalettes.get(url);
+  }
+  // Those of one icon or several as a conic gradient's stops, "grey" when none has a colour, or "" when none could be read. One icon's go
+  // where they are in it; several share the round between them, with the two main colours of each
+  async function ringStops(urls) {
+    const read = await Promise.all(urls.map(iconColours));
+    const lists = read.filter((l) => Array.isArray(l));
+    if (!lists.length) {
+      return read.includes("grey") ? "grey" : "";
+    }
+    let list = lists[0];
+    if (lists.length > 1) {
+      const colours = lists.flatMap((l) => {
+        const [main, ...rest] = [...l].sort((a, b) => b.n - a.n);
+        const other = rest.find((s) => hueApart(s.hsl[0], main.hsl[0]) > 30);
+        return other ? [main, other] : [main];
+      });
+      // (each holds for half its share before it goes over into the next, or there would be more blend than colour)
+      list = colours.flatMap(({ hsl }, i) => [0.25, 0.75].map((part) => ({ hsl, at: (i + part) / colours.length })));
+    }
+    const css = (s, turn = 0) =>
+      `hsl(${s.hsl[0].toFixed(0)} ${s.hsl[1].toFixed(0)}% ${s.hsl[2].toFixed(0)}%) ${((s.at + turn) * 360).toFixed(0)}deg`;
+    // (the last and the first again past each end, so it closes without a seam)
+    return [css(list.at(-1), -1), ...list.map((s) => css(s)), css(list[0], 1)].join(", ");
+  }
+
+  // The icon of a site in the web results, as a small picture, or "". The browser only has icons of sites you've been to, and hands out a grey
+  // globe for the rest. mayAsk: the assistant is opening a page there itself, so the site can be asked for its icon as well (no cookies go
+  // with it, as none go with the page)
+  const siteIcons = new Map();
+  function iconPicture(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = () => resolve("");
+      img.onload = () => {
+        try {
+          const canvas = h("canvas", { width: 32, height: 32 });
+          canvas.getContext("2d").drawImage(img, 0, 0, 32, 32);
+          resolve(canvas.toDataURL());
+        } catch {
+          resolve("");
+        }
+      };
+      img.src = src;
+    });
+  }
+  let greyGlobe = null;
+  async function askSiteIcon(url, mayAsk) {
+    greyGlobe ||= iconPicture("page-icon:https://nowhere.invalid/");
+    const known = await iconPicture("page-icon:" + url);
+    if (known && known !== (await greyGlobe)) {
+      return known;
+    }
+    if (!mayAsk || !/^https?:/i.test(url)) {
+      return "";
+    }
+    const usual = await fetchIcon(new URL("/favicon.ico", url).href);
+    if (usual) {
+      return usual;
+    }
+    // not where it usually is: the page says where, once it has been read
+    const link = await Promise.race([iconLink(hostOf(url)).promise, new Promise((r) => setTimeout(r, 8000))]);
+    return link ? fetchIcon(link) : "";
+  }
+  async function fetchIcon(at) {
+    try {
+      const res = await fetch(at, { credentials: "omit", signal: AbortSignal.timeout(4000) });
+      const blob = res.ok ? await res.blob() : null;
+      if (!blob?.size || blob.size > 400000) {
+        return "";
+      }
+      const local = URL.createObjectURL(blob);
+      const picture = await iconPicture(local);
+      URL.revokeObjectURL(local);
+      return picture;
+    } catch {
+      return "";
+    }
+  }
+  // where a site's pages say its icon is (from the ones the assistant reads: 16-google-docs.js)
+  const iconLinks = new Map();
+  function iconLink(host) {
+    if (!iconLinks.has(host)) {
+      if (iconLinks.size > 200) {
+        iconLinks.clear();
+      }
+      iconLinks.set(host, Promise.withResolvers());
+    }
+    return iconLinks.get(host);
+  }
+  function noteIconLink(url, base, html) {
+    let at = "";
+    for (const [tag] of html.slice(0, 300000).matchAll(/<link\b[^>]*>/gi)) {
+      const value = (name) => {
+        const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+        return m ? m[1] || m[2] || m[3] || "" : "";
+      };
+      if (/^(?:shortcut )?icon$|^apple-touch-icon$/i.test(value("rel").trim())) {
+        try {
+          at = new URL(value("href").replace(/&amp;/g, "&"), base || url).href;
+        } catch {}
+        if (at.startsWith("https:")) {
+          break;
+        }
+        at = "";
+      }
+    }
+    iconLink(hostOf(url)).resolve(at);
+  }
+  function siteIcon(url, mayAsk) {
+    const key = hostOf(url) + (mayAsk ? "" : "|known");
+    if (siteIcons.size > 120) {
+      siteIcons.clear();
+    }
+    if (!siteIcons.has(key)) {
+      const asked = askSiteIcon(url, mayAsk);
+      siteIcons.set(key, asked);
+      asked.then((picture) => picture || siteIcons.delete(key)); // (none this time: it may answer the next)
+    }
+    return siteIcons.get(key);
+  }
+
+  // What the ring wears: the colours of these icons. New ones come up over the old
+  function makeRingPaint(ring) {
+    let key = null;
+    return async (urls) => {
+      const want = urls.filter(Boolean).join("|");
+      if (want === key) {
+        return;
+      }
+      key = want;
+      const stops = await ringStops(urls.filter(Boolean));
+      if (key !== want) {
+        return;
+      }
+      const layer = h("i", { className: stops === "grey" ? "zia-ai-ring-grey" : "" });
+      if (stops && stops !== "grey") {
+        layer.style.setProperty("--ring-stops", stops);
+      }
+      const old = [...ring.children];
+      ring.append(layer);
+      if (!motionOK() || !ring.getClientRects().length) {
+        old.forEach((o) => o.remove());
+        return;
+      }
+      layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in-out" }).onfinish = () =>
+        old.forEach((o) => o.remove());
+    };
+  }
+
+  // box: what it goes round. It's a ring of those colours, out of focus, and only what's outside the box shows
+  const GLOW_OUT_MS = 450;
+  function makeGlow(box) {
+    const ring = h("div", { className: "zia-ai-ring" }, h("i"));
+    const el = h("div", { className: "zia-ai-halo", hidden: true }, h("div", {}, ring));
     el.setAttribute("aria-hidden", "true");
     box.prepend(el);
     let on = false,
-      level = 0, // how much of the ring is drawn, 0 to 1
-      raf = 0,
-      iconUrl = null;
-    const draw = (v) => {
-      level = v;
-      el.style.setProperty("--ring-level", v.toFixed(4));
-      el.hidden = !on && v === 0;
-    };
-    // (frame by frame: a transition of the property needs it registered with @property, which a mod's sheets can't count on. It
-    // always starts from where the ring is, so one stopped half drawn runs back from there)
-    const run = () => {
-      cancelAnimationFrame(raf);
-      const start = level,
-        to = on ? 1 : 0,
-        ms = (on ? RING_IN_MS : RING_OUT_MS) * Math.abs(to - start);
-      if (!motionOK() || ms < 1) {
-        draw(to);
-        return;
-      }
-      const ease = on ? (t) => 1 - (1 - t) ** 3 : (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-      let t0 = 0;
-      const step = (now) => {
-        t0 ||= now;
-        const t = Math.min(1, (now - t0) / ms);
-        draw(t < 1 ? start + (to - start) * ease(t) : to);
-        if (t < 1) {
-          raf = requestAnimationFrame(step);
-        }
-      };
-      raf = requestAnimationFrame(step);
-    };
-    const paint = (url) => {
-      if (url === iconUrl) {
-        return;
-      }
-      iconUrl = url;
-      const use = (stops) => {
-        if (iconUrl !== url) {
-          return;
-        }
-        el.classList.toggle("zia-ai-ring-grey", stops === "grey");
-        if (stops && stops !== "grey") {
-          el.style.setProperty("--ring-stops", stops);
-        } else {
-          el.style.removeProperty("--ring-stops");
-        }
-      };
-      if (!url || ringPalettes.has(url)) {
-        use(url ? ringPalettes.get(url) : "");
-        return;
-      }
-      readRingPalette(url).then((stops) => {
-        if (ringPalettes.size > 60) {
-          ringPalettes.clear();
-        }
-        ringPalettes.set(url, stops);
-        use(stops);
-      });
-    };
+      timer = 0;
     return {
-      // the page's icon, now and as it changes (only read while the ring is out)
-      setIcon(url) {
-        if (on) {
-          paint(url || "");
-        }
-      },
-      set(want, url) {
+      wear: makeRingPaint(ring),
+      set(want) {
         if (want === on) {
           return;
         }
         on = want;
+        clearTimeout(timer);
         if (on) {
-          paint(url || "");
           el.hidden = false;
-          if (!level && box.clientWidth) {
-            const b = box.getBoundingClientRect(),
-              f = from.getBoundingClientRect();
-            const x = f.left + f.width / 2 - b.left - b.width / 2,
-              y = f.top + f.height / 2 - b.top - b.height / 2;
-            el.style.setProperty("--ring-from", `${((Math.atan2(x, -y) * 180) / Math.PI).toFixed(1)}deg`);
-          }
+          void el.offsetWidth; // (so it fades in from nothing)
+        } else {
+          timer = setTimeout(() => (el.hidden = true), GLOW_OUT_MS);
         }
-        run();
+        el.classList.toggle("zia-ai-lit", on);
       },
     };
   }
@@ -13602,7 +13748,7 @@
       cardsEl,
       webBtnEl,
       composerEl,
-      ring = null, // round the message box, from the question being sent till its answer is finished
+      glow = null, // the light round it while there are words in it
       titleEl,
       modelBtnEl,
       sheetEl = null,
@@ -13739,6 +13885,7 @@
       if (!input) {
         return;
       }
+      syncGlow();
       const h0 = input.getBoundingClientRect().height;
       input.style.transition = "none";
       input.style.height = "auto";
@@ -13758,6 +13905,15 @@
       input.style.height = target + "px";
       input._settleAt = performance.now() + 220;
     };
+    const pageIcon = () => (full ? "" : src.image);
+    // (sent, the words are gone from the box, and the light with them: the pill has it next, 27-activity.js)
+    function syncGlow() {
+      const typed = !!input.value.trim();
+      if (typed) {
+        glow?.wear([pageIcon()]);
+      }
+      glow?.set(typed);
+    }
     let lastSendMode = "";
     function updateSend() {
       if (!sendBtn) {
@@ -13792,7 +13948,6 @@
       busy = b;
       panel?.classList.toggle("zia-ai-working", b);
       updateSend();
-      ring?.set(b, full ? "" : src.image);
       syncWebOrb();
     };
     const updateTitle = () => {
@@ -16808,7 +16963,7 @@
         block.append(answerEl);
       }
       answerEl.classList.remove("zia-ai-seg-done");
-      let flow = block._flow || (block._flow = makeFlow(block, answerEl));
+      let flow = block._flow || (block._flow = makeFlow(block, answerEl, { pageIcon }));
       let segStart = 0,
         lead = ""; // the text so far is split into pieces around each research pill; `lead` is the sentence said before researching
       flow.wait(); // from the first moment something is alive on screen
@@ -16972,7 +17127,7 @@
         answerEl.classList.add("zia-ai-seg-done");
         acc = acc.slice(0, segStart) + seg + "\n\n";
         segStart = shown = acc.length;
-        flow = makeFlow(block, null, true);
+        flow = makeFlow(block, null, { atEnd: true, pageIcon });
         block._flow = flow;
         answerEl = h("div", { className: "zia-ai-answer" });
         block.append(answerEl);
@@ -17484,7 +17639,7 @@
             }
             s1.done();
             const s2 = flow.begin("Reading the reviews", { kind: "read", ico: "globe", pill: "Reading the reviews" });
-            const chips = results.slice(0, n).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
+            const chips = results.slice(0, n).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title, web: "read" }));
             await readSources(
               results,
               signal,
@@ -17654,7 +17809,7 @@
                   picks.length === 1 ? `Opening ${nameOf(picks[0])}` : `Opening ${picks.length} linked pages`,
                   { kind: "read", ico: "globe", pill: picks.length === 1 ? "Reading a link" : "Reading links" }
                 );
-                const chips = picks.map((l) => step.chip({ url: l.url, label: nameOf(l) }));
+                const chips = picks.map((l) => step.chip({ url: l.url, label: nameOf(l), web: "read" }));
                 // with many pages, each gets its share of the window, so the last ones aren't simply cut off
                 const many = picks.length > 4,
                   perLink = many
@@ -17698,7 +17853,7 @@
                       cap: perLink,
                       many,
                       query: askText,
-                      chips: next.map((l) => step.chip({ url: l.url, label: nameOf(l) })),
+                      chips: next.map((l) => step.chip({ url: l.url, label: nameOf(l), web: "read" })),
                       step,
                       notes: apple && effort() >= 2,
                     }))
@@ -17769,7 +17924,7 @@
                   ico: "globe",
                   pill: "Searching the web",
                 });
-                const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
+                const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title, web: "read" }));
                 // what was typed is what's searched for, slips and all. The search engine sees past "frace"; the results are read for "france"
                 query = mendQuery(noPage ? pageWords(query) : query, results);
                 const keeps = apple && noPage ? { keep: 60000 } : {};
@@ -18222,6 +18377,7 @@
                     for (const s of ev.d.slice(0, 4)) {
                       const redirect = /vertexaisearch|googleusercontent/.test(hostOf(s.url));
                       st.chip({
+                        web: "named",
                         url: s.url,
                         label: (redirect ? s.title : hostOf(s.url)) || hostOf(s.url) || "source",
                         icon: redirect
@@ -19332,7 +19488,6 @@
       drainAfter = sendNext;
       ctrl?.abort();
       panel?.classList.remove("zia-ai-working");
-      ring?.set(false); // at once, not when the answer has wound down
       logEl?.querySelectorAll(".zia-ai-ai").forEach((b) => b._flow?.end("stopped")); // the running step, its pill and its spinners settle at once
       updateSend(); // shows "Pausing…" right away
       if (!generating) {
@@ -19385,7 +19540,7 @@
       // the answer's block exists from the first moment, so "Reading this page" is already visible and the same
       // activity list simply carries on into searching / thinking / writing
       const block = h("div", { className: "zia-ai-msg zia-ai-ai zia-ai-pending" });
-      const flow = (block._flow = makeFlow(block, null));
+      const flow = (block._flow = makeFlow(block, null, { pageIcon }));
       const video = !!ytId(url);
       const rd = flow.begin(video ? "Fetching the video captions" : "Reading 1 attachment", {
         kind: "read",
@@ -21395,7 +21550,7 @@
       if (closed) {
         return;
       }
-      ring?.setIcon(src.image);
+      glow?.wear([pageIcon()]);
       if (!started) {
         renderPills();
         if ((src.label || "") !== emptyLabel) {
@@ -21666,7 +21821,7 @@
           h("div", { className: "zia-ai-row-right" }, ...(full ? [] : [camBtn]), sendBtn)
         )
       );
-      ring = makeThinkingRing(composerEl, sendBtn);
+      glow = makeGlow(composerEl);
       const dropzone = h(
         "div",
         { className: "zia-ai-dropzone" },

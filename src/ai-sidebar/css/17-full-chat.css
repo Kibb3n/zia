@@ -87,10 +87,10 @@
   }
 
   /* (more room for the light round the message box) */
-  .zia-ai-ring-glow {
+  .zia-ai-composer > .zia-ai-halo {
     --reach: 26px;
   }
-  .zia-ai-ring-glow > div {
+  .zia-ai-composer > .zia-ai-halo > div {
     filter: blur(9px);
   }
 

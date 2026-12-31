@@ -374,7 +374,7 @@
       if (closed) {
         return;
       }
-      ring?.setIcon(src.image);
+      glow?.wear([pageIcon()]);
       if (!started) {
         renderPills();
         if ((src.label || "") !== emptyLabel) {
@@ -645,7 +645,7 @@
           h("div", { className: "zia-ai-row-right" }, ...(full ? [] : [camBtn]), sendBtn)
         )
       );
-      ring = makeThinkingRing(composerEl, sendBtn);
+      glow = makeGlow(composerEl);
       const dropzone = h(
         "div",
         { className: "zia-ai-dropzone" },

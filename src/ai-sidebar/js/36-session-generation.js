@@ -29,7 +29,7 @@
         block.append(answerEl);
       }
       answerEl.classList.remove("zia-ai-seg-done");
-      let flow = block._flow || (block._flow = makeFlow(block, answerEl));
+      let flow = block._flow || (block._flow = makeFlow(block, answerEl, { pageIcon }));
       let segStart = 0,
         lead = ""; // the text so far is split into pieces around each research pill; `lead` is the sentence said before researching
       flow.wait(); // from the first moment something is alive on screen
@@ -193,7 +193,7 @@
         answerEl.classList.add("zia-ai-seg-done");
         acc = acc.slice(0, segStart) + seg + "\n\n";
         segStart = shown = acc.length;
-        flow = makeFlow(block, null, true);
+        flow = makeFlow(block, null, { atEnd: true, pageIcon });
         block._flow = flow;
         answerEl = h("div", { className: "zia-ai-answer" });
         block.append(answerEl);
@@ -705,7 +705,7 @@
             }
             s1.done();
             const s2 = flow.begin("Reading the reviews", { kind: "read", ico: "globe", pill: "Reading the reviews" });
-            const chips = results.slice(0, n).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
+            const chips = results.slice(0, n).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title, web: "read" }));
             await readSources(
               results,
               signal,
@@ -875,7 +875,7 @@
                   picks.length === 1 ? `Opening ${nameOf(picks[0])}` : `Opening ${picks.length} linked pages`,
                   { kind: "read", ico: "globe", pill: picks.length === 1 ? "Reading a link" : "Reading links" }
                 );
-                const chips = picks.map((l) => step.chip({ url: l.url, label: nameOf(l) }));
+                const chips = picks.map((l) => step.chip({ url: l.url, label: nameOf(l), web: "read" }));
                 // with many pages, each gets its share of the window, so the last ones aren't simply cut off
                 const many = picks.length > 4,
                   perLink = many
@@ -919,7 +919,7 @@
                       cap: perLink,
                       many,
                       query: askText,
-                      chips: next.map((l) => step.chip({ url: l.url, label: nameOf(l) })),
+                      chips: next.map((l) => step.chip({ url: l.url, label: nameOf(l), web: "read" })),
                       step,
                       notes: apple && effort() >= 2,
                     }))
@@ -990,7 +990,7 @@
                   ico: "globe",
                   pill: "Searching the web",
                 });
-                const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title }));
+                const chips = results.slice(0, 3).map((r) => s2.chip({ url: r.url, label: hostOf(r.url) || r.title, web: "read" }));
                 // what was typed is what's searched for, slips and all. The search engine sees past "frace"; the results are read for "france"
                 query = mendQuery(noPage ? pageWords(query) : query, results);
                 const keeps = apple && noPage ? { keep: 60000 } : {};
@@ -1443,6 +1443,7 @@
                     for (const s of ev.d.slice(0, 4)) {
                       const redirect = /vertexaisearch|googleusercontent/.test(hostOf(s.url));
                       st.chip({
+                        web: "named",
                         url: s.url,
                         label: (redirect ? s.title : hostOf(s.url)) || hostOf(s.url) || "source",
                         icon: redirect

@@ -59,7 +59,7 @@
      attachment, Searching the web…, or three dots while it thinks). When a step is finished it settles into a muted line
      ("Read 1 attachment"). Click either to open the full list of steps; click again to minimise it. */
   /* There is one loading indicator: the pill, with the shimmering text of whatever is running and the loading tab's orb beside it.
-     No progress bar, no ring on the send button, no dots, no spinners, no breathing caret. */
+     Round it is a soft light (06b-glow.css). No progress bar, no ring on the send button, no dots, no spinners, no breathing caret. */
   .zia-ai-flow {
     display: flex;
     flex-direction: column;
@@ -128,6 +128,7 @@
     min-width: 0;
   }
   .zia-ai-flow-pill {
+    position: relative;
     appearance: none;
     border: 0;
     display: inline-flex;
@@ -154,6 +155,9 @@
   }
   .zia-ai-flow-pill.zia-ai-pill-pop {
     animation: zia-ai-pill-in 0.3s var(--ease) both;
+  }
+  .zia-ai-pill-in {
+    display: contents;
   }
   .zia-ai-pill-ico {
     display: flex;

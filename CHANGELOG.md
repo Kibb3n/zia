@@ -34,8 +34,11 @@ Every release of Zia, newest first. The format follows
 - AI sidebar and chats in a tab: every button's icon has a small movement as the pointer comes onto it. The
   camera's lens closes and opens, the arrow flies off and comes back, and the + is a cross while its menu is open.
 - AI sidebar and chats in a tab: icons are drawn with finer lines, like the ones in the rest of Zia.
-- AI sidebar and chats in a tab: the ring round the message box gives off a soft glow, and the box is the same
-  card as the menus that open from it, without the coloured outline.
+- AI sidebar and chats in a tab: the message box gives off a soft glow while there are words in it. It fades as
+  they're sent and comes up round "Thinking", in the colours of the page you're on, or of the sites it's looking
+  at when it searches the web. Those sites show their own icons there, too. The ring that went round the box till
+  the answer was finished is gone. The box is the same card as the menus that open from it, without the
+  coloured outline.
 - AI sidebar and chats in a tab: notes in the message box ("Web search is off…") slide in and out, and menus
   fade as they close.
 

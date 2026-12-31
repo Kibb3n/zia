@@ -3,7 +3,7 @@
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-mark,
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-onb-status i,
   :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring > i,
-  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-ring-glow > div {
+  :is(#zia-ai-dock, .zia-ai-full) .zia-ai-halo > div {
     animation: none !important;
   }
   :is(#zia-ai-dock, .zia-ai-full),
