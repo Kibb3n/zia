@@ -3,15 +3,27 @@
  * icons/pip rather than inline. */
 
 /* ------------------------------------------------------------------ */
-/* Dia's look: at rest only the video; on hover a dark tint, "Back to   */
-/* Tab" and "Close" at the top, big controls in the middle and a thin   */
-/* progress line along the bottom.                                      */
+/* Dia's idea: at rest only the video; on hover its edges darken, with   */
+/* round buttons along the top and in the middle, and one slim bar at    */
+/* the foot for the sound, the progress and the time.                    */
 /* ------------------------------------------------------------------ */
 
 :root[zia-dia] {
-  --zia-pip-pad: 16px;
-  --zia-pip-play: clamp(34px, 23vh, 96px);
-  --zia-pip-seek: clamp(24px, 12.5vh, 48px);
+  --zia-pip-pad: clamp(8px, 4.5vh, 16px);
+  --zia-pip-play: clamp(38px, 21vh, 72px);
+  --zia-pip-seek: clamp(30px, 14vh, 48px);
+  --zia-pip-bar: 30px;
+  /* what every control sits on (a blur can't see the video, so it's only a tint) */
+  --zia-pip-glass: rgba(22, 22, 26, 0.62);
+  --zia-pip-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 2px 10px rgba(0, 0, 0, 0.18);
+  --zia-pip-lit: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-height: 159px) {
+  :root[zia-dia] {
+    --zia-pip-play: 34px;
+    --zia-pip-bar: 26px;
+  }
 }
 
 /* (resting over a playing video: the controls fade, and the pointer with them, zia-pip.js;
@@ -24,12 +36,15 @@
   }
 }
 
-/* the dark tint */
+/* the shade behind the controls: the edges they're at, and barely the rest */
 :root[zia-dia] #controls::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.3);
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.42), transparent 38%),
+    linear-gradient(transparent 58%, rgba(0, 0, 0, 0.5)),
+    rgba(0, 0, 0, 0.1);
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms ease;
@@ -45,7 +60,7 @@
   display: none !important;
 }
 
-:root[zia-dia] .control-item:not(.zia-pip-tuck-button)::after {
+:root[zia-dia] .control-item:not(.zia-pip-pill)::after {
   display: none !important;
 }
 
@@ -59,8 +74,8 @@
   transition-duration: 90ms, 200ms, 120ms !important;
 }
 
-/* Zia's own top bar: "Back to Tab", the site, and "Close" (plus the tuck
- * button). Firefox's corner buttons are hidden; ours press them. */
+/* Zia's own top bar: back to the tab, the site, and the rest (subtitles, tuck, minimise, close)
+ * together at the end. Firefox's corner buttons are hidden; ours press them. */
 #controls .zia-pip-top {
   position: absolute;
   top: var(--zia-pip-pad, 10px);
@@ -79,34 +94,65 @@
 }
 
 #controls .zia-pip-end {
+  justify-self: end;
   display: flex;
-  justify-content: flex-end;
-  gap: 6px;
   min-width: 0;
+}
+
+:root[zia-dia] #controls :is(.zia-pip-end, .zia-pip-back) {
+  border-radius: 999px;
+  background-color: var(--zia-pip-glass);
+  box-shadow: var(--zia-pip-edge);
 }
 
 #controls .zia-pip-pill {
   appearance: none;
+  position: relative;
   flex: none;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 27px;
+  justify-content: center;
+  width: var(--zia-pip-bar, 30px);
+  height: var(--zia-pip-bar, 30px);
   margin: 0;
-  padding: 0 12px 0 10px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background-color: rgba(22, 22, 26, 0.62);
   color: #fff;
-  font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
-  white-space: nowrap;
   cursor: pointer;
   -moz-window-dragging: no-drag;
 }
 
+:root[zia-dia] #controls .zia-pip-end > .zia-pip-pill {
+  background-color: transparent;
+}
+
+/* (lit inside its edge, so the capsule shows around it) */
 #controls .zia-pip-pill:is(:hover, :focus-visible) {
-  background-color: rgba(255, 255, 255, 0.32);
+  background-image: radial-gradient(circle closest-side, var(--zia-pip-lit, rgba(255, 255, 255, 0.18)) calc(100% - 3px), transparent calc(100% - 2.5px));
+}
+
+/* its name, on hover */
+#controls .zia-pip-pill:is(:hover, :focus-visible)::after {
+  content: attr(tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(22, 22, 26, 0.86);
+  color: #fff;
+  font: 500 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#controls .zia-pip-back:is(:hover, :focus-visible)::after {
+  right: auto;
+  left: 0;
 }
 
 #controls .zia-pip-pill::before {
@@ -150,48 +196,9 @@
   visibility: hidden;
 }
 
-/* small windows: drop the site and Minimise's word, then the pill labels */
-@media (max-width: 459px) {
+@media (max-width: 299px) {
   #controls .zia-pip-host {
     visibility: hidden;
-  }
-
-  #controls .zia-pip-minimise {
-    position: relative;
-    width: 27px;
-    padding: 0;
-    gap: 0;
-    justify-content: center;
-    font-size: 0;
-  }
-
-  /* (Firefox's own tooltip bubble on controls is hidden for the pills, or
-     it showed as an empty black blob beside the word; only this one shows) */
-  :root[zia-dia] #controls .zia-pip-minimise:is(:hover, :focus-visible)::after {
-    display: block !important;
-    content: "Minimise · keeps playing";
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #fff;
-    font: 500 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    white-space: nowrap;
-    pointer-events: none;
-  }
-}
-
-@media (max-width: 319px) {
-  /* (no gap either: kept beside the hidden word, it pushed the icon off
-     centre) */
-  #controls .zia-pip-pill {
-    width: 27px;
-    padding: 0;
-    gap: 0;
-    justify-content: center;
-    font-size: 0;
   }
 }
 
@@ -214,7 +221,7 @@
   display: block;
 }
 
-/* back 15, play or pause, forward 15: big, in the middle */
+/* back 15, play or pause, forward 15, in the middle */
 :root[zia-dia] #controls-bottom {
   position: static !important;
 }
@@ -253,7 +260,7 @@
   translate: -50% -50%;
   display: flex !important;
   align-items: center;
-  gap: clamp(14px, 12vh, 48px) !important;
+  gap: clamp(10px, 6vh, 28px) !important;
   margin: 0 !important;
 }
 
@@ -263,15 +270,16 @@
   width: var(--zia-pip-seek) !important;
   height: var(--zia-pip-seek) !important;
   padding: 0 !important;
-  background-color: transparent !important;
-  background-size: contain !important;
+  border-radius: 50% !important;
+  background-color: var(--zia-pip-glass) !important;
+  background-size: 62% !important;
   background-position: center !important;
+  box-shadow: var(--zia-pip-edge) !important;
   scale: 0.92;
-  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.25));
 }
 
 :root[zia-dia] .center-controls .control-button:hover {
-  background-color: transparent !important;
+  background-color: color-mix(in srgb, var(--zia-pip-glass), white 16%) !important;
 }
 
 :root[zia-dia] #controls:is(:hover, [showing], [keying]):not(:root[zia-pip-idle] .playing:not([showing], [keying])) .center-controls .control-button {
@@ -279,19 +287,21 @@
 }
 
 :root[zia-dia] .center-controls .control-button:hover:active {
-  scale: 0.9 !important;
+  scale: 0.94 !important;
 }
 
 :root[zia-dia] #playpause {
-  width: calc(var(--zia-pip-play) * 0.86) !important;
+  width: var(--zia-pip-play) !important;
   height: var(--zia-pip-play) !important;
 }
 
 :root[zia-dia] #controls.playing #playpause {
+  background-size: 26% !important;
   background-image: url("chrome://sine/content/zia/icons/pip/pause.svg") !important;
 }
 
 :root[zia-dia] #controls:not(.playing) #playpause {
+  background-size: 40% !important;
   background-image: url("chrome://sine/content/zia/icons/pip/play.svg") !important;
 }
 
@@ -308,20 +318,17 @@
   display: none !important;
 }
 
-/* a thin progress line along the bottom */
-:root[zia-dia] .controls-bottom-upper {
-  position: absolute !important;
-  left: var(--zia-pip-pad) !important;
-  right: var(--zia-pip-pad) !important;
-  bottom: 6px !important;
-  width: auto !important;
+:root[zia-dia] .scrubber-no-drag {
   height: 16px !important;
   margin: 0 !important;
 }
 
-:root[zia-dia] .scrubber-no-drag {
-  height: 16px !important;
-  margin: 0 !important;
+/* (in a small player too, which Firefox leaves it out of) */
+:root[zia-dia]:not([zia-live]) .scrubber-no-drag:not(:has(#scrubber[hidden])) {
+  display: grid !important;
+  flex: 1;
+  min-width: 0;
+  width: auto !important;
 }
 
 :root[zia-dia] #scrubber {
@@ -356,48 +363,62 @@
   scale: 1.5;
 }
 
-/* Sound and time, bottom left (zia-pip.js gathers Firefox's mute button,
- * volume line and time here): a speaker, a thin volume line like the
- * progress line, and the time. */
-#controls .zia-pip-sound {
+/* The bar at the foot (zia-pip.js gathers Firefox's own parts into it): a speaker, whose volume
+ * line comes out as it's pointed at, the progress line and the time. A live stream has only the
+ * speaker, and the bar's as wide as that. */
+#controls .zia-pip-foot {
   display: none;
 }
 
-:root[zia-dia] #controls .zia-pip-sound {
+:root[zia-dia] #controls .zia-pip-foot {
   position: absolute;
-  left: 12px;
-  bottom: 26px;
+  left: var(--zia-pip-pad);
+  bottom: var(--zia-pip-pad);
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--zia-pip-pad));
+  width: 100%;
+  height: var(--zia-pip-bar);
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-inline: 1px 12px;
+  border-radius: 999px;
+  background-color: var(--zia-pip-glass);
+  box-shadow: var(--zia-pip-edge);
   z-index: 1;
-  pointer-events: none;
+  -moz-window-dragging: no-drag;
 }
 
-:root[zia-dia] #controls .zia-pip-sound > * {
-  pointer-events: auto;
+:root[zia-dia][zia-live] #controls .zia-pip-foot,
+:root[zia-dia] #controls .zia-pip-foot:has(#scrubber[hidden]) {
+  width: auto;
+  padding-inline: 1px;
 }
 
-/* Live streams have no progress line, so sound sits down where it was
- * (whether Zia or Firefox itself decided it's live, which hides the line) */
-:root[zia-dia][zia-live] #controls .zia-pip-sound,
-:root[zia-dia]:has(#scrubber[hidden]) #controls .zia-pip-sound {
-  bottom: 8px;
+:root[zia-dia][zia-live] #controls .zia-pip-foot #audio-scrubber,
+:root[zia-dia] #controls .zia-pip-foot:has(#scrubber[hidden]) #audio-scrubber {
+  margin-inline-end: 0 !important;
+}
+
+/* (its room beside the speaker is only taken while it's out) */
+:root[zia-dia][zia-live] #controls .zia-pip-foot:is(:has(#audio:hover), :has(#audio-scrubber:is(:hover, :active, :focus-visible))),
+:root[zia-dia] #controls .zia-pip-foot:has(#scrubber[hidden]):is(:has(#audio:hover), :has(#audio-scrubber:is(:hover, :active, :focus-visible))) {
+  padding-inline-end: 12px;
 }
 
 :root[zia-dia] #audio {
-  width: 28px !important;
+  flex: none;
+  width: calc(var(--zia-pip-bar) - 2px) !important;
   min-width: 0 !important;
-  height: 28px !important;
+  height: calc(var(--zia-pip-bar) - 2px) !important;
   padding: 0 !important;
   margin: 0 !important;
   border-radius: 50% !important;
   background-color: transparent !important;
-  background-size: 16px !important;
+  background-size: 15px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-image: url("chrome://sine/content/zia/icons/pip/volume.svg") !important;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.3));
 }
 
 :root[zia-dia] #controls.muted #audio {
@@ -410,11 +431,21 @@
 
 :root[zia-dia] #audio-scrubber {
   display: block !important;
-  width: 64px !important;
+  flex: none;
+  width: 0 !important;
   height: 16px !important;
-  margin: 0 !important;
+  margin: 0 0 0 -8px !important;
   padding: 0 !important;
+  overflow: hidden;
   background-color: transparent !important;
+  opacity: 0 !important;
+  transition: width 180ms ease, margin 180ms ease, opacity 120ms ease !important;
+}
+
+:root[zia-dia] #controls .zia-pip-foot:is(:has(#audio:hover), :has(#audio-scrubber:is(:hover, :active, :focus-visible))) #audio-scrubber {
+  width: 56px !important;
+  margin: 0 6px 0 0 !important;
+  opacity: 1 !important;
 }
 
 :root[zia-dia] #audio-scrubber::-moz-range-track {
@@ -445,12 +476,12 @@
 :root[zia-dia] #timestamp {
   display: block !important;
   width: auto !important;
-  margin-left: 6px !important;
+  flex: none;
+  margin: 0 !important;
   color: rgba(255, 255, 255, 0.85) !important;
-  font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif !important;
+  font: 500 11.5px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif !important;
   font-variant-numeric: tabular-nums !important;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 :root[zia-dia] #timestamp[hidden],
@@ -458,9 +489,9 @@
   display: none !important;
 }
 
-/* too narrow for the line and the time: just the speaker */
+/* too narrow for the time beside the progress line */
 @media (max-width: 279px) {
-  :root[zia-dia] :is(#audio-scrubber, #timestamp) {
+  :root[zia-dia] #timestamp {
     display: none !important;
   }
 }
@@ -494,21 +525,21 @@
 }
 
 /* Subtitles: Firefox's own button, moved beside the tuck button (zia-pip.js),
- * a circle like it. It shows once the site's subtitles can show here,
+ * and like it. It shows once the site's subtitles can show here,
  * and fills in while they're on. */
 :root[zia-dia] #controls .zia-pip-end > #closed-caption {
   appearance: none;
   display: inline-flex;
   flex: none;
-  width: 27px;
-  min-width: 27px;
+  width: var(--zia-pip-bar);
+  min-width: var(--zia-pip-bar);
   max-width: none;
-  height: 27px;
+  height: var(--zia-pip-bar);
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22) url("chrome://sine/content/zia/icons/pip/captions.svg") center / 15px no-repeat;
+  background: transparent url("chrome://sine/content/zia/icons/pip/captions.svg") center / 15px no-repeat;
   -moz-window-dragging: no-drag;
 }
 
@@ -517,7 +548,7 @@
 }
 
 :root[zia-dia] #controls .zia-pip-end > #closed-caption:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background-color: rgba(255, 255, 255, 0.32);
+  background-color: var(--zia-pip-lit);
 }
 
 :root[zia-dia] #controls .zia-pip-end > #closed-caption:is(:disabled, [hidden]) {
@@ -528,12 +559,15 @@
  * for the subtitles, then the text size as three segments. */
 :root[zia-dia] #controls > #settings {
   position: fixed;
-  top: 44px;
-  right: 10px;
+  top: calc(var(--zia-pip-pad, 10px) + var(--resize-margin, 5px) + var(--zia-pip-bar, 30px) + 6px);
+  right: calc(var(--zia-pip-pad, 10px) + var(--resize-margin, 5px));
   bottom: auto;
   left: auto;
   z-index: 40;
   box-sizing: border-box;
+  max-height: calc(100vh - var(--zia-pip-pad) - var(--resize-margin, 5px) - var(--zia-pip-bar) - 14px);
+  overflow-y: auto;
+  scrollbar-width: none;
   width: 200px;
   padding: 6px;
   border-radius: 12px;
@@ -696,6 +730,42 @@
   outline-offset: 1px;
 }
 
+/* (newer Firefox has it in parts of its own: a switch, and a list of sizes) */
+:root[zia-dia] #settings .panel-controls-box {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 6px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+}
+
+:root[zia-dia] #settings :is(moz-toggle, moz-radio-group, moz-radio) {
+  --color-accent-primary: rgb(90, 185, 245);
+  --color-accent-primary-hover: rgb(90, 185, 245);
+  --color-accent-primary-active: rgb(90, 185, 245);
+  --toggle-background-color-pressed: rgb(90, 185, 245);
+  --toggle-background-color-pressed-hover: rgb(90, 185, 245);
+  --toggle-background-color-pressed-active: rgb(90, 185, 245);
+  --space-large: 8px;
+  color: inherit;
+  font: inherit;
+}
+
+:root[zia-dia] #settings moz-toggle {
+  display: block;
+  font-weight: 600;
+}
+
+:root[zia-dia] #settings moz-radio-group {
+  display: block;
+  margin-top: 10px;
+}
+
 /* The picker: the screen's two sides */
 .zia-pip-picker {
   display: none;
@@ -703,8 +773,8 @@
 
 :root[zia-picking] .zia-pip-picker {
   position: fixed;
-  top: 44px;
-  right: 10px;
+  top: calc(var(--zia-pip-pad, 10px) + var(--resize-margin, 5px) + var(--zia-pip-bar, 30px) + 6px);
+  right: calc(var(--zia-pip-pad, 10px) + var(--resize-margin, 5px));
   z-index: 40;
   display: block;
   width: 168px;
@@ -779,28 +849,6 @@
   align-items: center;
   gap: 6px;
   margin-top: 9px;
-}
-
-#controls .zia-pip-tuck-button {
-  position: relative;
-  width: 27px;
-  padding: 0;
-  justify-content: center;
-}
-
-/* its label, shown on hover like Firefox's own */
-#controls .zia-pip-tuck-button:is(:hover, :focus-visible)::after {
-  content: attr(tooltip);
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #fff;
-  font: 500 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 /* Tucked: only a strip of the window shows, frosted, with an arrow pointing

@@ -86,6 +86,17 @@
     };
   }
 
+  // Over a PDF it goes under the viewer's own toolbar
+  function placeFindBar(findbar, browser = findbar?.browser) {
+    let pdf = false;
+    try {
+      pdf = !!browser?.contentPrincipal?.spec.startsWith("resource://pdf.js/");
+    } catch (err) {
+      // (some pages have no address to look at)
+    }
+    findbar?.toggleAttribute("zia-pdf", pdf);
+  }
+
   function dressFindBar(findbar) {
     shortenFindCount(findbar);
     skipClipboardPrefill(findbar);
@@ -93,6 +104,16 @@
 
   function watchFindBars() {
     window.addEventListener("findbaropen", clearFindBarOnOpen, true);
+    window.addEventListener("findbaropen", (event) => event.target.localName === "findbar" && placeFindBar(event.target), true);
+    // (left open as its tab goes to another page)
+    gBrowser.addTabsProgressListener({
+      onLocationChange(browser, webProgress) {
+        const tab = webProgress.isTopLevel && gBrowser.getTabForBrowser(browser);
+        if (tab && gBrowser.isFindBarInitialized?.(tab)) {
+          placeFindBar(gBrowser.getCachedFindBar(tab), browser);
+        }
+      },
+    });
     gBrowser.tabContainer.addEventListener("TabFindInitialized", (event) => {
       dressFindBar(gBrowser.getCachedFindBar?.(event.target));
     });

@@ -42,13 +42,17 @@
     return el;
   };
 
-  // Zia's own top bar: "Back to Tab", the site, the tuck button, "Minimise"
-  // and "Close".
+  // Zia's own top bar: back to the tab, the site, then the tuck button,
+  // minimise and close together. Icons, with their names on hover.
   // Firefox's corner buttons fight any restyling, so they're hidden and
   // ours press them.
+  const named = (button, name) => {
+    button.setAttribute("tooltip", name);
+    button.setAttribute("aria-label", name);
+  };
   const topBar = make("div", "zia-pip-top", controls);
   const back = make("button", "zia-pip-pill zia-pip-back control-item", topBar);
-  back.textContent = "Back to Tab";
+  named(back, "Back to Tab");
   const host = make("div", "zia-pip-host control-item", topBar);
   let sourceBrowser = null;
   let openedItself = false; // its window was minimised or swiped away from, or its tab left
@@ -70,15 +74,15 @@
   } catch (err) {
     console.debug("[Zia] picture-in-picture: site name", err);
   }
-  const end = make("div", "zia-pip-end", topBar);
+  const end = make("div", "zia-pip-end control-item", topBar);
   const tuckButton = make("button", "zia-pip-pill zia-pip-tuck-button control-item", end);
   // Minimise puts picture-in-picture away and leaves the video playing in
   // its tab: Zen's own minimize button, which closes without the pause
   // Close does first
   const minimiseButton = make("button", "zia-pip-pill zia-pip-minimise control-item", end);
-  minimiseButton.textContent = "Minimise";
+  named(minimiseButton, "Minimise · keeps playing");
   const closeButton = make("button", "zia-pip-pill zia-pip-close control-item", end);
-  closeButton.textContent = "Close";
+  named(closeButton, "Close");
   // Keep our clicks away from Firefox's own click handling on #controls.
   const press = (id) => (event) => {
     event.stopPropagation();
@@ -116,25 +120,26 @@
 
   const sliver = make("div", "zia-pip-sliver", document.body);
 
-  // Sound and time, bottom left: Firefox's own mute button, volume line and
-  // time, gathered into one group while Dia's look is on (and put back
+  // The bar at the foot: Firefox's own mute button, volume line, progress
+  // line and time, gathered into it while Dia's look is on (and put back
   // where they were when it's off). Firefox only shows mute and volume
   // behind a pref; they work either way, so Zia shows them itself.
-  const sound = make("div", "zia-pip-sound", controls);
-  const soundParts = ["audio", "audio-scrubber", "timestamp"]
-    .map((id) => document.getElementById(id))
+  const foot = make("div", "zia-pip-foot control-item", controls);
+  const isSound = (el) => el.id === "audio" || el.id === "audio-scrubber";
+  const footParts = ["#audio", "#audio-scrubber", ".scrubber-no-drag", "#timestamp"]
+    .map((selector) => document.querySelector(selector))
     .filter(Boolean)
     .map((el) => ({ el, parent: el.parentNode, next: el.nextSibling, wasHidden: el.hidden }));
-  const placeSound = (dia) => {
-    for (const part of soundParts) {
+  const placeFoot = (dia) => {
+    for (const part of footParts) {
       if (dia) {
-        if (part.el.id !== "timestamp") {
+        if (isSound(part.el)) {
           part.el.hidden = false;
         }
-        sound.appendChild(part.el);
-      } else if (part.el.parentNode === sound) {
+        foot.appendChild(part.el);
+      } else if (part.el.parentNode === foot) {
         part.parent.insertBefore(part.el, part.next?.parentNode === part.parent ? part.next : null);
-        if (part.el.id !== "timestamp") {
+        if (isSound(part.el)) {
           part.el.hidden = part.wasHidden;
         }
       }
@@ -199,13 +204,15 @@
     }
   };
   const ccToggle = document.getElementById("subtitles-toggle");
-  const showCaptionsState = () => root.toggleAttribute("zia-cc-on", !!ccToggle?.checked);
+  const showCaptionsState = () => root.toggleAttribute("zia-cc-on", !!(ccToggle?.pressed ?? ccToggle?.checked));
+  // (a checkbox, or in newer Firefox a switch of its own kind)
   ccToggle?.addEventListener("change", showCaptionsState);
+  ccToggle?.addEventListener("toggle", showCaptionsState);
   showCaptionsState();
 
   const applyPrefs = () => {
     root.toggleAttribute("zia-dia", pref("zia.pip.dia-style", true));
-    placeSound(root.hasAttribute("zia-dia"));
+    placeFoot(root.hasAttribute("zia-dia"));
     placeCaptions(root.hasAttribute("zia-dia"));
     root.toggleAttribute("zia-tuck-on", pref("zia.pip.tuck", true));
     roundCorners(root.hasAttribute("zia-dia"));

@@ -44,6 +44,11 @@ findbar {
     display: none !important;
   }
 
+  /* (under a PDF's own toolbar, which it lay over) */
+  &[zia-pdf] {
+    top: 52px;
+  }
+
   flex-direction: row !important;
 
   & .findbar-container {

@@ -365,9 +365,10 @@
       border-color: var(--zia-pdf-line);
     }
 
-    & #viewsManagerHeader #viewsManagerStatus #viewsManagerStatusAction #viewsManagerStatusActionButton {
-      gap: 4px;
-      padding-inline: 12px 8px;
+    & #viewsManagerHeader #viewsManagerStatus #viewsManagerStatusAction #actionSelector #viewsManagerStatusActionButton {
+      gap: 2px;
+      padding-inline: 10px 6px;
+      font-size: 12px;
     }
 
     & #viewsManagerHeader .viewsManagerLabel {
@@ -379,9 +380,12 @@
       white-space: nowrap;
     }
 
-    & #viewsManagerHeader .viewsManagerStatusLabel {
+    & #viewsManagerHeader #viewsManagerStatus .viewsManagerStatusLabel {
+      min-width: 0;
+      gap: 6px;
       font-size: 12px;
       font-weight: 400;
+      white-space: nowrap;
     }
 
     & .sidebarResizer {
@@ -459,7 +463,8 @@
 
       & > div {
         min-height: 48px;
-        padding-inline: 12px 8px;
+        gap: 6px;
+        padding-inline: 10px 8px;
       }
 
       & #viewsManagerStatusAction #actionSelector {
@@ -690,8 +695,78 @@
     border-radius: 999px;
   }
 
-  html.ziaPdf dialog.dialog {
+  /* the newer ones (a signature, a picture's description, a comment), which have colours of their own */
+  html.ziaPdf :is(dialog.dialog, .dialog) {
+    --dialog-bg-color: var(--zia-pdf-card);
+    --dialog-border-color: var(--zia-pdf-line);
+    --dialog-shadow: var(--zia-pdf-shadow);
+    --text-primary-color: var(--zia-pdf-ink);
+    --text-secondary-color: color-mix(in srgb, var(--zia-pdf-ink) 65%, transparent);
+    --separator-color: var(--zia-pdf-line);
+    --textarea-border-color: transparent;
+    --textarea-bg-color: var(--zia-pdf-soft);
+    --textarea-fg-color: var(--zia-pdf-ink);
+    --input-text-bg-color: var(--zia-pdf-soft);
+    --input-text-fg-color: var(--zia-pdf-ink);
+    --link-fg-color: var(--zia-pdf-lit);
+    --link-hover-fg-color: var(--zia-pdf-lit);
+    --focus-ring-outline: 2px solid var(--zia-pdf-lit);
+    --preview-image-bg-color: var(--zia-pdf-softer);
     border-radius: 18px;
+
+    & .mainContainer {
+      & button:not(.toggle-button, .closeButton, .clearInputButton, [role="tab"]) {
+        border-radius: 999px;
+      }
+
+      & textarea {
+        border-radius: 12px;
+      }
+
+      & input[type="text"]:not(#addSignatureTypeInput) {
+        border-color: transparent;
+        border-radius: 999px;
+        padding-inline: 12px;
+      }
+    }
+
+    & .primaryButton:disabled {
+      border-color: transparent;
+      background: var(--zia-pdf-soft);
+      color: var(--zia-pdf-ink);
+      opacity: 0.45;
+    }
+  }
+
+  html.ziaPdf #addSignatureDialog {
+    --signature-bg: var(--zia-pdf-softer);
+    --bg-hover: var(--zia-pdf-soft);
+    --tab-top-line-inactive-color: transparent;
+    --tab-top-line-hover-color: transparent;
+    --tab-top-line-active-color: transparent;
+    --tab-top-line-active-hover-color: transparent;
+    --tab-bg: transparent;
+    --tab-bg-active-color: var(--zia-pdf-picked);
+    --tab-bg-active-hover-color: var(--zia-pdf-picked);
+    --tab-text-active-color: var(--zia-pdf-lit);
+    --tab-text-active-hover-color: var(--zia-pdf-lit);
+    --tab-panel-border-radius: 14px;
+
+    & .mainContainer [role="tablist"] {
+      box-sizing: border-box;
+      gap: 4px;
+      padding-inline: 16px;
+
+      & > [role="tab"] {
+        height: 32px;
+        border-width: 0;
+        border-radius: 999px;
+
+        &:focus-visible {
+          outline-color: var(--zia-pdf-lit);
+        }
+      }
+    }
   }
 
   html.ziaPdf :is(.primaryButton, .secondaryButton) {

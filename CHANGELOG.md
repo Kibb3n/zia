@@ -34,6 +34,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- Picture-in-picture is tidier. Its buttons are round icons, with their names as you point at them, play and pause are
+  smaller, and the sound, progress and time share one slim bar, where the volume comes out as you point at the speaker.
+  Only the video's edges darken behind them, and small players keep their progress line.
 - Apple Intelligence gives longer, fuller answers to questions with something to explain, and more the higher the
   effort. On Max it plans the answer and writes it part by part, 500 words or more on any Mac with an M1 or later. A
   plain fact still gets a line, and "briefly" still means briefly.
@@ -85,6 +88,10 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Picture-in-picture's subtitles panel fits in the player again, and its button shows when subtitles are on. Newer
+  versions of Zen had changed the parts it's made of.
+- In a PDF, the find bar opens under the viewer's toolbar instead of over its buttons. Adding a signature or a picture's
+  description looks like the rest of the viewer, and "Manage", for the pages you've ticked, no longer runs off the edge.
 - Split view with three or four panes. A new pane took half of the one beside it, so a fourth was a sliver with no room
   for its address, its buttons spilling out. Panes now share the space evenly, and where that leaves them too thin they
   go two by two. If you don't pick a page for the new pane, the others go back as they were.
