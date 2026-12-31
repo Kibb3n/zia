@@ -362,6 +362,7 @@
     safely("watchSelectedTabGlow", watchSelectedTabGlow);
     safely("watchSplitDrop", watchSplitDrop);
     safely("watchSplitPanes", watchSplitPanes);
+    safely("giveSplitsRoom", giveSplitsRoom);
     ifOn("find-bar", "watchFindBars", watchFindBars);
     safely("watchSpaceColor", watchSpaceColor);
     safely("recolourSpacesWithScheme", recolourSpacesWithScheme);

@@ -306,6 +306,20 @@
   }
 }
 
+/* A split of four is icons alone in the sidebar: there was room for one letter of each name */
+:root[zen-sidebar-expanded="true"]:not(#zia-none) tab-group[split-view-group] > .tab-group-container:has(> .tabbrowser-tab:nth-of-type(4)) > .tabbrowser-tab > .tab-stack > .tab-content {
+  justify-content: center !important;
+  padding-inline: 0 !important;
+
+  & > .tab-label-container {
+    display: none !important;
+  }
+
+  & > .tab-icon-stack {
+    margin-inline: 0 !important;
+  }
+}
+
 #zia-workspace-slot .zen-current-workspace-indicator-name,
 #zia-space-label {
   color: rgb(255, 255, 255) !important;

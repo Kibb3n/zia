@@ -85,6 +85,11 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Split view with three or four panes. A new pane took half of the one beside it, so a fourth was a sliver with no room
+  for its address, its buttons spilling out. Panes now share the space evenly, and where that leaves them too thin they
+  go two by two. If you don't pick a page for the new pane, the others go back as they were.
+- Narrower panes keep their move, add and expand buttons. The + goes once there are four panes, the most Zen has.
+- In the sidebar, a split of four shows its sites' icons, centred, instead of one letter of each name.
 - An open essential that's stretched along its row has its site's colours all the way round. With "Ultra" on they turned
   away from its ends, which were left grey.
 - Switching spaces after a change between light and dark: the space coming in had its name and "New Tab" in the old

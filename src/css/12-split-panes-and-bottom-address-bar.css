@@ -382,21 +382,33 @@
   cursor: grab;
 }
 
-/* A narrow pane keeps its room for the address: move, add and expand (Zen's "Separate Tab from
-   Split") are on a right-click of its toolbar too. The narrowest leave out forward and copy link,
-   which have shortcuts, or the address was cut to two letters */
+/* A narrow pane keeps its room for the address: first go forward and copy link, which have
+   shortcuts, and the sidebar's button on all but the first pane; then move, add and expand, which
+   are on a right-click of its toolbar too; and at the last all but back and close */
 .browserContainer:has(> .zia-pane-bar) {
   container: zia-pane / inline-size;
 }
 
+/* (Zen has four panes at most) */
+:root[zia-split-full] .zia-pane-add {
+  display: none;
+}
+
 @container zia-pane (max-width: 440px) {
+  .zia-pane-bar > :is(.zia-pane-forward, .zia-pane-copy-link),
+  .zia-pane-bar:not([first]) > .zia-pane-sidebar {
+    display: none;
+  }
+}
+
+@container zia-pane (max-width: 330px) {
   .zia-pane-bar > :is(.zia-pane-move, .zia-pane-add, .zia-pane-expand) {
     display: none;
   }
 }
 
-@container zia-pane (max-width: 320px) {
-  .zia-pane-bar > :is(.zia-pane-forward, .zia-pane-copy-link) {
+@container zia-pane (max-width: 240px) {
+  .zia-pane-bar > :is(.zia-pane-reload, .zia-pane-site-settings) {
     display: none;
   }
 }

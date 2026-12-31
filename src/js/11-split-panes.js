@@ -301,6 +301,7 @@
     paneFrame = null;
     const containers = paneBarsOn() ? splitContainers() : [];
     setFlag("zia-split", containers.length > 1);
+    setFlag("zia-split-full", containers.length >= (window.gZenViewSplitter?.MAX_TABS || 4));
 
     for (const bar of gBrowser.tabpanels.querySelectorAll(".zia-pane-bar")) {
       const container = bar.closest(".browserSidebarContainer");
