@@ -21,6 +21,20 @@ Every release of Zia, newest first. The format follows
 - The little notes in the corner ("Copied current URL!") look like Zia's other cards: the toolbar's colour,
   Zia's corners and edge, and flat buttons in place of the raised black one. They're see-through when hover
   cards are.
+- With Apple Intelligence, a chat in a tab answers tidily: the answer first, then the reasons in order. It
+  read like thinking out loud, going through what each result did and didn't mention, half of it in bold.
+- Tell a chat in a tab something ("my name's Sam", "I like jazz") and it answers as a friend would. It
+  searched the web for it.
+- With Apple Intelligence, a chat in a tab gives recipes and dinner ideas itself.
+- With Apple Intelligence, checking an answer takes 8 seconds at most once it's there to read, and is done
+  once. In a chat in a tab it's instant. Max used to go over it twice.
+
+### Fixed
+
+- AI sidebar: "What is my name" is answered from Memory, or from what you said in the chat. It searched the
+  web, and could call you by the name of someone in a film.
+- With Apple Intelligence, what Memory knows about what you eat counts for anything about food: a vegetarian
+  gets a jambalaya without the chicken.
 
 ## [2.130.0] — 2026-12-30
 

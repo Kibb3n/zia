@@ -221,17 +221,27 @@
   // of it matches), and questions about yourself. For those, every fact may matter.
   const MEM_ADVICE =
     /\b(?:recommend\w*|suggest\w*|for me|about me|who am i|am i|(?:should|shall|can|could|do|would) i (?!use\b)(?:get|buy|cook|make|eat|drink|wear|watch|read|play|go|visit|do|try|need|like|choose|pick|learn|take|book|order|have)|help me (?:choose|pick|decide|plan|find)|(?:gift|present|meal|dinner|lunch|breakfast|recipe|holiday|trip|weekend) (?:ideas?|plans?)|ideas? for|plan (?:me|my|a|an|our)|what(?:'s|’s|s| is) my|do you know (?:my|where i|what i|who i))\b/i;
-  // a question about yourself and nothing else
-  const MEM_MINE = /^\s*(?:(?:what|who|when|where)(?:'s|’s|s| is| are| was) my|do you (?:know|remember) (?:my|where i|what i|who i)|who am i|where (?:do|did) i (?:live|work))\b/i;
+  // a question about yourself: the answer is in Memory, or in what was said in the chat
+  const MEM_MINE =
+    /^\s*(?:(?:hey|hi|so|ok(?:ay)?|and)[\s,]+)?(?:(?:what|who|when|where|which|how old)(?:'s|’s|s| is| are| was)? my\b|who am i\b|how old am i\b|am i (?:an? )?\p{L}+[\s?]*$|(?:what|where|who|how many|which) .{0,30}\b(?:do|did|am|have) i\b|do i (?:like|eat|drink|have|own|live|work|play)\b|(?:do you )?(?:know|remember) (?:my|me|where i|what i|who i|if i)\b)/iu;
+  // and one that nothing on the web could answer, whether Memory has it or not ("what is my name" found a Korean drama, and called you
+  // Ji-woo after someone in it)
+  const MEM_ONLY_YOU =
+    /^\s*(?:(?:hey|hi|so|ok(?:ay)?|and)[\s,]+)?(?:(?:(?:what|who|when|how old)(?:'s|’s|s| is| are| was)?|(?:do you )?(?:know|remember)) my (?:\p{L}+['’]?s? )?(?:(?:full|first|last|middle|favou?rite) )?(?:name|surname|nickname|age|birthday|job|pronouns|diet|allerg\p{L}+|dogs?|cats?|pets?|kids?|child(?:ren)?|sons?|daughters?|wife|husband|partner|girlfriend|boyfriend|brothers?|sisters?|mum|mom|dad|hobb\p{L}+|colou?r|food|band|music|film|movie|home ?town)(?: (?:name|called|named))?|who am i|how old am i|where (?:do i (?:live|work)|am i from)|what do i (?:like|do for (?:work|a living))|do i (?:like|eat|drink) \p{L}+(?: \p{L}+)?|how many \p{L}+ do i have|(?:do you )?(?:know|remember) (?:me|who i am|where i (?:live|work)))[\s?.!]*(?:again|called|named)?[\s?.!]*$/iu;
   // and where you live matters to these
   const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
+  // as what you eat does to anything about food
+  const MEM_FOOD_ASK =
+    /\b(?:recipes?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
+  const MEM_FOOD =
+    /\b(?:vegetarian|vegan|pescatarian|veggie|halal|kosher|keto|coeliac|celiac|diabetic|diet|allerg\w+|intoleran\w+|(?:gluten|dairy|lactose|nut)s?|(?:don['’]?t|do not|can['’]?t|cannot|never) eat)\b/i;
   const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;
   // The facts for the model: how you like answers, always; the rest only when the question gives a reason to. They used to go with every
   // question whenever they fitted, and a small model told that you live in Leeds brings Leeds into an answer about France.
   // { text, list }
   function memFactsFor(d, q, room) {
     let facts = d.facts;
-    if (facts.length && !MEM_ADVICE.test(q)) {
+    if (facts.length && !MEM_ADVICE.test(q) && !MEM_MINE.test(q)) {
       // (without the words that are in most facts and say nothing: "how many people live there" isn't about where you live)
       const about = [...new Set(ftokens(q))].filter((w) => !MEM_PLAIN.has(w)),
         sc = about.length
@@ -240,8 +250,25 @@
               about.join(" ")
             )
           : [],
-        place = MEM_PLACE_ASK.test(q);
-      facts = facts.filter((f, i) => MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)));
+        place = MEM_PLACE_ASK.test(q),
+        food = MEM_FOOD_ASK.test(q);
+      facts = facts.filter(
+        (f, i) =>
+          MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)) || (food && MEM_FOOD.test(f.text))
+      );
+    }
+    // a question about yourself gets the facts it's about, if any are: with the rest beside them it told you where you live as well
+    if (facts.length && MEM_MINE.test(q) && !MEM_ADVICE.test(q.replace(/what(?:'s|’s|s| is) my\b/i, ""))) {
+      const sc = passageScores(
+          facts.map((f) => f.text),
+          ftokens(q)
+            .filter((w) => !MEM_VERBS.has(w))
+            .join(" ")
+        ),
+        food = MEM_FOOD_ASK.test(q),
+        place = /\bwhere\b/i.test(q);
+      const about = facts.filter((f, i) => sc[i] > 0 || (food && MEM_FOOD.test(f.text)) || (place && MEM_PLACE.test(f.text)));
+      facts = about.length ? about : facts;
     }
     if (!facts.length) {
       return { text: "", list: [] };
@@ -273,6 +300,8 @@
       " "
     )
   );
+  // (words that don't show a question is about a fact: "where can I live cheaply" isn't about where you live)
+  const MEM_VERBS = new Set("like love loves prefer use uses using have work works working live lives know called about also just really good make want need".split(" "));
   const memStem = (w) => w.replace(/(?:ies|es|s|ing|ed)$/, "");
   function memFactsUsed(list, ask, answer) {
     const said = new Set([...ftokens(answer), ...ftokens(ask)].map(memStem));

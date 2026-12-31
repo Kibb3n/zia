@@ -268,7 +268,7 @@
           "Quick, short answers.",
           "One careful pass. The answer is as long as the question needs.",
           "Reads long pages in full, drafts an answer, then fact-checks it against the page. Slower.",
-          "The same, with a second fact-check. Slowest.",
+          "The same, and reads more: links, attachments and long pages. Slowest.",
         ][v - 1];
       }
       const base = ["Quick, short answers.", "Balanced answers.", "Thorough answers.", "The most careful answers."][

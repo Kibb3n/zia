@@ -129,18 +129,22 @@
   }
   // High and Max on the small on-device model: draft an answer, have a strict checker compare it with the sources claim by claim,
   // and only if it finds problems rewrite the answer to fix them. The rewrite may not add anything or get longer, so effort buys
-  // accuracy and not extra words. Max checks twice. Returns the final text, or null to fall back to a normal single pass.
+  // accuracy and not extra words. Returns the final text, or null to fall back to a normal single pass.
   const CHECK_SYSTEM =
     "You are a strict fact-checker. You get SOURCE material, the user's REQUEST and a DRAFT answer. Go through the draft claim by claim. " +
     "A claim is a problem if the source does not state it, if the source contradicts it, or if a name, number, date, price or quote differs from the source. " +
     "Plain connecting language is fine. Also flag it if the draft ignores what the request asked, or says the source covers something it doesn't. " +
     "If there are no problems, reply exactly OK. Otherwise reply with one problem per line: what the draft says, and what the source actually says (or that the source never says it). Nothing else.";
   // High and Max: the draft is the answer you already see streaming; this then checks it and, only if it finds problems, returns
-  // the corrected text to put in its place (null = the draft stands). Max checks twice.
+  // the corrected text to put in its place (null = the draft stands).
   // judging ("is it worth it?"): the verdict is the answer's own and isn't in the source, so only its figures, dates and quotes are checked.
   const JUDGING =
     /\b(?:worth (?:it|the|buying|getting|reading|watching|going|seeing|applying|a)|should (?:i|we)|would you|recommend|good (?:deal|buy|choice|fit|idea)|any good|who (?:is|would|should) (?:it|this|they|that)|better (?:for|than|choice)|(?:your|you) (?:opinion|take|view|think)|verdict|pros and cons)\b/i;
-  async function checkAndFix(req, draft, signal, setStatus, rounds, judging) {
+  // Once, and for a few seconds at most: the answer is already there to read. It used to go round twice, half a minute of "Correcting the
+  // answer…" for a change that was as often for the worse.
+  const CHECK_MS = 8000;
+  async function checkAndFix(req, draft, stop, setStatus, judging) {
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(CHECK_MS)].filter(Boolean));
     const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + "…");
     const c = req.messages[0].content,
       i = c.lastIndexOf("=== REQUEST ===");
@@ -150,55 +154,47 @@
       groundAnswer(t, req.evidence)
         .unsupported.map((f) => `The draft says ${f.shown}, but that does not appear anywhere in the source.`)
         .join("\n");
-    let text = draft,
-      changed = false;
     try {
-      for (let r = 0; r < rounds; r++) {
-        setStatus(r ? "Checking it again…" : "Checking the facts…");
-        const fromCode = codeFound(text); // figures, dates and quotes matched against the full sources, in code
-        const raw = judging
-          ? ""
-          : (
-              await askOnce(
-                CHECK_SYSTEM,
-                `=== SOURCE ===\n${cut(src, 5000)}\n\n=== REQUEST ===\n${cut(ask, 300)}\n\n=== DRAFT ===\n${cut(text, 1500)}`,
-                signal,
-                true
-              )
-            ).trim();
-        // (it tends to copy the draft out first: only its own lines are problems)
-        const said = /^OK\b/i.test(raw)
-          ? ""
-          : raw
-              .split("\n")
-              .filter(
-                (l) => l.trim().length > 12 && !text.includes(l.trim()) && !/^(?:\W*)(?:OK|no problems?)\b/i.test(l)
-              )
-              .join("\n");
-        const verdict = [fromCode, said].filter(Boolean).join("\n");
-        if (!verdict) {
-          break;
-        }
-        setStatus("Correcting the answer…");
-        const fixed = (
-          await askOnce(
-            req.system,
-            `${cut(src, 4800)}\n\n=== DRAFT ANSWER ===\n${cut(text, 1500)}\n\n=== PROBLEMS FOUND IN THE DRAFT ===\n${cut(verdict, 600)}\n\n=== REQUEST ===\n${cut(ask, 400)}\n\n` +
-              "Rewrite the draft as the final answer. Fix or remove every problem listed, using only the source; if a figure, date or quote can't be found in the source, leave it out instead of guessing. Keep everything that was correct, keep the same friendly flowing paragraphs with no lists, and do not make it longer. Reply with only the answer.",
-            signal
-          )
-        ).trim();
-        if (fixed && !isRefusal(fixed)) {
-          text = fixed;
-          changed = true;
-        }
+      setStatus("Checking the facts…");
+      const fromCode = codeFound(draft); // figures, dates and quotes matched against the full sources, in code
+      const raw = judging
+        ? ""
+        : (
+            await askOnce(
+              CHECK_SYSTEM,
+              `=== SOURCE ===\n${cut(src, 5000)}\n\n=== REQUEST ===\n${cut(ask, 300)}\n\n=== DRAFT ===\n${cut(draft, 1500)}`,
+              signal,
+              true
+            )
+          ).trim();
+      // (it tends to copy the draft out first: only its own lines are problems)
+      const said = /^OK\b/i.test(raw)
+        ? ""
+        : raw
+            .split("\n")
+            .filter(
+              (l) => l.trim().length > 12 && !draft.includes(l.trim()) && !/^(?:\W*)(?:OK|no problems?)\b/i.test(l)
+            )
+            .join("\n");
+      const verdict = [fromCode, said].filter(Boolean).join("\n");
+      if (!verdict) {
+        return null;
       }
-      return changed ? text : null;
+      setStatus("Correcting the answer…");
+      const fixed = (
+        await askOnce(
+          req.system,
+          `${cut(src, 4800)}\n\n=== DRAFT ANSWER ===\n${cut(draft, 1500)}\n\n=== PROBLEMS FOUND IN THE DRAFT ===\n${cut(verdict, 600)}\n\n=== REQUEST ===\n${cut(ask, 400)}\n\n` +
+            "Rewrite the draft as the final answer. Fix or remove every problem listed, using only the source; if a figure, date or quote can't be found in the source, leave it out instead of guessing. Keep everything that was correct, keep the same friendly flowing paragraphs with no lists, and do not make it longer. Reply with only the answer.",
+          signal
+        )
+      ).trim();
+      return fixed && !isRefusal(fixed) ? fixed : null;
     } catch (e) {
-      if (e.name === "AbortError" || signal?.aborted) {
+      if (stop?.aborted) {
         throw e;
       }
-      return null;
+      return null; // (out of time: the answer stays as it is)
     }
   }
   // Apple's safety filter sometimes refuses harmless requests (usually because of something on the page, like a news story).

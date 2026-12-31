@@ -57,9 +57,10 @@
       const clean = (t) =>
         page?.youtube && seek ? scrubStamps(wantTs ? snapToChapters(t, page.chapters) : t, page.seconds, wantTs) : t;
       // [L3] -> a real link; the model's [[suggest-web]] flag (or the start of it, mid-stream) is never shown
+      const plainChat = full && provider() === "apple"; // (the small model needs tidying after: see tidyAnswer)
       const view = (t) =>
         expandLinkRefs(
-          String(t)
+          (plainChat ? fewerBolds(t) : String(t))
             .replace(WEB_MARK, "")
             .replace(/\n?\s*\[\[[a-z-]{0,12}\]?$/i, ""),
           page?.links
@@ -428,7 +429,7 @@
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
-          webDown = foundNothing = plainFact = false;
+          webDown = foundNothing = plainFact = aboutYou = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -1176,13 +1177,15 @@
           // the globe (web + links) or, without it, the links on the loaded page; the built-in search tool of Gemini/Claude only ever runs with the globe
           // (found in your memory, and the globe is off: the page's own links aren't what you meant)
           // (nor is there anything on the web about what you read last week, or what your dog is called: it's in your memory)
-          const asked = new Set(ftokens(askText).filter((w) => !MEM_PLAIN.has(w)));
-          const inMemory =
-            full &&
-            (memHit || (MEM_MINE.test(askText) && memSent.some((f) => ftokens(f.text).some((w) => asked.has(w)))));
+          const asked = new Set(ftokens(askText));
+          aboutYou =
+            (!lastU?.fromSkill &&
+              MEM_MINE.test(askText) &&
+              (MEM_ONLY_YOU.test(askText) || memSent.some((f) => ftokens(f.text).some((w) => asked.has(w) && !MEM_VERBS.has(w)))));
           const wantsSearch =
             !prior &&
-            !inMemory &&
+            !aboutYou &&
+            !(full && memHit) &&
             !direct &&
             !handled &&
             !(album && (await researchAlbum())) &&
@@ -1475,7 +1478,7 @@
                 // High and Max: what you just watched stream is the draft; check it, and replace it only if something was wrong
                 // (not when there's nothing to check against, nor for writing and explaining: a draft, an analogy or a flashcard isn't
                 // meant to be in the page, and the checker used to strip them out)
-                if (effort() >= 3 && said && !isRefusal(said) && reqNow.evidence && reqNow !== verdict && !noCheck) {
+                if (effort() >= 3 && said && !isRefusal(said) && reqNow.evidence && reqNow !== verdict && !noCheck && !reqNow.open) {
                   clearTimeout(paintTimer);
                   paintTimer = null;
                   if (acc.length > shown) {
@@ -1499,10 +1502,10 @@
                     said,
                     signal,
                     setStatus,
-                    effort() >= 4 ? 2 : 1,
-                    // (a short answer to a plain question is only checked in code, for names and figures that aren't in the sources: a
-                    // second look by the small model took longer than the answer, and "corrected" the right ones)
-                    JUDGING.test(askText) || plainFact
+                    // (in a chat with no page an answer is only checked in code, for names and figures that aren't in the sources: a second
+                    // look by the small model took longer than the answer, "corrected" right ones as often as wrong, and what it
+                    // wrote instead was about the sources)
+                    JUDGING.test(askText) || plainFact || !!reqNow.evidence.noPage
                   );
                   if (flow.active?.state === "active") {
                     flow.active.done();
@@ -1563,6 +1566,9 @@
           paintTimer = null;
           endThink();
           acc = acc.replace(WEB_MARK, "").replace(/\s+$/, ""); // the model's search flag has been noted; it's not part of the answer
+          if (plainChat && !prior && evidenceNow?.noPage && webCtx && !(askedNow?.refs || []).length && acc.length > segStart) {
+            acc = acc.slice(0, segStart) + tidyAnswer(acc.slice(segStart));
+          }
           if (evidenceNow && effort() >= 2 && !prior && acc.length > segStart) {
             // figures, dates and quotes must be in the sources; citations are checked
             const seg = acc.slice(segStart),

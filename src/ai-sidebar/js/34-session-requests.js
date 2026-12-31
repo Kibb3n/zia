@@ -175,9 +175,16 @@
     }
     // What Memory knows about you goes with the instructions: used when it matters to the request, never brought up for its own sake.
     // (The on-device model gets the short version: its window is small.)
-    const memNote = (apple) =>
+    // mine: they're asking about themselves, so it's the answer
+    const memNote = (apple, req = "") =>
       !memFacts
-        ? ""
+        ? aboutYou
+          ? "\n\nThe user is asking about themselves. If they said it earlier in this conversation, answer from that. Otherwise reply exactly: I don't know that yet."
+          : ""
+        : aboutYou
+          ? `\n\nWhat you know about the user, in their own words, so "I" and "my" mean the user ("My name is Sam" means the user is called Sam):\n${memFacts}\nThey are asking about themselves: answer from this and from the conversation, in one short sentence, speaking to them as "you". (Asked "do I eat meat", with "I am vegetarian" above: "No, you're vegetarian.") If it isn't there, reply exactly: I don't know that yet. Tell me and I'll remember it.`
+        : apple && (MEM_ADVICE.test(req) || MEM_MINE.test(req) || MEM_FOOD_ASK.test(req) || MEM_PLACE_ASK.test(req))
+          ? `\n\nAbout the user, in their own words, so "I" is the user:\n${memFacts}\nYour answer has to suit them: never suggest something that goes against this (no meat for a vegetarian, even if a result has it). Leave out what has nothing to do with the request, and don't list what you know about them.`
         : apple
           ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. The rest is only background: use it if the request depends on it, otherwise ignore it. Never mention it, and never say the user did, read or looked at something.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
@@ -323,9 +330,29 @@
           !memPages &&
           !attachedTo(lastU).length &&
           (webDown || foundNothing || !convo.some((m) => m.role === "assistant" && m.webText));
+        // something they tell it ("I like jazz") gets a word back, and nothing else around it
+        if (full && !pageOn && !webCtx && !memPages && !resuming && !attachedTo(lastU).length && isTelling(req)) {
+          const said = upto
+            .slice(-4)
+            .map((m) => `${m.role === "user" ? "User" : "You"}: ${(m.label || m.content).slice(0, 220)}`)
+            .join("\n");
+          return {
+            system: TELL_SYSTEM + (pref("language", "").trim() ? `\n\nAlways reply in ${pref("language", "").trim()}.` : ""),
+            pageBlock: "",
+            web: false,
+            evidence: null,
+            messages: [{ role: "user", content: (said ? `Earlier in the chat:\n${said}\n\nNow they say:\n` : "") + req }],
+          };
+        }
+        // (what they don't eat, said right beside the request: from the instructions alone a vegetarian got chicken in the jambalaya)
+        const diet = memSent
+          .filter((f) => MEM_FOOD.test(f.text))
+          .map((f) => `“${f.text}”`)
+          .join(", ");
+        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(req));
         const system =
-          systemPrompt(full, bare) +
-          memNote(true) +
+          systemPrompt(full, open ? "open" : bare) +
+          memNote(true, req) +
           leadNote +
           (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
@@ -461,11 +488,15 @@
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
+                  : open && isFoodAsk(req)
+                    ? `\n\n(${diet ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. ` : ""}Give it yourself, from what you know; use a result only if it's about exactly this. For a recipe: a line on the dish, then the ingredients with amounts as a list, then numbered steps. For ideas: three to five as a list, each with a few words on it. Don't mention the results.)`
+                  : open
+                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then one or two paragraphs of two to four connected sentences each: the main reasons or facts, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Keep it under 130 words.)"
                   : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
                     ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
                       `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
                   : full && !pageOn && !docs.length
-                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't describe the results or mention a page: just answer.)"
+                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't mention the results, the sources or the material, or say what they do or don't cover: just answer, in good order, and stop.)"
                     : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
@@ -520,6 +551,7 @@
         }
         return {
           system,
+          open,
           pageBlock: "",
           web: false,
           // everything the answer may legitimately draw on, kept whole (not cut to the window) so the answer can be checked against it
@@ -582,7 +614,7 @@
       const nativeWeb =
         isNative() && !searchBroken.has(provider()) && !linkSearch && !webCtx && (forced ? !ownSearch() : autoSearch());
       return {
-        system: systemPrompt(full) + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
+        system: systemPrompt(full) + memNote(false, req) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
         pageBlock: "",
         messages: msgs,
         web: nativeWeb,

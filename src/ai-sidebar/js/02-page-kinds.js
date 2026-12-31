@@ -207,12 +207,14 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either
+  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either, or "open": see APPLE_OPEN_SYSTEM
   const systemPrompt = (full = false, bare = false) => {
     const apple = provider() === "apple";
     let s = full
       ? apple
-        ? bare
+        ? bare === "open"
+          ? APPLE_OPEN_SYSTEM
+          : bare
           ? APPLE_BARE_SYSTEM
           : APPLE_CHAT_SYSTEM
         : CHAT_SYSTEM

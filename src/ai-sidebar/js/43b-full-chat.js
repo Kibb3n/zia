@@ -27,9 +27,29 @@
   // Searching for "write a haiku about rain" found phones, and the small model then said it couldn't write one.
   const WRITES_FACTS = /\b(?:report|articles?|essay|blog|research|biography|history|facts?|statistics|latest|news|current|today'?s?|20\d\d)\b/i;
   const SUM_WORDS = /\b(?:what(?:'?s|’s)?|is|are|of|the|calculate|work out|how much|equals?|plus|minus|times|divided|by|please|and)\b|[\d\s.,%$€£+\-×x÷*/()=?]/gi;
+  // Nor for something you tell it ("my name's Jeff", "I like jazz") or a word back ("lol", "makes sense"): searching for those found GIFs
+  // of a film, and an encyclopedia's entry on jazz. A question or a problem in it is still looked up ("I have a dog, what does he need?")
+  const TELLS =
+    /^\s*(?:(?:hi|hiya|hey|hello|ok(?:ay)?|well|so|btw|by the way|fyi)[\s,!.]+)*(?:my (?:name|pronouns|birthday|age|job)\b|(?:you can )?call me\s|(?:i['’]?m|i am)\s+(?:called|from|based|\d+|an?\s|(?:so |very |really )?[\p{L}-]+[\s.!]*$)|(?:i|we)\s+(?:(?:really|also|just|quite|absolutely)\s+)*(?:like|love|hate|enjoy|prefer|live|work|play|study)\b|(?:i|we) (?:don['’]?t|do not) (?:like|eat|drink)\b|(?:i|we) have (?:an?|two|three|four|five|\d+) (?:\p{L}+ )?(?:dogs?|cats?|pets?|kids?|child(?:ren)?|sons?|daughters?|brothers?|sisters?|wife|husband|partner)\b)/iu;
+  const ASKS_SOMETHING =
+    /\?|\b(?:what|whats|how|why|when|where|who|which|should|can|could|would|does|did|is there|are there|help|fix|find|search|look up|recommend|suggest|best|tell me|show me|error|issue|problem|broken|stuck|won['’]?t|doesn['’]?t|not working)\b/i;
+  const SAYS_BACK =
+    /^\s*(?:lo+l|lmao|(?:ha|he){2,}h?|wow|yes|yep|yeah|yup|no|nope|nah|sure|hm+|oh|ah|right|exactly|really|same|agreed|fair(?: enough)?|makes sense|good (?:one|idea|point)|(?:that['’]?s|thats) (?:right|wrong|funny|cool|great|nice)|you['’]?re (?:right|wrong|funny|welcome))[\s.!?]*$/i;
+  const isTelling = (text) => SAYS_BACK.test(text) || (TELLS.test(text) && !ASKS_SOMETHING.test(text) && text.trim().split(/\s+/).length <= 16);
+  // a question about a whole subject rather than for one fact, and not about what's going on now
+  const isOpenAsk = (text) =>
+    /^\s*(?:why\b|explain\b|tell me (?:more )?about\b|how (?:do|does|did) (?!i\b|you\b|we\b)|(?:what|whats|what['’]s) (?:is |are )?(?:the )?(?:causes?|happens|benefits|effects|risks|pros|difference)\b|(?:is|are) .{2,60}\b(?:bad|good|safe|healthy|unhealthy|dangerous|better|worse|harmful|important|hard|difficult|worth)\b|pros and cons\b)/i.test(
+      text
+    ) && !NOWISH.test(text) && !/\d/.test(text);
+  // something to cook: the small model knows plenty, and said a recipe "isn't available in the information provided"
+  const isFoodAsk = (text) =>
+    MEM_FOOD_ASK.test(text) &&
+    !/\b(?:restaurants?|takeaway|takeout|near|open|calories|history|who|when|where|why)\b/i.test(text) &&
+    /\b(?:recipes?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
   const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
   const nothingToLookUp = (text) =>
     NO_LOOKUP.test(text) ||
+    isTelling(text) ||
     (WRITE_TASK.test(text) && !WRITES_FACTS.test(text)) ||
     isSum(text);
 

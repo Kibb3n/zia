@@ -143,6 +143,39 @@
     }
     return { text: out, unsupported };
   }
+  // An answer in a chat with no page, tidied. The small model tells of its search instead of answering ("One result from 2016 refers to…",
+  // "The material doesn't clarify whether…"), and puts every other name in bold. Sentences about the material go, and the first two bold words are the only ones.
+  const ABOUT_SOURCES = [
+    // "The material doesn't clarify…", "Instead, the sources do mention…", but not "The results of the election were close"
+    /^(?:\p{L}+, )?(?:the|this|these|those|none of the|neither|both|all) (?:(?:provided|given|available|search|web|other) )*(?:materials?|sources?|results?|passages?|excerpts?|pages?) (?:(?:do|does|did|only|also|all) )*(?:(?:do|does|did)n['’]t|not|mentions?|refers?|clarif\w+|specif\w+|provides?|covers?|lacks?)\b/iu,
+    /^(?:the|a|my|your) (?:web )?search (?:for .{1,80}? )?(?:didn['’]t|did not|doesn['’]t|turned up|returned|found|shows?)\b/i,
+    /^(?:one|another|a|the) (?:(?:second|third|first|other|web|search) )?(?:result|source|reference|page|article) (?:from|refers|mentions|says|shows|titled|talks|links|connects)\b/i,
+    /\b(?:in|from|by) (?:the|these|those|any of the) (?:(?:provided|given|available|search|web|other) )*(?:materials?|sources?|search results?|passages?|excerpts?)\b/i,
+    /\b(?:information|details|material) (?:provided|given|available|above)\b/i,
+    /\b(?:to explore (?:this|it) further|you (?:might|may|could) want to (?:check|look|search|explore))\b/i,
+  ];
+  function fewerBolds(text) {
+    let n = 0;
+    return String(text).replace(/\*\*([^*\n]+)\*\*/g, (m, t) => (++n <= 2 ? m : t));
+  }
+  function tidyAnswer(text) {
+    if (/```|^\s*\|/m.test(text)) {
+      return text;
+    } // code and tables stay as they are
+    // (line by line, so a list stays one)
+    const out = text
+      .split("\n")
+      .map((l) =>
+        l
+          .split(/(?<=[.!?](?:\s?\[\d[\d, ]*\])*["”']?)[ \t]+(?=["“'*]*\p{Lu})/u)
+          .filter((s) => !ABOUT_SOURCES.some((re) => re.test(s.replace(/[*"“”]/g, "").trim())))
+          .join(" ")
+      )
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return fewerBolds(out || "I couldn't find that.");
+  }
   // The two structured replies the small model gives. Guided generation fills the fields, so nothing has to be fished out of prose.
   const tool = (name, description, properties, required) => ({
     type: "function",

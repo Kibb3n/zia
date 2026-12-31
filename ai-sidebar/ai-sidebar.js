@@ -600,8 +600,10 @@
   // the same in a chat with a tab to itself, where there's no page beside it
   const APPLE_CHAT_SYSTEM =
     "You are a friendly AI assistant in a chat that fills a tab of the user's web browser. " +
-    "Talk the way a good chatbot does in a normal conversation: warm, natural, plain language, in full sentences and short paragraphs, like a knowledgeable friend explaining something. " +
-    "Write in flowing paragraphs: do not use bullet points, numbered lists, headings or tables unless the user clearly asks for a list, steps or a table. Bold at most a key term or two. " +
+    "Write like a knowledgeable friend who has thought it over first: warm, plain language in full sentences. " +
+    "The first sentence answers the question. After it, each short paragraph makes one point that helps, in an order that makes sense, and then you stop. " +
+    "Never think out loud, and never tell the user what you searched for, what a result, source or page says or leaves out, or when it was published: just say what is true. " +
+    "Don't use headings or tables, and use a list only for steps or several separate things. Bold at most one key term. " +
     "ACCURACY COMES FIRST. When you are given sources or attachments, base every factual claim on them. " +
     "Copy names, numbers, dates, prices and quotes exactly as they appear; never round, convert, combine or guess them. " +
     "If the answer isn't in them, say so in a few words instead of filling the gap, and never say what else they leave out. " +
@@ -612,6 +614,18 @@
     "Answer from what you know. You have no web page, source or document here, so never mention one. " +
       "Never make up a fact, a name or a number: if you don't know, or it may have changed since you learned it, say so in a few words. "
   );
+  // for a question about a whole subject ("why did Rome fall", "is coffee bad for you"): made to keep to the scraps of pages it's given, the
+  // small model strung them together, though it knows the subject
+  const APPLE_OPEN_SYSTEM = APPLE_CHAT_SYSTEM.replace(
+    /ACCURACY COMES FIRST\..*?leave out\. /,
+    "Answer mainly from what you know. The search results you are given are only there to check yourself against: take figures, dates and recent news from them, and ignore whatever in them is beside the point. " +
+      "Never make up a fact, a name or a number. "
+  ).replace(/After it, each short paragraph.*?then you stop\. /, "What follows it is in an order that makes sense, and then you stop. ");
+  // and for something you tell it, which isn't a question at all
+  const TELL_SYSTEM =
+    "You are a friendly AI assistant chatting with the user. They aren't asking anything: they are telling you something about themselves, or reacting. " +
+    "Reply the way a friend would in a text message: one short sentence that responds to them, and if it fits, one short question back. Never explain or describe the subject.\n" +
+    "Examples: 'i love hiking' -> Nice! Got a favourite trail? / 'im sam' -> Hi Sam, good to meet you. What can I help with? / 'haha' -> Glad that got a laugh!";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";
@@ -1173,12 +1187,14 @@
     } // today's date on an archive puzzle
     return out.replace(/\s+/g, " ").trim();
   }
-  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either
+  // full: a chat in a tab of its own, with no page beside it. bare: nothing attached or looked up there either, or "open": see APPLE_OPEN_SYSTEM
   const systemPrompt = (full = false, bare = false) => {
     const apple = provider() === "apple";
     let s = full
       ? apple
-        ? bare
+        ? bare === "open"
+          ? APPLE_OPEN_SYSTEM
+          : bare
           ? APPLE_BARE_SYSTEM
           : APPLE_CHAT_SYSTEM
         : CHAT_SYSTEM
@@ -1940,17 +1956,27 @@
   // of it matches), and questions about yourself. For those, every fact may matter.
   const MEM_ADVICE =
     /\b(?:recommend\w*|suggest\w*|for me|about me|who am i|am i|(?:should|shall|can|could|do|would) i (?!use\b)(?:get|buy|cook|make|eat|drink|wear|watch|read|play|go|visit|do|try|need|like|choose|pick|learn|take|book|order|have)|help me (?:choose|pick|decide|plan|find)|(?:gift|present|meal|dinner|lunch|breakfast|recipe|holiday|trip|weekend) (?:ideas?|plans?)|ideas? for|plan (?:me|my|a|an|our)|what(?:'s|’s|s| is) my|do you know (?:my|where i|what i|who i))\b/i;
-  // a question about yourself and nothing else
-  const MEM_MINE = /^\s*(?:(?:what|who|when|where)(?:'s|’s|s| is| are| was) my|do you (?:know|remember) (?:my|where i|what i|who i)|who am i|where (?:do|did) i (?:live|work))\b/i;
+  // a question about yourself: the answer is in Memory, or in what was said in the chat
+  const MEM_MINE =
+    /^\s*(?:(?:hey|hi|so|ok(?:ay)?|and)[\s,]+)?(?:(?:what|who|when|where|which|how old)(?:'s|’s|s| is| are| was)? my\b|who am i\b|how old am i\b|am i (?:an? )?\p{L}+[\s?]*$|(?:what|where|who|how many|which) .{0,30}\b(?:do|did|am|have) i\b|do i (?:like|eat|drink|have|own|live|work|play)\b|(?:do you )?(?:know|remember) (?:my|me|where i|what i|who i|if i)\b)/iu;
+  // and one that nothing on the web could answer, whether Memory has it or not ("what is my name" found a Korean drama, and called you
+  // Ji-woo after someone in it)
+  const MEM_ONLY_YOU =
+    /^\s*(?:(?:hey|hi|so|ok(?:ay)?|and)[\s,]+)?(?:(?:(?:what|who|when|how old)(?:'s|’s|s| is| are| was)?|(?:do you )?(?:know|remember)) my (?:\p{L}+['’]?s? )?(?:(?:full|first|last|middle|favou?rite) )?(?:name|surname|nickname|age|birthday|job|pronouns|diet|allerg\p{L}+|dogs?|cats?|pets?|kids?|child(?:ren)?|sons?|daughters?|wife|husband|partner|girlfriend|boyfriend|brothers?|sisters?|mum|mom|dad|hobb\p{L}+|colou?r|food|band|music|film|movie|home ?town)(?: (?:name|called|named))?|who am i|how old am i|where (?:do i (?:live|work)|am i from)|what do i (?:like|do for (?:work|a living))|do i (?:like|eat|drink) \p{L}+(?: \p{L}+)?|how many \p{L}+ do i have|(?:do you )?(?:know|remember) (?:me|who i am|where i (?:live|work)))[\s?.!]*(?:again|called|named)?[\s?.!]*$/iu;
   // and where you live matters to these
   const MEM_PLACE_ASK = /\b(?:weather|forecast|near(?:by| me| here)|around here|local(?:ly)?|open now|in my (?:area|city|town|country))\b/i;
+  // as what you eat does to anything about food
+  const MEM_FOOD_ASK =
+    /\b(?:recipes?|cook(?:ing)?|bak(?:e|ing)|eat|food|dish(?:es)?|dinner|lunch|breakfast|brunch|supper|meals?|snacks?|restaurants?|takeaway|takeout|menu|starters?|desserts?)\b/i;
+  const MEM_FOOD =
+    /\b(?:vegetarian|vegan|pescatarian|veggie|halal|kosher|keto|coeliac|celiac|diabetic|diet|allerg\w+|intoleran\w+|(?:gluten|dairy|lactose|nut)s?|(?:don['’]?t|do not|can['’]?t|cannot|never) eat)\b/i;
   const MEM_PLACE = /\b(?:live|living|based|moved|home ?town|my (?:city|town|country|home))\b/i;
   // The facts for the model: how you like answers, always; the rest only when the question gives a reason to. They used to go with every
   // question whenever they fitted, and a small model told that you live in Leeds brings Leeds into an answer about France.
   // { text, list }
   function memFactsFor(d, q, room) {
     let facts = d.facts;
-    if (facts.length && !MEM_ADVICE.test(q)) {
+    if (facts.length && !MEM_ADVICE.test(q) && !MEM_MINE.test(q)) {
       // (without the words that are in most facts and say nothing: "how many people live there" isn't about where you live)
       const about = [...new Set(ftokens(q))].filter((w) => !MEM_PLAIN.has(w)),
         sc = about.length
@@ -1959,8 +1985,25 @@
               about.join(" ")
             )
           : [],
-        place = MEM_PLACE_ASK.test(q);
-      facts = facts.filter((f, i) => MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)));
+        place = MEM_PLACE_ASK.test(q),
+        food = MEM_FOOD_ASK.test(q);
+      facts = facts.filter(
+        (f, i) =>
+          MEM_STYLE.test(f.text) || sc[i] > 0 || (place && MEM_PLACE.test(f.text)) || (food && MEM_FOOD.test(f.text))
+      );
+    }
+    // a question about yourself gets the facts it's about, if any are: with the rest beside them it told you where you live as well
+    if (facts.length && MEM_MINE.test(q) && !MEM_ADVICE.test(q.replace(/what(?:'s|’s|s| is) my\b/i, ""))) {
+      const sc = passageScores(
+          facts.map((f) => f.text),
+          ftokens(q)
+            .filter((w) => !MEM_VERBS.has(w))
+            .join(" ")
+        ),
+        food = MEM_FOOD_ASK.test(q),
+        place = /\bwhere\b/i.test(q);
+      const about = facts.filter((f, i) => sc[i] > 0 || (food && MEM_FOOD.test(f.text)) || (place && MEM_PLACE.test(f.text)));
+      facts = about.length ? about : facts;
     }
     if (!facts.length) {
       return { text: "", list: [] };
@@ -1992,6 +2035,8 @@
       " "
     )
   );
+  // (words that don't show a question is about a fact: "where can I live cheaply" isn't about where you live)
+  const MEM_VERBS = new Set("like love loves prefer use uses using have work works working live lives know called about also just really good make want need".split(" "));
   const memStem = (w) => w.replace(/(?:ies|es|s|ing|ed)$/, "");
   function memFactsUsed(list, ask, answer) {
     const said = new Set([...ftokens(answer), ...ftokens(ask)].map(memStem));
@@ -8762,18 +8807,22 @@
   }
   // High and Max on the small on-device model: draft an answer, have a strict checker compare it with the sources claim by claim,
   // and only if it finds problems rewrite the answer to fix them. The rewrite may not add anything or get longer, so effort buys
-  // accuracy and not extra words. Max checks twice. Returns the final text, or null to fall back to a normal single pass.
+  // accuracy and not extra words. Returns the final text, or null to fall back to a normal single pass.
   const CHECK_SYSTEM =
     "You are a strict fact-checker. You get SOURCE material, the user's REQUEST and a DRAFT answer. Go through the draft claim by claim. " +
     "A claim is a problem if the source does not state it, if the source contradicts it, or if a name, number, date, price or quote differs from the source. " +
     "Plain connecting language is fine. Also flag it if the draft ignores what the request asked, or says the source covers something it doesn't. " +
     "If there are no problems, reply exactly OK. Otherwise reply with one problem per line: what the draft says, and what the source actually says (or that the source never says it). Nothing else.";
   // High and Max: the draft is the answer you already see streaming; this then checks it and, only if it finds problems, returns
-  // the corrected text to put in its place (null = the draft stands). Max checks twice.
+  // the corrected text to put in its place (null = the draft stands).
   // judging ("is it worth it?"): the verdict is the answer's own and isn't in the source, so only its figures, dates and quotes are checked.
   const JUDGING =
     /\b(?:worth (?:it|the|buying|getting|reading|watching|going|seeing|applying|a)|should (?:i|we)|would you|recommend|good (?:deal|buy|choice|fit|idea)|any good|who (?:is|would|should) (?:it|this|they|that)|better (?:for|than|choice)|(?:your|you) (?:opinion|take|view|think)|verdict|pros and cons)\b/i;
-  async function checkAndFix(req, draft, signal, setStatus, rounds, judging) {
+  // Once, and for a few seconds at most: the answer is already there to read. It used to go round twice, half a minute of "Correcting the
+  // answer…" for a change that was as often for the worse.
+  const CHECK_MS = 8000;
+  async function checkAndFix(req, draft, stop, setStatus, judging) {
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(CHECK_MS)].filter(Boolean));
     const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + "…");
     const c = req.messages[0].content,
       i = c.lastIndexOf("=== REQUEST ===");
@@ -8783,55 +8832,47 @@
       groundAnswer(t, req.evidence)
         .unsupported.map((f) => `The draft says ${f.shown}, but that does not appear anywhere in the source.`)
         .join("\n");
-    let text = draft,
-      changed = false;
     try {
-      for (let r = 0; r < rounds; r++) {
-        setStatus(r ? "Checking it again…" : "Checking the facts…");
-        const fromCode = codeFound(text); // figures, dates and quotes matched against the full sources, in code
-        const raw = judging
-          ? ""
-          : (
-              await askOnce(
-                CHECK_SYSTEM,
-                `=== SOURCE ===\n${cut(src, 5000)}\n\n=== REQUEST ===\n${cut(ask, 300)}\n\n=== DRAFT ===\n${cut(text, 1500)}`,
-                signal,
-                true
-              )
-            ).trim();
-        // (it tends to copy the draft out first: only its own lines are problems)
-        const said = /^OK\b/i.test(raw)
-          ? ""
-          : raw
-              .split("\n")
-              .filter(
-                (l) => l.trim().length > 12 && !text.includes(l.trim()) && !/^(?:\W*)(?:OK|no problems?)\b/i.test(l)
-              )
-              .join("\n");
-        const verdict = [fromCode, said].filter(Boolean).join("\n");
-        if (!verdict) {
-          break;
-        }
-        setStatus("Correcting the answer…");
-        const fixed = (
-          await askOnce(
-            req.system,
-            `${cut(src, 4800)}\n\n=== DRAFT ANSWER ===\n${cut(text, 1500)}\n\n=== PROBLEMS FOUND IN THE DRAFT ===\n${cut(verdict, 600)}\n\n=== REQUEST ===\n${cut(ask, 400)}\n\n` +
-              "Rewrite the draft as the final answer. Fix or remove every problem listed, using only the source; if a figure, date or quote can't be found in the source, leave it out instead of guessing. Keep everything that was correct, keep the same friendly flowing paragraphs with no lists, and do not make it longer. Reply with only the answer.",
-            signal
-          )
-        ).trim();
-        if (fixed && !isRefusal(fixed)) {
-          text = fixed;
-          changed = true;
-        }
+      setStatus("Checking the facts…");
+      const fromCode = codeFound(draft); // figures, dates and quotes matched against the full sources, in code
+      const raw = judging
+        ? ""
+        : (
+            await askOnce(
+              CHECK_SYSTEM,
+              `=== SOURCE ===\n${cut(src, 5000)}\n\n=== REQUEST ===\n${cut(ask, 300)}\n\n=== DRAFT ===\n${cut(draft, 1500)}`,
+              signal,
+              true
+            )
+          ).trim();
+      // (it tends to copy the draft out first: only its own lines are problems)
+      const said = /^OK\b/i.test(raw)
+        ? ""
+        : raw
+            .split("\n")
+            .filter(
+              (l) => l.trim().length > 12 && !draft.includes(l.trim()) && !/^(?:\W*)(?:OK|no problems?)\b/i.test(l)
+            )
+            .join("\n");
+      const verdict = [fromCode, said].filter(Boolean).join("\n");
+      if (!verdict) {
+        return null;
       }
-      return changed ? text : null;
+      setStatus("Correcting the answer…");
+      const fixed = (
+        await askOnce(
+          req.system,
+          `${cut(src, 4800)}\n\n=== DRAFT ANSWER ===\n${cut(draft, 1500)}\n\n=== PROBLEMS FOUND IN THE DRAFT ===\n${cut(verdict, 600)}\n\n=== REQUEST ===\n${cut(ask, 400)}\n\n` +
+            "Rewrite the draft as the final answer. Fix or remove every problem listed, using only the source; if a figure, date or quote can't be found in the source, leave it out instead of guessing. Keep everything that was correct, keep the same friendly flowing paragraphs with no lists, and do not make it longer. Reply with only the answer.",
+          signal
+        )
+      ).trim();
+      return fixed && !isRefusal(fixed) ? fixed : null;
     } catch (e) {
-      if (e.name === "AbortError" || signal?.aborted) {
+      if (stop?.aborted) {
         throw e;
       }
-      return null;
+      return null; // (out of time: the answer stays as it is)
     }
   }
   // Apple's safety filter sometimes refuses harmless requests (usually because of something on the page, like a news story).
@@ -9893,6 +9934,39 @@
       out += `\n\n*Heads-up: I couldn't find ${list} in ${ev.noPage ? "" : "the page or "}the sources I read, so treat ${shown.length > 1 ? "those" : "that"} as unverified.*`;
     }
     return { text: out, unsupported };
+  }
+  // An answer in a chat with no page, tidied. The small model tells of its search instead of answering ("One result from 2016 refers to…",
+  // "The material doesn't clarify whether…"), and puts every other name in bold. Sentences about the material go, and the first two bold words are the only ones.
+  const ABOUT_SOURCES = [
+    // "The material doesn't clarify…", "Instead, the sources do mention…", but not "The results of the election were close"
+    /^(?:\p{L}+, )?(?:the|this|these|those|none of the|neither|both|all) (?:(?:provided|given|available|search|web|other) )*(?:materials?|sources?|results?|passages?|excerpts?|pages?) (?:(?:do|does|did|only|also|all) )*(?:(?:do|does|did)n['’]t|not|mentions?|refers?|clarif\w+|specif\w+|provides?|covers?|lacks?)\b/iu,
+    /^(?:the|a|my|your) (?:web )?search (?:for .{1,80}? )?(?:didn['’]t|did not|doesn['’]t|turned up|returned|found|shows?)\b/i,
+    /^(?:one|another|a|the) (?:(?:second|third|first|other|web|search) )?(?:result|source|reference|page|article) (?:from|refers|mentions|says|shows|titled|talks|links|connects)\b/i,
+    /\b(?:in|from|by) (?:the|these|those|any of the) (?:(?:provided|given|available|search|web|other) )*(?:materials?|sources?|search results?|passages?|excerpts?)\b/i,
+    /\b(?:information|details|material) (?:provided|given|available|above)\b/i,
+    /\b(?:to explore (?:this|it) further|you (?:might|may|could) want to (?:check|look|search|explore))\b/i,
+  ];
+  function fewerBolds(text) {
+    let n = 0;
+    return String(text).replace(/\*\*([^*\n]+)\*\*/g, (m, t) => (++n <= 2 ? m : t));
+  }
+  function tidyAnswer(text) {
+    if (/```|^\s*\|/m.test(text)) {
+      return text;
+    } // code and tables stay as they are
+    // (line by line, so a list stays one)
+    const out = text
+      .split("\n")
+      .map((l) =>
+        l
+          .split(/(?<=[.!?](?:\s?\[\d[\d, ]*\])*["”']?)[ \t]+(?=["“'*]*\p{Lu})/u)
+          .filter((s) => !ABOUT_SOURCES.some((re) => re.test(s.replace(/[*"“”]/g, "").trim())))
+          .join(" ")
+      )
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return fewerBolds(out || "I couldn't find that.");
   }
   // The two structured replies the small model gives. Guided generation fills the fields, so nothing has to be fished out of prose.
   const tool = (name, description, properties, required) => ({
@@ -13375,6 +13449,7 @@
     let translating = null; // the last thing translated in parts, for "carry on"
     let webDown = false; // this answer was meant to use the web, and the search didn't work
     let foundNothing = false; // it did work, and none of what it found was about the question
+    let aboutYou = false; // they're asking about themselves: Memory has it, or nobody does
     let plainFact = false; // a short question, and one of the pages found has all of it
     let onPageBefore = false; // this answer is about the page you came from: the one that's open now stays out of it
     let tableNote = "",
@@ -15444,9 +15519,16 @@
     }
     // What Memory knows about you goes with the instructions: used when it matters to the request, never brought up for its own sake.
     // (The on-device model gets the short version: its window is small.)
-    const memNote = (apple) =>
+    // mine: they're asking about themselves, so it's the answer
+    const memNote = (apple, req = "") =>
       !memFacts
-        ? ""
+        ? aboutYou
+          ? "\n\nThe user is asking about themselves. If they said it earlier in this conversation, answer from that. Otherwise reply exactly: I don't know that yet."
+          : ""
+        : aboutYou
+          ? `\n\nWhat you know about the user, in their own words, so "I" and "my" mean the user ("My name is Sam" means the user is called Sam):\n${memFacts}\nThey are asking about themselves: answer from this and from the conversation, in one short sentence, speaking to them as "you". (Asked "do I eat meat", with "I am vegetarian" above: "No, you're vegetarian.") If it isn't there, reply exactly: I don't know that yet. Tell me and I'll remember it.`
+        : apple && (MEM_ADVICE.test(req) || MEM_MINE.test(req) || MEM_FOOD_ASK.test(req) || MEM_PLACE_ASK.test(req))
+          ? `\n\nAbout the user, in their own words, so "I" is the user:\n${memFacts}\nYour answer has to suit them: never suggest something that goes against this (no meat for a vegetarian, even if a result has it). Leave out what has nothing to do with the request, and don't list what you know about them.`
         : apple
           ? `\n\nAbout the user, from Memory (in their own words, so "I" is the user):\n${memFacts}\nFollow what it says about how they like answers. The rest is only background: use it if the request depends on it, otherwise ignore it. Never mention it, and never say the user did, read or looked at something.`
           : `\n\nWHAT YOU REMEMBER ABOUT THE USER (Memory is on; these are in the user's own words, so "I" means the user):\n${memFacts}\n` +
@@ -15592,9 +15674,29 @@
           !memPages &&
           !attachedTo(lastU).length &&
           (webDown || foundNothing || !convo.some((m) => m.role === "assistant" && m.webText));
+        // something they tell it ("I like jazz") gets a word back, and nothing else around it
+        if (full && !pageOn && !webCtx && !memPages && !resuming && !attachedTo(lastU).length && isTelling(req)) {
+          const said = upto
+            .slice(-4)
+            .map((m) => `${m.role === "user" ? "User" : "You"}: ${(m.label || m.content).slice(0, 220)}`)
+            .join("\n");
+          return {
+            system: TELL_SYSTEM + (pref("language", "").trim() ? `\n\nAlways reply in ${pref("language", "").trim()}.` : ""),
+            pageBlock: "",
+            web: false,
+            evidence: null,
+            messages: [{ role: "user", content: (said ? `Earlier in the chat:\n${said}\n\nNow they say:\n` : "") + req }],
+          };
+        }
+        // (what they don't eat, said right beside the request: from the instructions alone a vegetarian got chicken in the jambalaya)
+        const diet = memSent
+          .filter((f) => MEM_FOOD.test(f.text))
+          .map((f) => `“${f.text}”`)
+          .join(", ");
+        const open = full && !pageOn && !!webCtx && !memPages && !attachedTo(lastU).length && (isOpenAsk(req) || isFoodAsk(req));
         const system =
-          systemPrompt(full, bare) +
-          memNote(true) +
+          systemPrompt(full, open ? "open" : bare) +
+          memNote(true, req) +
           leadNote +
           (webDown && !webCtx ? webDownNote : foundNothing && !webCtx ? foundNothingNote : lastU?.web ? "" : noWebShort + memWork()) +
           appleKindNote(kind, page, lastU) +
@@ -15730,11 +15832,15 @@
                 ? "\n\n(Give your own view and the reasons for it. Take the facts only from the material above, and copy names and numbers exactly.)"
                 : !webContext && !here && ASKS_ANYTHING.test(req.trim())
                   ? "\n\n(If this is a general question that has nothing to do with the page, answer it from what you know and don't mention the page. If it's about the page, take the facts only from the material above, and if they aren't in it, say so.)"
+                  : open && isFoodAsk(req)
+                    ? `\n\n(${diet ? `This is for someone who says: ${diet}. Everything in it has to suit them: swap whatever doesn't for something that does, and put that in the dish's name. ` : ""}Give it yourself, from what you know; use a result only if it's about exactly this. For a recipe: a line on the dish, then the ingredients with amounts as a list, then numbered steps. For ideas: three to five as a list, each with a few words on it. Don't mention the results.)`
+                  : open
+                    ? "\n\n(Answer as someone who knows the subject well would. Start with a direct answer in one sentence; if it depends, say on what rather than a flat yes or no. Then one or two paragraphs of two to four connected sentences each: the main reasons or facts, the most important first. Use a result only where it's about exactly this, with its number after the fact. Don't mention the results. Keep it under 130 words.)"
                   : full && !pageOn && !docs.length && webContext && /^\s*who(?:'s|’s|s| is| are)\s+the\b/i.test(req)
                     ? // (it took the first name it saw: "the prime minister is Clement Attlee", from a line about 1942)
                       `\n\n(Today is ${todayLong()}. Name whoever it is now, not someone from the past or with a different post, in a short sentence. Take it from the web results above; if they don't name them, say you couldn't find it.)`
                   : full && !pageOn && !docs.length
-                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't describe the results or mention a page: just answer.)"
+                    ? "\n\n(Give the plain answer to the question in your first sentence, the way anyone would say it. Take the facts from the web results above and copy names and numbers exactly. If they don't answer it, say so and add only what you're sure of. Don't mention the results, the sources or the material, or say what they do or don't cover: just answer, in good order, and stop.)"
                     : "\n\n(Facts about the page or sources come only from the material above: copy names and numbers exactly. If something asked about the page isn't in it, say just that; if it is, don't add what else it leaves out.)"
               : "");
           return { content, transcript, ask };
@@ -15789,6 +15895,7 @@
         }
         return {
           system,
+          open,
           pageBlock: "",
           web: false,
           // everything the answer may legitimately draw on, kept whole (not cut to the window) so the answer can be checked against it
@@ -15851,7 +15958,7 @@
       const nativeWeb =
         isNative() && !searchBroken.has(provider()) && !linkSearch && !webCtx && (forced ? !ownSearch() : autoSearch());
       return {
-        system: systemPrompt(full) + memNote(false) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
+        system: systemPrompt(full) + memNote(false, req) + leadNote + (forced || nativeWeb ? "" : noWebNote + memWork()),
         pageBlock: "",
         messages: msgs,
         web: nativeWeb,
@@ -16534,9 +16641,10 @@
       const clean = (t) =>
         page?.youtube && seek ? scrubStamps(wantTs ? snapToChapters(t, page.chapters) : t, page.seconds, wantTs) : t;
       // [L3] -> a real link; the model's [[suggest-web]] flag (or the start of it, mid-stream) is never shown
+      const plainChat = full && provider() === "apple"; // (the small model needs tidying after: see tidyAnswer)
       const view = (t) =>
         expandLinkRefs(
-          String(t)
+          (plainChat ? fewerBolds(t) : String(t))
             .replace(WEB_MARK, "")
             .replace(/\n?\s*\[\[[a-z-]{0,12}\]?$/i, ""),
           page?.links
@@ -16905,7 +17013,7 @@
             handled = false; // handled: this answer is already written (a translation in parts, a tab proposal)
           puzzleFacts = tableNote = compareNote = "";
           onPageBefore = false;
-          webDown = foundNothing = plainFact = false;
+          webDown = foundNothing = plainFact = aboutYou = false;
           // "Add this to my calendar" on an event's page
           if (!prior && kind === "event" && /\b(?:add|put|save)\b.{0,30}\bcalendar\b/i.test(askText)) {
             const ev = await addToCalendar(page.text);
@@ -17653,13 +17761,15 @@
           // the globe (web + links) or, without it, the links on the loaded page; the built-in search tool of Gemini/Claude only ever runs with the globe
           // (found in your memory, and the globe is off: the page's own links aren't what you meant)
           // (nor is there anything on the web about what you read last week, or what your dog is called: it's in your memory)
-          const asked = new Set(ftokens(askText).filter((w) => !MEM_PLAIN.has(w)));
-          const inMemory =
-            full &&
-            (memHit || (MEM_MINE.test(askText) && memSent.some((f) => ftokens(f.text).some((w) => asked.has(w)))));
+          const asked = new Set(ftokens(askText));
+          aboutYou =
+            (!lastU?.fromSkill &&
+              MEM_MINE.test(askText) &&
+              (MEM_ONLY_YOU.test(askText) || memSent.some((f) => ftokens(f.text).some((w) => asked.has(w) && !MEM_VERBS.has(w)))));
           const wantsSearch =
             !prior &&
-            !inMemory &&
+            !aboutYou &&
+            !(full && memHit) &&
             !direct &&
             !handled &&
             !(album && (await researchAlbum())) &&
@@ -17952,7 +18062,7 @@
                 // High and Max: what you just watched stream is the draft; check it, and replace it only if something was wrong
                 // (not when there's nothing to check against, nor for writing and explaining: a draft, an analogy or a flashcard isn't
                 // meant to be in the page, and the checker used to strip them out)
-                if (effort() >= 3 && said && !isRefusal(said) && reqNow.evidence && reqNow !== verdict && !noCheck) {
+                if (effort() >= 3 && said && !isRefusal(said) && reqNow.evidence && reqNow !== verdict && !noCheck && !reqNow.open) {
                   clearTimeout(paintTimer);
                   paintTimer = null;
                   if (acc.length > shown) {
@@ -17976,10 +18086,10 @@
                     said,
                     signal,
                     setStatus,
-                    effort() >= 4 ? 2 : 1,
-                    // (a short answer to a plain question is only checked in code, for names and figures that aren't in the sources: a
-                    // second look by the small model took longer than the answer, and "corrected" the right ones)
-                    JUDGING.test(askText) || plainFact
+                    // (in a chat with no page an answer is only checked in code, for names and figures that aren't in the sources: a second
+                    // look by the small model took longer than the answer, "corrected" right ones as often as wrong, and what it
+                    // wrote instead was about the sources)
+                    JUDGING.test(askText) || plainFact || !!reqNow.evidence.noPage
                   );
                   if (flow.active?.state === "active") {
                     flow.active.done();
@@ -18040,6 +18150,9 @@
           paintTimer = null;
           endThink();
           acc = acc.replace(WEB_MARK, "").replace(/\s+$/, ""); // the model's search flag has been noted; it's not part of the answer
+          if (plainChat && !prior && evidenceNow?.noPage && webCtx && !(askedNow?.refs || []).length && acc.length > segStart) {
+            acc = acc.slice(0, segStart) + tidyAnswer(acc.slice(segStart));
+          }
           if (evidenceNow && effort() >= 2 && !prior && acc.length > segStart) {
             // figures, dates and quotes must be in the sources; citations are checked
             const seg = acc.slice(segStart),
@@ -20000,7 +20113,7 @@
           "Quick, short answers.",
           "One careful pass. The answer is as long as the question needs.",
           "Reads long pages in full, drafts an answer, then fact-checks it against the page. Slower.",
-          "The same, with a second fact-check. Slowest.",
+          "The same, and reads more: links, attachments and long pages. Slowest.",
         ][v - 1];
       }
       const base = ["Quick, short answers.", "Balanced answers.", "Thorough answers.", "The most careful answers."][
@@ -21954,9 +22067,29 @@
   // Searching for "write a haiku about rain" found phones, and the small model then said it couldn't write one.
   const WRITES_FACTS = /\b(?:report|articles?|essay|blog|research|biography|history|facts?|statistics|latest|news|current|today'?s?|20\d\d)\b/i;
   const SUM_WORDS = /\b(?:what(?:'?s|’s)?|is|are|of|the|calculate|work out|how much|equals?|plus|minus|times|divided|by|please|and)\b|[\d\s.,%$€£+\-×x÷*/()=?]/gi;
+  // Nor for something you tell it ("my name's Jeff", "I like jazz") or a word back ("lol", "makes sense"): searching for those found GIFs
+  // of a film, and an encyclopedia's entry on jazz. A question or a problem in it is still looked up ("I have a dog, what does he need?")
+  const TELLS =
+    /^\s*(?:(?:hi|hiya|hey|hello|ok(?:ay)?|well|so|btw|by the way|fyi)[\s,!.]+)*(?:my (?:name|pronouns|birthday|age|job)\b|(?:you can )?call me\s|(?:i['’]?m|i am)\s+(?:called|from|based|\d+|an?\s|(?:so |very |really )?[\p{L}-]+[\s.!]*$)|(?:i|we)\s+(?:(?:really|also|just|quite|absolutely)\s+)*(?:like|love|hate|enjoy|prefer|live|work|play|study)\b|(?:i|we) (?:don['’]?t|do not) (?:like|eat|drink)\b|(?:i|we) have (?:an?|two|three|four|five|\d+) (?:\p{L}+ )?(?:dogs?|cats?|pets?|kids?|child(?:ren)?|sons?|daughters?|brothers?|sisters?|wife|husband|partner)\b)/iu;
+  const ASKS_SOMETHING =
+    /\?|\b(?:what|whats|how|why|when|where|who|which|should|can|could|would|does|did|is there|are there|help|fix|find|search|look up|recommend|suggest|best|tell me|show me|error|issue|problem|broken|stuck|won['’]?t|doesn['’]?t|not working)\b/i;
+  const SAYS_BACK =
+    /^\s*(?:lo+l|lmao|(?:ha|he){2,}h?|wow|yes|yep|yeah|yup|no|nope|nah|sure|hm+|oh|ah|right|exactly|really|same|agreed|fair(?: enough)?|makes sense|good (?:one|idea|point)|(?:that['’]?s|thats) (?:right|wrong|funny|cool|great|nice)|you['’]?re (?:right|wrong|funny|welcome))[\s.!?]*$/i;
+  const isTelling = (text) => SAYS_BACK.test(text) || (TELLS.test(text) && !ASKS_SOMETHING.test(text) && text.trim().split(/\s+/).length <= 16);
+  // a question about a whole subject rather than for one fact, and not about what's going on now
+  const isOpenAsk = (text) =>
+    /^\s*(?:why\b|explain\b|tell me (?:more )?about\b|how (?:do|does|did) (?!i\b|you\b|we\b)|(?:what|whats|what['’]s) (?:is |are )?(?:the )?(?:causes?|happens|benefits|effects|risks|pros|difference)\b|(?:is|are) .{2,60}\b(?:bad|good|safe|healthy|unhealthy|dangerous|better|worse|harmful|important|hard|difficult|worth)\b|pros and cons\b)/i.test(
+      text
+    ) && !NOWISH.test(text) && !/\d/.test(text);
+  // something to cook: the small model knows plenty, and said a recipe "isn't available in the information provided"
+  const isFoodAsk = (text) =>
+    MEM_FOOD_ASK.test(text) &&
+    !/\b(?:restaurants?|takeaway|takeout|near|open|calories|history|who|when|where|why)\b/i.test(text) &&
+    /\b(?:recipes?|ideas?|how (?:do i|to|do you) (?:cook|make|bake)|(?:what|something) (?:can|could|should|shall|to) (?:i |we )?(?:cook|make|bake|eat|have)|suggest\w*|recommend\w*)\b/i.test(text);
   const isSum = (text) => !!calcHints(text) && !text.replace(SUM_WORDS, "");
   const nothingToLookUp = (text) =>
     NO_LOOKUP.test(text) ||
+    isTelling(text) ||
     (WRITE_TASK.test(text) && !WRITES_FACTS.test(text)) ||
     isSum(text);
 
