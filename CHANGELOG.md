@@ -51,6 +51,9 @@ Every release of Zia, newest first. The format follows
 - In light mode, the keys on the address bar's picked row, and the word Chat on that row, were white on grey.
 - In light mode, the toolbar colour picker's words were white on its light bar.
 - The dashed line inside the cards you drop a tab on to split drew away from the card's edge at the corners.
+- With the address bar in the sidebar, Reload could be stuck beside the sidebar button, away from back and
+  forward, and Customize Toolbar couldn't move the arrows before it. It goes back after forward, once: move
+  it again and it stays where you put it.
 
 ## [2.133.0] — 2026-12-31
 

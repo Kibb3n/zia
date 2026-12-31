@@ -2411,8 +2411,41 @@
     }
   }
 
+  // With the address bar in the sidebar, its top row is the sidebar button, then back, forward
+  // and reload at the far end. Reload saved beside the sidebar button goes back after forward,
+  // once: Customize Toolbar can't put the arrows before it, as Zen keeps those to their own bar.
+  // One moved by hand after that is left where it was put.
+  const RELOAD_ID = "stop-reload-button";
+  const RELOAD_PLACED_PREF = "zia.toolbar.reload-placed";
+
+  function placeReloadAfterForward() {
+    if (!Services.prefs.getBoolPref(SINGLE_TOOLBAR_PREF, true) || Services.prefs.getBoolPref(RELOAD_PLACED_PREF, false)) {
+      return;
+    }
+    const forward = CustomizableUI.getPlacementOfWidget("forward-button");
+    if (forward?.area !== CustomizableUI.AREA_NAVBAR) {
+      return;
+    }
+    Services.prefs.setBoolPref(RELOAD_PLACED_PREF, true);
+    if (CustomizableUI.getPlacementOfWidget(RELOAD_ID)?.area !== SIDEBAR_TOGGLE_ZEN_AREA) {
+      return;
+    }
+    // (found first: the move takes it out of the page, and Zen can't put it back in while the
+    // toolbar's buttons are in the sidebar, as it looks for its neighbour in the other bar)
+    const windows = [...Services.wm.getEnumerator("navigator:browser")].map((win) => [win.document, win.document.getElementById(RELOAD_ID)]);
+    CustomizableUI.addWidgetToArea(RELOAD_ID, CustomizableUI.AREA_NAVBAR, forward.position + 1);
+    for (const [doc, reload] of windows) {
+      const arrow = doc.getElementById("forward-button");
+      if (reload && arrow && arrow.nextElementSibling !== reload) {
+        reload.setAttribute("cui-areatype", "toolbar");
+        arrow.after(reload);
+      }
+    }
+  }
+
   function placeSidebarToggle() {
     moveSidebarToggle();
+    safely("placeReloadAfterForward", placeReloadAfterForward);
     // (after Zen's own handling of a layout change, which puts its toolbars back together)
     const onLayout = () => setTimeout(() => safely("moveSidebarToggle", moveSidebarToggle), 300);
     Services.prefs.addObserver(SINGLE_TOOLBAR_PREF, onLayout);
