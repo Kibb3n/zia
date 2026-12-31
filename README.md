@@ -338,7 +338,8 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | AFM Server API key | Empty |
 | **Download names** | — |
 | Rename downloads with AI | Off |
-| AI service | Mistral AI |
+| AI service | AI sidebar's models |
+| Model | Same as the sidebar |
 | The service's key, model and address | Per service |
 | Renaming log | Off |
 | **Install count** | — |
@@ -353,7 +354,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 
 **Smart folders.** Set `browser.ml.enable` to `true` in `about:config`, restart Zen, then turn on **Smart folder names**. The first use downloads a model of about 25 MB. Nothing is sent anywhere.
 
-**Download names.** Turn on **Rename downloads with AI**, restart Zen, then choose a service and add its key, or use Ollama on your own machine. The service is told the page's address, and for a picture gets a small copy of it. Downloads from private windows are never sent.
+**Download names.** Turn on **Rename downloads with AI**, and restart Zen. Names come from the AI sidebar's models: whichever it's using, or one you pick under **Model**. With Apple Intelligence, nothing leaves your Mac. You can also give renaming a service and key of its own under **AI service**. The model is told the page's address, and for a picture gets a small copy of it. Downloads from private windows are never sent.
 
 </details>
 

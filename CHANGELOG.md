@@ -12,6 +12,9 @@ Every release of Zia, newest first. The format follows
   save them as their own PDF, split them up, delete them, reverse them, save them as pictures or text, save a smaller
   copy, number them or watermark them. It also adds other PDFs and pictures, saves with notes and forms
   fixed in, and has dark pages. It all happens on your computer, and the file you opened isn't changed.
+- Renaming downloads with AI can use the AI sidebar's models, Apple Intelligence included, with no key to add
+  twice. It goes by whichever the sidebar is using, or one you pick in Settings. That's how it starts out now;
+  a service you've already added a key for is kept, and "AI service" in Settings changes it.
 
 ### Changed
 

@@ -17,6 +17,7 @@
   const PREF_BOOL = Ci.nsIPrefBranch.PREF_BOOL;
 
   const AI_PROVIDER_PREF = "extensions.downloads.ai_provider";
+  const SIDEBAR_MODEL_PREF = "extensions.downloads.sidebar_model";
   const MISTRAL_API_KEY_PREF = "extensions.downloads.mistral_api_key";
   const MISTRAL_MODEL_PREF = "extensions.downloads.mistral_model";
   const OPENAI_API_KEY_PREF = "extensions.downloads.openai_api_key";
@@ -40,6 +41,7 @@
   const ANTHROPIC_VERSION = "2023-06-01";
 
   const PROVIDER_MODEL_PREFS = {
+    sidebar: SIDEBAR_MODEL_PREF,
     mistral: MISTRAL_MODEL_PREF,
     openai: OPENAI_MODEL_PREF,
     anthropic: ANTHROPIC_MODEL_PREF,
@@ -50,6 +52,7 @@
   };
 
   const PROVIDER_DEFAULT_MODELS = {
+    sidebar: "active",
     mistral: "mistral-small-latest",
     openai: "gpt-4.1-mini",
     anthropic: "claude-sonnet-4-0",
@@ -283,12 +286,19 @@
   function isProviderConfigured(providerKey) {
     // Ollama needs no key, so only probe localhost when it is the provider actually in use.
     if (providerKey === "ollama") {
-      return String(getPref(AI_PROVIDER_PREF, "mistral")).trim() === "ollama";
+      return String(getPref(AI_PROVIDER_PREF, "sidebar")).trim() === "ollama";
     }
     return !!getProviderAuth(providerKey).apiKey;
   }
 
+  // The AI sidebar's own list, as it is right now
+  function sidebarModels() {
+    const models = window.ziaAiSidebar?.modelChoices?.() || [];
+    return [{ value: "active", label: "Same as the sidebar" }, ...models];
+  }
+
   async function getProviderModels(providerKey) {
+    if (providerKey === "sidebar") return sidebarModels();
     if (!isProviderConfigured(providerKey)) return [];
 
     const cached = providerModelCache.get(providerKey);
@@ -601,6 +611,7 @@
   function providerKeyFromPrefName(name) {
     if (!name || typeof name !== "string") return null;
     const n = name;
+    if (n.includes("sidebar_")) return "sidebar";
     if (n.includes("openai_compat")) return "openai_compat";
     if (n.includes("mistral_")) return "mistral";
     if (n.includes("openai_")) return "openai";

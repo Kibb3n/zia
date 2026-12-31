@@ -57,9 +57,12 @@
 
   // ---------- the AI services
   function provider() {
-    const id = pref("ai_provider", "mistral") || "mistral";
+    const id = pref("ai_provider", "sidebar") || "sidebar";
     const model = (name, fallback) => pref(name, fallback) || fallback;
     switch (id) {
+      // (Apple Intelligence and the models added in the AI sidebar, which does the asking)
+      case "sidebar":
+        return { id, label: "the AI sidebar's model", sidebar: true, model: model("sidebar_model", "active") };
       case "openai":
         return { id, label: "OpenAI", key: pref("openai_api_key"), url: "https://api.openai.com/v1/chat/completions", model: model("openai_model", "gpt-4.1-mini") };
       case "anthropic":
@@ -137,7 +140,10 @@ Some examples, in the form "original name, tab title, domain -> new name"
 
   async function suggestName(context, signal) {
     const ai = provider();
-    if (!ai.local && ai.key.length < 10) {
+    if (ai.sidebar && !window.ziaAiSidebar?.askModel) {
+      throw new Error("turn on the AI sidebar in Zia's settings, or choose another AI service there");
+    }
+    if (!ai.sidebar && !ai.local && ai.key.length < 10) {
       throw new Error(`add a ${ai.label} API key in Zia's settings`);
     }
     if (!mayAsk()) {
@@ -155,6 +161,15 @@ Instructions:
 1. First, check if the "Original filename" is already descriptive (contains real words, e.g., "viper-gaming-valorant-hd..."). If so, prioritize cleaning it up (remove random strings, IDs, dates) rather than rewriting it completely from the context.
 2. ONLY if the "Original filename" is meaningless gibberish (e.g., "wp13801370.jpg", "OIP.jpg", "image.png"), rename it based on the "Source tab title", "Page address" or "Page Header".
 3. Return ONLY the new filename.`;
+    if (ai.sidebar) {
+      log(`Asking ${ai.label} (${ai.model}) about`, context.filename);
+      return nameIn(
+        await window.ziaAiSidebar.askModel(
+          { system: SYSTEM_PROMPT, text: user, picture: context.picture || "", pictureNote: PICTURE_NOTE, model: ai.model },
+          signal
+        )
+      );
+    }
     const ask = (picture) => request(ai, picture ? withPicture(ai, user + PICTURE_NOTE, picture) : user, signal);
     log(`Asking ${ai.label} (${ai.model}) about`, context.filename, context.picture ? "(with its picture)" : "");
     let response = await ask(context.picture);
@@ -171,11 +186,18 @@ Instructions:
     if (ai.id === "anthropic" ? data.stop_reason === "max_tokens" : choice?.finish_reason === "length") {
       throw new Error("the AI service reached its output token limit before returning a complete filename");
     }
-    const text = (ai.id === "anthropic" ? data.content?.[0]?.text : choice?.message?.content) || "";
-    if (!text.trim()) {
+    return nameIn((ai.id === "anthropic" ? data.content?.[0]?.text : choice?.message?.content) || "");
+  }
+
+  // The name in the AI's answer: its first line, or what's after the arrow when it
+  // answers as the prompt's examples are written ("old name -> new name"). Some models
+  // on your own computer write their thinking out first, which isn't the name.
+  function nameIn(text) {
+    const line = text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim().split("\n")[0].split(/\s(?:->|→)\s/).pop().trim();
+    if (!line) {
       throw new Error("the AI service returned no filename");
     }
-    const name = text.trim().replace(/^["']|["']$/g, "");
+    const name = line.replace(/^["'`]+|["'`]+$/g, "");
     // a chatty answer rather than a name
     if (/^(based on|here is|i have|the filename|new filename|renamed file|unknown|file name)/i.test(name)) {
       log("Ignored a chatty answer:", name);
@@ -435,7 +457,8 @@ Instructions:
     const { dir, name } = splitPath(path);
     const extension = extensionOf(name);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    // (a model on this computer may have to start up first)
+    const timeout = setTimeout(() => controller.abort(), provider().sidebar ? 90000 : 30000);
     // (only an outline on the Library button while it's asked: the card
     // comes once the file has its new name)
     const button = document.getElementById("zen-library-button");

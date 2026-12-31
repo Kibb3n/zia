@@ -1509,9 +1509,13 @@
     "type": "dropdown",
     "label": "AI service",
     "property": "extensions.downloads.ai_provider",
-    "defaultValue": "mistral",
-    "description": "Cloud providers first, then Ollama, OpenRouter, or any OpenAI-compatible endpoint.",
+    "defaultValue": "sidebar",
+    "description": "The AI sidebar's models (Apple Intelligence and any you've added there), or a service set up just for this.",
     "options": [
+      {
+        "label": "AI sidebar's models",
+        "value": "sidebar"
+      },
       {
         "label": "Mistral AI",
         "value": "mistral"
@@ -1549,6 +1553,35 @@
         }
       }
     ]
+  },
+  {
+    "type": "dropdown",
+    "label": "AI sidebar model",
+    "property": "extensions.downloads.sidebar_model",
+    "since": "2.134.0",
+    "defaultValue": "active",
+    "description": "The one the sidebar is using, or always the same one. Add models from the model menu in the sidebar.",
+    "options": [
+      {
+        "value": "active",
+        "label": "Same as the sidebar"
+      }
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.tidy-downloads",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "extensions.downloads.ai_provider",
+          "value": "sidebar"
+        }
+      }
+    ],
+    "operator": "AND"
   },
   {
     "type": "string",

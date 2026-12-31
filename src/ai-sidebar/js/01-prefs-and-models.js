@@ -93,8 +93,8 @@
     return list.find((m) => m.id === id) || list.find((m) => m.id === defaultModelId()) || list[0] || NO_MODEL;
   };
   // "apple" = the small-context prompt layout (one flattened turn, tight caps); "openai" = normal multi-turn chat
-  const provider = () => {
-    const m = activeModel();
+  // (these take a model, for a request that names its own: 12b-for-the-rest-of-zia.js. Otherwise it's the one in use)
+  const provider = (m = activeModel()) => {
     return m.type === "gemini" ? "gemini" : m.type === "anthropic" ? "anthropic" : m.small ? "apple" : "openai";
   };
   const geminiLabel = (id) =>
@@ -109,16 +109,17 @@
       : m.type === "gemini"
         ? `${geminiLabel(m.model)} · Google`
         : `${m.model} · ${hostOf(m.base) || m.base}`;
-  const apiKey = () => (activeModel().key || "").trim();
-  const baseUrl = () => activeModel().base;
+  const apiKey = (m = activeModel()) => (m.key || "").trim();
+  const baseUrl = (m = activeModel()) => m.base;
   const model = () => activeModel().model;
-  const isNative = () => provider() === "anthropic" || provider() === "gemini"; // has its own web-search tool and reads PDFs natively
+  const isNative = (m = activeModel()) => provider(m) === "anthropic" || provider(m) === "gemini"; // has its own web-search tool and reads PDFs natively
   const rawPdf = () => isNative(); // models that read PDF bytes directly
   // servers on this machine or your network: no Origin header (some local servers reject it) and no key needed
   const LOCAL_RE =
     /^https?:\/\/(localhost(?=[:/]|$)|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/:]+\.local(?=[:/]|$))/i;
-  const isLocal = () => provider() === "apple" || LOCAL_RE.test(baseUrl());
-  const llmReady = () => (isNative() ? !!apiKey() : provider() === "apple" || !!apiKey() || isLocal());
+  const isLocal = (m = activeModel()) => provider(m) === "apple" || LOCAL_RE.test(baseUrl(m));
+  const llmReady = (m = activeModel()) =>
+    isNative(m) ? !!apiKey(m) : provider(m) === "apple" || !!apiKey(m) || isLocal(m);
   // Keep page text small for Apple's fixed 4,096-token on-device context window.
   // small on-device model: leave room inside a 4,096-token window; Gemini can take the whole page
   const chunkSize = () => (isNative() ? MAX_CHARS * 2 : provider() === "apple" ? 5600 : 16000);
@@ -234,8 +235,7 @@
   }
   // OpenAI's GPT-5 and o-series models take reasoning_effort; others refuse it, so a refusal is remembered and not sent again
   const noReasoning = new Set();
-  const takesReasoning = () => {
-    const m = activeModel();
+  const takesReasoning = (m = activeModel()) => {
     if (noReasoning.has(m.model)) {
       return false;
     }

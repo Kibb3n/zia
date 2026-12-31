@@ -353,6 +353,8 @@
     ask,
     askPage,
     canAsk: () => !stale(),
+    askModel,
+    modelChoices,
     chats: () => store.chats(),
     keepsChats: keepHistory,
     openChat,

@@ -392,8 +392,8 @@
     return list.find((m) => m.id === id) || list.find((m) => m.id === defaultModelId()) || list[0] || NO_MODEL;
   };
   // "apple" = the small-context prompt layout (one flattened turn, tight caps); "openai" = normal multi-turn chat
-  const provider = () => {
-    const m = activeModel();
+  // (these take a model, for a request that names its own: 12b-for-the-rest-of-zia.js. Otherwise it's the one in use)
+  const provider = (m = activeModel()) => {
     return m.type === "gemini" ? "gemini" : m.type === "anthropic" ? "anthropic" : m.small ? "apple" : "openai";
   };
   const geminiLabel = (id) =>
@@ -408,16 +408,17 @@
       : m.type === "gemini"
         ? `${geminiLabel(m.model)} · Google`
         : `${m.model} · ${hostOf(m.base) || m.base}`;
-  const apiKey = () => (activeModel().key || "").trim();
-  const baseUrl = () => activeModel().base;
+  const apiKey = (m = activeModel()) => (m.key || "").trim();
+  const baseUrl = (m = activeModel()) => m.base;
   const model = () => activeModel().model;
-  const isNative = () => provider() === "anthropic" || provider() === "gemini"; // has its own web-search tool and reads PDFs natively
+  const isNative = (m = activeModel()) => provider(m) === "anthropic" || provider(m) === "gemini"; // has its own web-search tool and reads PDFs natively
   const rawPdf = () => isNative(); // models that read PDF bytes directly
   // servers on this machine or your network: no Origin header (some local servers reject it) and no key needed
   const LOCAL_RE =
     /^https?:\/\/(localhost(?=[:/]|$)|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|[^/:]+\.local(?=[:/]|$))/i;
-  const isLocal = () => provider() === "apple" || LOCAL_RE.test(baseUrl());
-  const llmReady = () => (isNative() ? !!apiKey() : provider() === "apple" || !!apiKey() || isLocal());
+  const isLocal = (m = activeModel()) => provider(m) === "apple" || LOCAL_RE.test(baseUrl(m));
+  const llmReady = (m = activeModel()) =>
+    isNative(m) ? !!apiKey(m) : provider(m) === "apple" || !!apiKey(m) || isLocal(m);
   // Keep page text small for Apple's fixed 4,096-token on-device context window.
   // small on-device model: leave room inside a 4,096-token window; Gemini can take the whole page
   const chunkSize = () => (isNative() ? MAX_CHARS * 2 : provider() === "apple" ? 5600 : 16000);
@@ -533,8 +534,7 @@
   }
   // OpenAI's GPT-5 and o-series models take reasoning_effort; others refuse it, so a refusal is remembered and not sent again
   const noReasoning = new Set();
-  const takesReasoning = () => {
-    const m = activeModel();
+  const takesReasoning = (m = activeModel()) => {
     if (noReasoning.has(m.model)) {
       return false;
     }
@@ -4988,21 +4988,21 @@
         : ms >= 90000
           ? `about ${Math.round(ms / 60000)} minutes`
           : `${Math.max(1, Math.round(ms / 1000))} seconds`;
-  const userFacingError = (e) => {
+  const userFacingError = (e, m = activeModel()) => {
     const message = String(e?.message || e);
-    if (responseStatus(e) === 429 && provider() === "gemini") {
+    if (responseStatus(e) === 429 && provider(m) === "gemini") {
       const q = e?.quota,
-        m = q?.model || model() || "this model";
+        name = q?.model || m.model || "this model";
       if (q?.zero) {
         return q.free
-          ? `${m} isn't included in the Gemini API's free tier: Google gives this key a limit of 0 for it, so it fails every time, however little you've used. Choose a model the free tier includes, such as Newest Flash, or turn on billing for this key's project in Google AI Studio.`
-          : `Google gives this key's project no quota for ${m} (a limit of 0), so it fails every time, however little you've used. Choose another model, or raise its limit in Google AI Studio.`;
+          ? `${name} isn't included in the Gemini API's free tier: Google gives this key a limit of 0 for it, so it fails every time, however little you've used. Choose a model the free tier includes, such as Newest Flash, or turn on billing for this key's project in Google AI Studio.`
+          : `Google gives this key's project no quota for ${name} (a limit of 0), so it fails every time, however little you've used. Choose another model, or raise its limit in Google AI Studio.`;
       }
       if (q?.daily) {
-        return `You've used today's Gemini quota for ${m}. It resets at midnight Pacific time${q.retryMs ? `, in ${waitText(q.retryMs)}` : ""}. Until then, choose another model (each has its own quota), or turn on billing in Google AI Studio.`;
+        return `You've used today's Gemini quota for ${name}. It resets at midnight Pacific time${q.retryMs ? `, in ${waitText(q.retryMs)}` : ""}. Until then, choose another model (each has its own quota), or turn on billing in Google AI Studio.`;
       }
       if (q) {
-        return `Too many requests to ${m} in the last minute for this key's Gemini plan. Try again in ${q.retryMs ? waitText(q.retryMs) : "a minute"}, or choose another model.`;
+        return `Too many requests to ${name} in the last minute for this key's Gemini plan. Try again in ${q.retryMs ? waitText(q.retryMs) : "a minute"}, or choose another model.`;
       }
       return "Google has rate-limited this Gemini API project. Check this model's limits in Google AI Studio. If its quota is exhausted or set to zero, wait for its reset, choose a model with available quota, or enable Gemini API billing; the sidebar can't override Google's limits.";
     }
@@ -5013,7 +5013,7 @@
   };
 
   // Keep both key headers for compatibility with AFM Server builds that use either name.
-  const authHeaders = () => (apiKey() ? { authorization: `Bearer ${apiKey()}`, "x-api-key": apiKey() } : {});
+  const authHeaders = (m) => (apiKey(m) ? { authorization: `Bearer ${apiKey(m)}`, "x-api-key": apiKey(m) } : {});
 
   async function* fetchChunks(url, headers, body, signal) {
     const res = await fetch(url, { method: "POST", signal, headers, body });
@@ -5136,8 +5136,8 @@
     }
   }
 
-  async function* chunks(url, headers, body, signal) {
-    if (isLocal()) {
+  async function* chunks(url, headers, body, signal, m) {
+    if (isLocal(m)) {
       try {
         yield* channelChunks(url, headers, body, signal);
         return;
@@ -5173,10 +5173,10 @@
       }
     });
   }
-  async function* resilientChunks(url, headers, body, signal, maxRetries = 1) {
+  async function* resilientChunks(url, headers, body, signal, m, maxRetries = 1) {
     for (let attempt = 0; ; attempt++) {
       try {
-        yield* chunks(url, headers, body, signal);
+        yield* chunks(url, headers, body, signal, m);
         return;
       } catch (e) {
         if (e.status !== 429 || attempt >= maxRetries || signal?.aborted) {
@@ -5798,7 +5798,7 @@
     const seen = new Set();
     return list.filter((s) => s.url && !seen.has(s.url) && seen.add(s.url));
   };
-  // req = { system, pageBlock, messages, web, forceWeb }.
+  // req = { system, pageBlock, messages, web, forceWeb, model }. (model: one of allModels(), or the one in use when it isn't given)
   // Yields { t: "text" | "think" | "status" | "query" | "sources", d }.
   // If the provider rejects its built-in search tool before answering, the error carries webUnavailable = true
   // so the caller can search from the browser instead.
@@ -5831,8 +5831,8 @@
   // models that can't hold a chat: speech, pictures, live audio, transcription... (gemini-3.8-flash-lite-tts is also "the newest
   // Flash-Lite" by name, and it refuses the system instruction every chat sends: "Developer instruction is not enabled")
   const GEMINI_NOT_CHAT = /(embedding|tts|image|live|audio|robotics|computer|transcribe)/;
-  async function geminiCandidates(signal) {
-    const want = (activeModel().model || "flash").trim().replace(/^models\//, "");
+  async function geminiCandidates(signal, m) {
+    const want = (m.model || "flash").trim().replace(/^models\//, "");
     if (/^gemini-/.test(want)) {
       return [want];
     }
@@ -5844,7 +5844,7 @@
     try {
       const r = await fetchText(
         `${GEMINI_BASE}/models?pageSize=200`,
-        { headers: { "x-goog-api-key": apiKey() } },
+        { headers: { "x-goog-api-key": apiKey(m) } },
         8000,
         signal
       );
@@ -5899,7 +5899,8 @@
       .sort((x, y) => geminiVer(y) - geminiVer(x) || x.localeCompare(y));
   }
   async function* geminiStream(req, system, signal) {
-    const headers = { "content-type": "application/json", "x-goog-api-key": apiKey() };
+    const entry = req.model || activeModel(); // counted against this model's key, even if you switch models while it answers
+    const headers = { "content-type": "application/json", "x-goog-api-key": apiKey(entry) };
     const contents = [];
     for (const m of req.messages) {
       // Gemini wants strictly alternating user/model turns
@@ -5912,9 +5913,8 @@
       }
     }
     const tb = req.quick ? 0 : thinkBudget();
-    const cands = await geminiCandidates(signal);
-    const autoChoice = !/^gemini-/.test((activeModel().model || "").trim().replace(/^models\//, ""));
-    const entry = activeModel(); // counted against this model's key, even if you switch models while it answers
+    const cands = await geminiCandidates(signal, entry);
+    const autoChoice = !/^gemini-/.test((entry.model || "").trim().replace(/^models\//, ""));
     let lastErr = null;
     for (let ci = 0; ci < cands.length; ci++) {
       const mid = cands[ci];
@@ -5945,7 +5945,7 @@
           tok = { in: 0, out: 0 };
         try {
           const url = `${GEMINI_BASE}/models/${encodeURIComponent(mid)}:streamGenerateContent?alt=sse`;
-          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), signal, 2))) {
+          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), signal, entry, 2))) {
             if (j.error) {
               const err = new Error(j.error.message || "Gemini API error");
               err.status = Number(j.error.code);
@@ -6033,7 +6033,8 @@
   }
 
   async function* streamRaw(req, signal) {
-    const prov = provider();
+    const entry = req.model || activeModel(); // the same one to the end, even if you switch models while it answers
+    const prov = provider(entry);
     const system =
       req.system +
       (req.web ? "\n\n" + SEARCH_NUDGE : "") +
@@ -6052,23 +6053,23 @@
       url = "https://api.anthropic.com/v1/messages";
       headers = {
         "content-type": "application/json",
-        "x-api-key": apiKey(),
+        "x-api-key": apiKey(entry),
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       };
       // the body is built below, once per attempt (the thinking settings may need adjusting after a 400)
     } else {
-      url = baseUrl() + "/chat/completions";
-      headers = { "content-type": "application/json", ...authHeaders() };
+      url = baseUrl(entry) + "/chat/completions";
+      headers = { "content-type": "application/json", ...authHeaders(entry) };
       body = {
-        model: model(),
+        model: entry.model,
         stream: true,
         messages: [
           { role: "system", content: system + (req.pageBlock ? "\n\n" + req.pageBlock : "") },
           ...req.messages,
         ],
       };
-      if (takesReasoning()) {
+      if (takesReasoning(entry)) {
         body.reasoning_effort = req.quick ? "low" : reasoningEffort();
       } // the Effort slider, for models that take it
       // The small on-device model invents details when it samples freely, so keep it close to deterministic: 0 for the quick helper
@@ -6079,7 +6080,7 @@
         // no client tools. The model reads untrusted web pages, so a page could talk it into running a command on this Mac.
         // Always sending client tools turns the built-in ones off; the placeholder below is never executed by the mod.
         // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed.
-        if (activeModel().via !== "fm") {
+        if (entry.via !== "fm") {
           body.tools = req.tools?.length ? req.tools : [NO_TOOLS];
         }
       }
@@ -6094,7 +6095,7 @@
     // answer. The start of an AFM reply is held back until it can't be that, and the stand-in becomes an error the caller can retry.
     let held = prov === "apple" ? "" : null;
     const calls = []; // OpenAI-style tool calls (AFM's structured replies), assembled from their streamed pieces
-    let cflags = prov === "anthropic" ? claudeFlags(model(), req.quick) : null;
+    let cflags = prov === "anthropic" ? claudeFlags(entry.model, req.quick) : null;
     // now and then the on-device model hangs without an error: after 100 seconds with nothing from it the request is dropped and retried
     const hang = prov === "apple" ? new AbortController() : null,
       both = hang ? AbortSignal.any([hang.signal, ...(signal ? [signal] : [])]) : signal;
@@ -6105,18 +6106,16 @@
         hangTimer = setTimeout(() => hang.abort(), 100000);
       }
     };
-    const entry = activeModel(),
-      usedModel = model(); // for the usage count in the model menu
     try {
       for (let tryNo = 0; ; tryNo++) {
         if (cflags) {
-          body = claudeBody(cflags, model(), req, system);
+          body = claudeBody(cflags, entry.model, req, system);
         }
         let started = false;
         const tok = { in: 0, out: 0 };
         alive();
         try {
-          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), both))) {
+          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), both, entry))) {
             started = true;
             alive();
             if (prov === "anthropic") {
@@ -6236,7 +6235,7 @@
           }
           if (!started && !signal?.aborted) {
             if (cflags && tryNo < 4) {
-              const next = claudeRetry(cflags, e, model());
+              const next = claudeRetry(cflags, e, entry.model);
               if (next) {
                 cflags = next;
                 continue;
@@ -6250,7 +6249,7 @@
               e.status === 400 &&
               /reasoning/i.test(String(e.message || ""))
             ) {
-              noReasoning.add(model());
+              noReasoning.add(entry.model);
               delete body.reasoning_effort;
               continue;
             }
@@ -6258,8 +6257,8 @@
           throw e;
         } finally {
           if (started) {
-            usage.add(entry, usedModel, tok);
-          } // only cloud models are counted (not Apple Intelligence or local servers)
+            usage.add(entry, entry.model, tok);
+          } // for the count in the model menu: only cloud models are counted (not Apple Intelligence or local servers)
         }
       }
     } finally {
@@ -6306,7 +6305,8 @@
   // one non-streaming helper (routing, notes, checks, the Skill builder). If the model calls the placeholder tool instead of
   // writing, it is asked once more for plain text.
   // most: how many characters it may write. Asked for 80 words of notes, the on-device model sometimes writes a list that never ends.
-  async function askOnce(system, text, signal, quick, most = quick ? 2400 : 12000) {
+  // text: what to ask, or its parts when a picture goes with it (apiContent). m: the model to ask, when it isn't the one in use.
+  async function askOnce(system, text, signal, quick, most = quick ? 2400 : 12000, m = undefined) {
     for (let tryNo = 0; tryNo < 2; tryNo++) {
       let acc = "",
         called = false;
@@ -6314,9 +6314,10 @@
         {
           system,
           pageBlock: "",
-          messages: [{ role: "user", content: tryNo ? text + PLAIN_TEXT_NUDGE : text }],
+          messages: [{ role: "user", content: tryNo && typeof text === "string" ? text + PLAIN_TEXT_NUDGE : text }],
           web: false,
           quick: !!quick,
+          model: m,
         },
         signal
       )) {
@@ -6368,11 +6369,11 @@
   }
 
   // user turn → API content: plain string, or parts when images / PDFs are attached
-  function apiContent(text, files) {
+  function apiContent(text, files, m) {
     if (!files.length) {
       return text;
     }
-    const prov = provider();
+    const prov = provider(m);
     const parts = [];
     for (const f of files) {
       if (f.kind === "image") {
@@ -6391,6 +6392,66 @@
     }
     parts.push(prov === "gemini" ? { text } : { type: "text", text });
     return parts;
+  }
+
+  // ---------- the sidebar's models, for the rest of Zia ----------
+  // Renaming downloads (tidy-downloads/) asks them too, so a model is only ever set up here. "active" is whichever the sidebar is
+  // using; one that has since been removed counts as that too.
+  const modelFor = (id) => allModels().find((m) => m.id === id) || activeModel();
+  const modelChoices = () => allModels().map((m) => ({ value: m.id, label: m.name }));
+
+  // One question, one answer, outside any chat. picture: a JPEG as a data: address, left out for a model that can't see
+  // pictures. pictureNote: added to the question when the picture goes with it.
+  async function askModel({ system, text, picture = "", pictureNote = "", model: id = "active" }, signal) {
+    let m = modelFor(id);
+    if (m.noModel) {
+      throw new Error("add a model in the AI sidebar first");
+    }
+    if (provider(m) === "apple") {
+      const state = await ensureAfm();
+      if (state === "terms" || state === "stopped") {
+        throw new Error(
+          state === "terms"
+            ? "Apple Intelligence's terms aren't accepted yet; open the AI sidebar to see how"
+            : "AFM Server isn't running"
+        );
+      }
+      m = modelFor(id); // (it may have moved between Apple's own server and AFM Server)
+    }
+    if (!llmReady(m)) {
+      throw new Error(`${m.name} needs an API key; add it in the AI sidebar`);
+    }
+    const ask = (withPicture) => {
+      const b64 = withPicture ? picture.split(",")[1] : "";
+      const files = b64 ? [{ kind: "image", mime: "image/jpeg", b64 }] : [];
+      return askOnce(system, apiContent(b64 ? text + pictureNote : text, files, m), signal, true, undefined, m);
+    };
+    try {
+      if (picture && m.vision) {
+        try {
+          return await ask(true);
+        } catch (e) {
+          // the picture was refused, or was too much for the on-device model: asked again with the words alone
+          const status = responseStatus(e);
+          const refused = status >= 400 && status < 500 && ![401, 403, 429].includes(status);
+          if (signal?.aborted || !(refused || e.afmStandIn)) {
+            throw e;
+          }
+        }
+      }
+      return await ask(false);
+    } catch (e) {
+      if (signal?.aborted) {
+        throw new Error(`${m.name} took too long`);
+      }
+      if (e instanceof TypeError) {
+        if (provider(m) === "apple") {
+          afmOkAt = 0;
+        } // check it again next time instead of trusting the last check
+        throw new Error(`couldn't reach ${m.name}`);
+      }
+      throw new Error(userFacingError(e, m));
+    }
   }
 
   // ---------- web search for models without a built-in tool (Apple, OpenAI-compatible, Ollama…) ----------
@@ -23001,6 +23062,8 @@
     ask,
     askPage,
     canAsk: () => !stale(),
+    askModel,
+    modelChoices,
     chats: () => store.chats(),
     keepsChats: keepHistory,
     openChat,

@@ -103,21 +103,21 @@
         : ms >= 90000
           ? `about ${Math.round(ms / 60000)} minutes`
           : `${Math.max(1, Math.round(ms / 1000))} seconds`;
-  const userFacingError = (e) => {
+  const userFacingError = (e, m = activeModel()) => {
     const message = String(e?.message || e);
-    if (responseStatus(e) === 429 && provider() === "gemini") {
+    if (responseStatus(e) === 429 && provider(m) === "gemini") {
       const q = e?.quota,
-        m = q?.model || model() || "this model";
+        name = q?.model || m.model || "this model";
       if (q?.zero) {
         return q.free
-          ? `${m} isn't included in the Gemini API's free tier: Google gives this key a limit of 0 for it, so it fails every time, however little you've used. Choose a model the free tier includes, such as Newest Flash, or turn on billing for this key's project in Google AI Studio.`
-          : `Google gives this key's project no quota for ${m} (a limit of 0), so it fails every time, however little you've used. Choose another model, or raise its limit in Google AI Studio.`;
+          ? `${name} isn't included in the Gemini API's free tier: Google gives this key a limit of 0 for it, so it fails every time, however little you've used. Choose a model the free tier includes, such as Newest Flash, or turn on billing for this key's project in Google AI Studio.`
+          : `Google gives this key's project no quota for ${name} (a limit of 0), so it fails every time, however little you've used. Choose another model, or raise its limit in Google AI Studio.`;
       }
       if (q?.daily) {
-        return `You've used today's Gemini quota for ${m}. It resets at midnight Pacific time${q.retryMs ? `, in ${waitText(q.retryMs)}` : ""}. Until then, choose another model (each has its own quota), or turn on billing in Google AI Studio.`;
+        return `You've used today's Gemini quota for ${name}. It resets at midnight Pacific time${q.retryMs ? `, in ${waitText(q.retryMs)}` : ""}. Until then, choose another model (each has its own quota), or turn on billing in Google AI Studio.`;
       }
       if (q) {
-        return `Too many requests to ${m} in the last minute for this key's Gemini plan. Try again in ${q.retryMs ? waitText(q.retryMs) : "a minute"}, or choose another model.`;
+        return `Too many requests to ${name} in the last minute for this key's Gemini plan. Try again in ${q.retryMs ? waitText(q.retryMs) : "a minute"}, or choose another model.`;
       }
       return "Google has rate-limited this Gemini API project. Check this model's limits in Google AI Studio. If its quota is exhausted or set to zero, wait for its reset, choose a model with available quota, or enable Gemini API billing; the sidebar can't override Google's limits.";
     }
@@ -128,7 +128,7 @@
   };
 
   // Keep both key headers for compatibility with AFM Server builds that use either name.
-  const authHeaders = () => (apiKey() ? { authorization: `Bearer ${apiKey()}`, "x-api-key": apiKey() } : {});
+  const authHeaders = (m) => (apiKey(m) ? { authorization: `Bearer ${apiKey(m)}`, "x-api-key": apiKey(m) } : {});
 
   async function* fetchChunks(url, headers, body, signal) {
     const res = await fetch(url, { method: "POST", signal, headers, body });
@@ -251,8 +251,8 @@
     }
   }
 
-  async function* chunks(url, headers, body, signal) {
-    if (isLocal()) {
+  async function* chunks(url, headers, body, signal, m) {
+    if (isLocal(m)) {
       try {
         yield* channelChunks(url, headers, body, signal);
         return;
@@ -288,10 +288,10 @@
       }
     });
   }
-  async function* resilientChunks(url, headers, body, signal, maxRetries = 1) {
+  async function* resilientChunks(url, headers, body, signal, m, maxRetries = 1) {
     for (let attempt = 0; ; attempt++) {
       try {
-        yield* chunks(url, headers, body, signal);
+        yield* chunks(url, headers, body, signal, m);
         return;
       } catch (e) {
         if (e.status !== 429 || attempt >= maxRetries || signal?.aborted) {

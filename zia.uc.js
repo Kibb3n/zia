@@ -20398,7 +20398,19 @@
   // option on: as the mod's own scripts, they ran only after Sine installed Zia.
   const TIDY_DOWNLOADS_SCRIPTS = ["tidy-downloads", "tidy-downloads-models"];
 
+  // It asks the AI sidebar's models unless you've set up a service of its own. Mistral was
+  // the service to begin with, and Sine saved that for everyone: without a key it never
+  // worked, so it's the sidebar's now.
+  function renameWithSidebarModels() {
+    const servicePref = "extensions.downloads.ai_provider";
+    if (["", "mistral"].includes(Services.prefs.getStringPref(servicePref, ""))) {
+      const key = Services.prefs.getStringPref("extensions.downloads.mistral_api_key", "").trim();
+      Services.prefs.setStringPref(servicePref, key ? "mistral" : "sidebar");
+    }
+  }
+
   function loadTidyDownloads() {
+    safely("renameWithSidebarModels", renameWithSidebarModels);
     if (!Services.prefs.getBoolPref("zia.features.tidy-downloads", false) || window.__ziaTidyDownloads) {
       return;
     }
@@ -24532,7 +24544,8 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "mod.dia-sidebar.server": ["AFM Server address", ""],
     "mod.dia-sidebar.apikey": ["AFM Server API key", ""],
     "zia.features.tidy-downloads": ["Rename downloads with AI", "Finished downloads get clear names, with an undo. Restart after turning on."],
-    "extensions.downloads.ai_provider": ["AI service", ""],
+    "extensions.downloads.ai_provider": ["AI service", "The AI sidebar's models need no setting up here."],
+    "extensions.downloads.sidebar_model": ["Model", "Apple Intelligence, or any you've added in the AI sidebar."],
     "extensions.downloads.mistral_api_key": ["Mistral API key", ""],
     "extensions.downloads.mistral_model": ["Mistral model", ""],
     "extensions.downloads.openai_api_key": ["OpenAI API key", ""],

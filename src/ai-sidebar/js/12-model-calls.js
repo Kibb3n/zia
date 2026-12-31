@@ -4,7 +4,7 @@
     const seen = new Set();
     return list.filter((s) => s.url && !seen.has(s.url) && seen.add(s.url));
   };
-  // req = { system, pageBlock, messages, web, forceWeb }.
+  // req = { system, pageBlock, messages, web, forceWeb, model }. (model: one of allModels(), or the one in use when it isn't given)
   // Yields { t: "text" | "think" | "status" | "query" | "sources", d }.
   // If the provider rejects its built-in search tool before answering, the error carries webUnavailable = true
   // so the caller can search from the browser instead.
@@ -37,8 +37,8 @@
   // models that can't hold a chat: speech, pictures, live audio, transcription... (gemini-3.8-flash-lite-tts is also "the newest
   // Flash-Lite" by name, and it refuses the system instruction every chat sends: "Developer instruction is not enabled")
   const GEMINI_NOT_CHAT = /(embedding|tts|image|live|audio|robotics|computer|transcribe)/;
-  async function geminiCandidates(signal) {
-    const want = (activeModel().model || "flash").trim().replace(/^models\//, "");
+  async function geminiCandidates(signal, m) {
+    const want = (m.model || "flash").trim().replace(/^models\//, "");
     if (/^gemini-/.test(want)) {
       return [want];
     }
@@ -50,7 +50,7 @@
     try {
       const r = await fetchText(
         `${GEMINI_BASE}/models?pageSize=200`,
-        { headers: { "x-goog-api-key": apiKey() } },
+        { headers: { "x-goog-api-key": apiKey(m) } },
         8000,
         signal
       );
@@ -105,7 +105,8 @@
       .sort((x, y) => geminiVer(y) - geminiVer(x) || x.localeCompare(y));
   }
   async function* geminiStream(req, system, signal) {
-    const headers = { "content-type": "application/json", "x-goog-api-key": apiKey() };
+    const entry = req.model || activeModel(); // counted against this model's key, even if you switch models while it answers
+    const headers = { "content-type": "application/json", "x-goog-api-key": apiKey(entry) };
     const contents = [];
     for (const m of req.messages) {
       // Gemini wants strictly alternating user/model turns
@@ -118,9 +119,8 @@
       }
     }
     const tb = req.quick ? 0 : thinkBudget();
-    const cands = await geminiCandidates(signal);
-    const autoChoice = !/^gemini-/.test((activeModel().model || "").trim().replace(/^models\//, ""));
-    const entry = activeModel(); // counted against this model's key, even if you switch models while it answers
+    const cands = await geminiCandidates(signal, entry);
+    const autoChoice = !/^gemini-/.test((entry.model || "").trim().replace(/^models\//, ""));
     let lastErr = null;
     for (let ci = 0; ci < cands.length; ci++) {
       const mid = cands[ci];
@@ -151,7 +151,7 @@
           tok = { in: 0, out: 0 };
         try {
           const url = `${GEMINI_BASE}/models/${encodeURIComponent(mid)}:streamGenerateContent?alt=sse`;
-          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), signal, 2))) {
+          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), signal, entry, 2))) {
             if (j.error) {
               const err = new Error(j.error.message || "Gemini API error");
               err.status = Number(j.error.code);
@@ -239,7 +239,8 @@
   }
 
   async function* streamRaw(req, signal) {
-    const prov = provider();
+    const entry = req.model || activeModel(); // the same one to the end, even if you switch models while it answers
+    const prov = provider(entry);
     const system =
       req.system +
       (req.web ? "\n\n" + SEARCH_NUDGE : "") +
@@ -258,23 +259,23 @@
       url = "https://api.anthropic.com/v1/messages";
       headers = {
         "content-type": "application/json",
-        "x-api-key": apiKey(),
+        "x-api-key": apiKey(entry),
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       };
       // the body is built below, once per attempt (the thinking settings may need adjusting after a 400)
     } else {
-      url = baseUrl() + "/chat/completions";
-      headers = { "content-type": "application/json", ...authHeaders() };
+      url = baseUrl(entry) + "/chat/completions";
+      headers = { "content-type": "application/json", ...authHeaders(entry) };
       body = {
-        model: model(),
+        model: entry.model,
         stream: true,
         messages: [
           { role: "system", content: system + (req.pageBlock ? "\n\n" + req.pageBlock : "") },
           ...req.messages,
         ],
       };
-      if (takesReasoning()) {
+      if (takesReasoning(entry)) {
         body.reasoning_effort = req.quick ? "low" : reasoningEffort();
       } // the Effort slider, for models that take it
       // The small on-device model invents details when it samples freely, so keep it close to deterministic: 0 for the quick helper
@@ -285,7 +286,7 @@
         // no client tools. The model reads untrusted web pages, so a page could talk it into running a command on this Mac.
         // Always sending client tools turns the built-in ones off; the placeholder below is never executed by the mod.
         // Apple's own server has no tools unless it's started with them (it isn't), so there the placeholder isn't needed.
-        if (activeModel().via !== "fm") {
+        if (entry.via !== "fm") {
           body.tools = req.tools?.length ? req.tools : [NO_TOOLS];
         }
       }
@@ -300,7 +301,7 @@
     // answer. The start of an AFM reply is held back until it can't be that, and the stand-in becomes an error the caller can retry.
     let held = prov === "apple" ? "" : null;
     const calls = []; // OpenAI-style tool calls (AFM's structured replies), assembled from their streamed pieces
-    let cflags = prov === "anthropic" ? claudeFlags(model(), req.quick) : null;
+    let cflags = prov === "anthropic" ? claudeFlags(entry.model, req.quick) : null;
     // now and then the on-device model hangs without an error: after 100 seconds with nothing from it the request is dropped and retried
     const hang = prov === "apple" ? new AbortController() : null,
       both = hang ? AbortSignal.any([hang.signal, ...(signal ? [signal] : [])]) : signal;
@@ -311,18 +312,16 @@
         hangTimer = setTimeout(() => hang.abort(), 100000);
       }
     };
-    const entry = activeModel(),
-      usedModel = model(); // for the usage count in the model menu
     try {
       for (let tryNo = 0; ; tryNo++) {
         if (cflags) {
-          body = claudeBody(cflags, model(), req, system);
+          body = claudeBody(cflags, entry.model, req, system);
         }
         let started = false;
         const tok = { in: 0, out: 0 };
         alive();
         try {
-          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), both))) {
+          for await (const j of sseEvents(resilientChunks(url, headers, JSON.stringify(body), both, entry))) {
             started = true;
             alive();
             if (prov === "anthropic") {
@@ -442,7 +441,7 @@
           }
           if (!started && !signal?.aborted) {
             if (cflags && tryNo < 4) {
-              const next = claudeRetry(cflags, e, model());
+              const next = claudeRetry(cflags, e, entry.model);
               if (next) {
                 cflags = next;
                 continue;
@@ -456,7 +455,7 @@
               e.status === 400 &&
               /reasoning/i.test(String(e.message || ""))
             ) {
-              noReasoning.add(model());
+              noReasoning.add(entry.model);
               delete body.reasoning_effort;
               continue;
             }
@@ -464,8 +463,8 @@
           throw e;
         } finally {
           if (started) {
-            usage.add(entry, usedModel, tok);
-          } // only cloud models are counted (not Apple Intelligence or local servers)
+            usage.add(entry, entry.model, tok);
+          } // for the count in the model menu: only cloud models are counted (not Apple Intelligence or local servers)
         }
       }
     } finally {
@@ -512,7 +511,8 @@
   // one non-streaming helper (routing, notes, checks, the Skill builder). If the model calls the placeholder tool instead of
   // writing, it is asked once more for plain text.
   // most: how many characters it may write. Asked for 80 words of notes, the on-device model sometimes writes a list that never ends.
-  async function askOnce(system, text, signal, quick, most = quick ? 2400 : 12000) {
+  // text: what to ask, or its parts when a picture goes with it (apiContent). m: the model to ask, when it isn't the one in use.
+  async function askOnce(system, text, signal, quick, most = quick ? 2400 : 12000, m = undefined) {
     for (let tryNo = 0; tryNo < 2; tryNo++) {
       let acc = "",
         called = false;
@@ -520,9 +520,10 @@
         {
           system,
           pageBlock: "",
-          messages: [{ role: "user", content: tryNo ? text + PLAIN_TEXT_NUDGE : text }],
+          messages: [{ role: "user", content: tryNo && typeof text === "string" ? text + PLAIN_TEXT_NUDGE : text }],
           web: false,
           quick: !!quick,
+          model: m,
         },
         signal
       )) {
@@ -574,11 +575,11 @@
   }
 
   // user turn → API content: plain string, or parts when images / PDFs are attached
-  function apiContent(text, files) {
+  function apiContent(text, files, m) {
     if (!files.length) {
       return text;
     }
-    const prov = provider();
+    const prov = provider(m);
     const parts = [];
     for (const f of files) {
       if (f.kind === "image") {
