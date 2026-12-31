@@ -403,3 +403,46 @@ zen-split-fake-tab {
   font: 600 10px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   text-align: center;
 }
+
+/* With Glass on (zia.glass), the tab being dragged (or a split's row) is a piece of glass over
+   the others, till it has landed: the ones it passes over are blurred behind it, where their
+   names ran into its own */
+@media -moz-pref("zia.glass") {
+  :root:not(#zia-none):not(#zia-none-2) #tabbrowser-tabs {
+    & .tabbrowser-tab:not([zen-essential], [zia-to-essential]):is([zia-dragging], [zia-landing]) > .tab-stack > .tab-background,
+    & tab-group[split-view-group]:not([zia-to-essential]):is([zia-dragging], [zia-landing]) > .tab-group-container {
+      background: var(--zia-drag-glass, rgba(255, 255, 255, 0.14)) !important;
+      backdrop-filter: blur(9px) saturate(1.5) !important;
+      box-shadow: var(--zia-glass-edge), 0 8px 22px rgba(0, 0, 0, 0.28) !important;
+      transition: background-color 0.15s, box-shadow 0.15s !important;
+
+      /* (the glass's edge in place of the open tab's shine) */
+      &::after {
+        opacity: 0 !important;
+      }
+    }
+
+    /* (back to its own look gently once it's down) */
+    &[zia-settling] .tabbrowser-tab:not([zen-essential], [zia-landing]) > .tab-stack > .tab-background {
+      transition: background-color 0.2s, box-shadow 0.2s !important;
+    }
+  }
+
+  :root[zia-light] {
+    --zia-drag-glass: rgba(255, 255, 255, 0.55);
+  }
+
+  /* What's behind can only be blurred if it's drawn with the window: the tabs' strip is kept as
+     a see-through layer of its own (will-change), and while the player shows, the end of a long
+     list is faded with a mask. In either, the names behind showed sharp as well as blurred. Both
+     wait till the tab is down */
+  :root:is([zia-dragging-tab], :has(#tabbrowser-tabs[zia-settling])) {
+    & #TabsToolbar {
+      will-change: auto !important;
+    }
+
+    & zen-workspace > arrowscrollbox {
+      mask-image: none !important;
+    }
+  }
+}

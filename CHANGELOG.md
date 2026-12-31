@@ -32,6 +32,8 @@ Every release of Zia, newest first. The format follows
   beside a glance, the cards you drop a tab on to split, the toolbar colour picker, and an easel's tools and
   panels let what's behind them through, blurred. The round buttons under the address bar's list, in the notes
   in the corner and in messages have the glass's rim. "Glass edges" in Settings is now "Glass".
+- With Glass on, a tab you drag is glass as well: the tabs it passes over are blurred behind it, where their
+  names ran into its own. The same goes for a split's tabs.
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
   "Thinking" and "Searching the web". With Ultra off the icons stay as they were.
