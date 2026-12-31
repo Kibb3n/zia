@@ -18,6 +18,9 @@ Every release of Zia, newest first. The format follows
   dots type in the chat bubble, and the easel's scribble is drawn over again.
 - The line under a long tab list sits a little lower, nearer the buttons at the sidebar's foot.
 - The bar under the address bar's list no longer has a +. The sidebar's + has the same menu.
+- The little notes in the corner ("Copied current URL!") look like Zia's other cards: the toolbar's colour,
+  Zia's corners and edge, and flat buttons in place of the raised black one. They're see-through when hover
+  cards are.
 
 ## [2.130.0] — 2026-12-30
 

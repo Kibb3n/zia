@@ -176,32 +176,4 @@
   box-shadow: var(--zia-glass-edge), 0 10px 30px rgba(0, 0, 0, 0.14);
 }
 
-/* In compact mode it's one of Zen's toasts instead, with an Undo, a pill
-   like the ✕ Zia adds to Zen's toasts (18-light-pop-up-and-late-overrides) */
-.zia-rc-toast {
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 14px !important;
-
-  & label {
-    margin: 0;
-  }
-}
-
-.zia-rc-toast-undo {
-  appearance: none;
-  border: none;
-  border-radius: 999px;
-  padding: 3px 10px 3px 24px;
-  background: rgba(255, 255, 255, 0.12) url("chrome://sine/content/zia/icons/ui/arrow-back-up.svg") 8px center / 12px no-repeat;
-  -moz-context-properties: fill, fill-opacity;
-  fill: currentColor;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.2);
-  }
-}
+/* (in compact mode it's one of Zen's toasts instead, with an Undo: 25d-toasts) */

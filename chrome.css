@@ -7896,33 +7896,6 @@ zen-folder .tab-reset-button {
     backface-visibility: hidden !important;
   }
 }
-
-/* the ✕ Zia adds to Zen's toasts (28b-toast-close.js) */
-#zen-toast-container .zen-toast .zia-toast-close {
-  appearance: none !important;
-  flex: none;
-  width: 20px !important;
-  min-width: 20px !important;
-  height: 20px !important;
-  min-height: 20px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  border-radius: 50% !important;
-  background: rgba(255, 255, 255, 0.12) url("chrome://sine/content/zia/icons/close.svg") center / 10px no-repeat !important;
-  -moz-context-properties: fill, fill-opacity, stroke;
-  fill: currentColor;
-  stroke: currentColor;
-  box-shadow: none !important;
-  outline: none !important;
-  opacity: 0.7;
-  cursor: pointer;
-}
-
-#zen-toast-container .zen-toast .zia-toast-close:hover {
-  background-color: rgba(255, 255, 255, 0.2) !important;
-  opacity: 1;
-}
 /* The pop-up after Dia's command bar (measured), unless "Longer pop-up list" is on: a roomy line to type in, up to six rows
    40px apart, each a page by its title alone, the picked one well lit, and a foot under them
    with what Return will do (14b-pop-up-foot.js). A page's address comes beside its title on the
@@ -11094,6 +11067,161 @@ zen-workspace-creation {
 
 /* (the preview of a shot is a page of its own, which these styles don't reach:
    zia-screenshots.css, put in by zia.uc.js) */
+/* Zen's toasts (the little notes up in the corner, like "Copied current URL!"),
+   as Zia's card: they came in the space's accent, with a raised black button.
+   In the toolbar's colour and ink, as the screenshot buttons that show in the
+   same corner are (25c-screenshots), and their buttons flat, a tile behind
+   them on hover. The ✕ is Zia's (28b-toast-close.js), and so is the Undo
+   (tidy-downloads/tidy-downloads.js). */
+:root:not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-bg: var(--zia-tab-card-bg);
+  --zia-toast-edge: var(--zia-glass-edge-lit-dark), 0 8px 28px rgba(0, 0, 0, 0.32);
+  --zia-toast-tile: color-mix(in srgb, currentColor 11%, transparent);
+
+  box-sizing: border-box;
+  gap: 2px;
+  min-height: 40px;
+  /* (room for a second line, which some have) */
+  max-height: none;
+  padding: 6px 7px 6px 10px;
+  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
+  corner-shape: var(--zia-squircle) !important;
+  background: var(--zia-toast-bg);
+  box-shadow: var(--zia-toast-edge);
+  color: rgb(255, 255, 255);
+  color-scheme: dark;
+  font-size: var(--zia-text-size);
+  font-weight: 500;
+
+  /* a key in the words, as a small tile */
+  & label span {
+    background: var(--zia-toast-tile);
+    border-radius: var(--zia-close-radius);
+  }
+
+  /* Zen's own button (Share, on a copied link) */
+  & toolbarbutton {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+    margin: 0 0 0 4px;
+    padding: 0;
+    color: inherit;
+
+    &::before {
+      background: transparent;
+      border: none;
+      border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
+      corner-shape: var(--zia-squircle) !important;
+      box-shadow: none;
+    }
+
+    &:hover::before {
+      background: var(--zia-toast-tile);
+      transform: none;
+    }
+
+    & .toolbarbutton-icon {
+      opacity: 0.7;
+    }
+
+    &:hover .toolbarbutton-icon {
+      opacity: 1;
+    }
+  }
+
+  & :is(.zia-toast-close, .zia-rc-toast-undo) {
+    appearance: none;
+    flex: none;
+    height: 26px;
+    min-height: 26px;
+    margin: 0;
+    border: none;
+    border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
+    corner-shape: var(--zia-squircle) !important;
+    background: transparent center / 14px no-repeat;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--zia-toast-tile);
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--zia-loading-color);
+      outline-offset: -2px;
+      opacity: 1;
+    }
+  }
+
+  & .zia-toast-close {
+    width: 26px;
+    min-width: 26px;
+    padding: 0;
+    background-image: url("chrome://sine/content/zia/icons/ui/x.svg");
+  }
+
+  & .zia-rc-toast-undo {
+    margin-inline-start: 4px;
+    padding: 0 9px 0 27px;
+    background-image: url("chrome://sine/content/zia/icons/ui/arrow-back-up.svg");
+    background-position: 8px center;
+  }
+}
+
+:root[zia-light]:not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-edge: var(--zia-glass-edge-soft-light), 0 8px 28px rgba(0, 0, 0, 0.14);
+  color: rgb(28, 28, 32);
+  color-scheme: light;
+}
+
+/* the toolbar's colour and ink ("Toolbar in the site's colour" off: Zia's card, above) */
+:root:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-bg: var(--zia-site-bg, var(--zia-tab-card-bg));
+}
+
+:root[zia-site-light="true"]:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-edge: var(--zia-glass-edge-soft-light), 0 8px 28px rgba(0, 0, 0, 0.14);
+  color: var(--zia-light-ink, rgb(28, 28, 32));
+  color-scheme: light;
+}
+
+:root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+  --zia-toast-edge: var(--zia-glass-edge-lit-dark), 0 8px 28px rgba(0, 0, 0, 0.32);
+  color: rgb(255, 255, 255);
+  color-scheme: dark;
+}
+
+/* without the glass, a hairline in the ink: in the page's own colour, the card
+   had no edge over it */
+@media not -moz-pref("zia.glass") {
+  :root:not(#zia-none) #zen-toast-container .zen-toast {
+    outline: 0.5px solid color-mix(in srgb, currentColor 16%, transparent);
+    outline-offset: -0.5px;
+  }
+}
+
+/* see-through with the cards (zia.cards.blur), solid while the page shows a video; the page
+   under one a layer Firefox composites itself, so the blur sees it, only while it's up (both
+   as the hover cards', 07-hover-cards) */
+@media -moz-pref("zia.cards.blur") {
+  :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
+    background: color-mix(in srgb, var(--zia-toast-bg) 78%, transparent);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+
+  :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {
+    will-change: transform !important;
+    backface-visibility: hidden !important;
+  }
+}
 /* The rename card (tidy-downloads/tidy-downloads.js; Tidy Downloads, by
    Bxthesda and Zylaah, with their permission): a small copy of Zia's glass
    address pop-up, floating just above the sidebar's foot as Zen's own
@@ -11272,35 +11400,7 @@ zen-workspace-creation {
   box-shadow: var(--zia-glass-edge), 0 10px 30px rgba(0, 0, 0, 0.14);
 }
 
-/* In compact mode it's one of Zen's toasts instead, with an Undo, a pill
-   like the ✕ Zia adds to Zen's toasts (18-light-pop-up-and-late-overrides) */
-.zia-rc-toast {
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 14px !important;
-
-  & label {
-    margin: 0;
-  }
-}
-
-.zia-rc-toast-undo {
-  appearance: none;
-  border: none;
-  border-radius: 999px;
-  padding: 3px 10px 3px 24px;
-  background: rgba(255, 255, 255, 0.12) url("chrome://sine/content/zia/icons/ui/arrow-back-up.svg") 8px center / 12px no-repeat;
-  -moz-context-properties: fill, fill-opacity;
-  fill: currentColor;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.2);
-  }
-}
+/* (in compact mode it's one of Zen's toasts instead, with an Undo: 25d-toasts) */
 /* Zia's glass, as macOS Tahoe's: its edge on essentials, the hover
    cards, the split cards, the address pop-up, the sidebar flying out in
    compact mode and the Library's buttons (each in its own part, with
