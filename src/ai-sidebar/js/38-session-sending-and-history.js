@@ -25,6 +25,7 @@
         memory: memAsk,
         web: (webOn && !(full && nothingToLookUp(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
+        aboutPage: !!opts.aboutPage,
       };
     }
     function submit(opts = {}) {
@@ -101,6 +102,9 @@
       dispatch(snap);
     }
     function dispatch(snap) {
+      if (snap.aboutPage && !snap.refs.some((r) => r.pageSource)) {
+        snap.refs = [...refs.filter((r) => r.pageSource), ...snap.refs]; // (asked while the page was still being read)
+      }
       const settle = full ? composerGlide() : null;
       logEl.querySelector(".zia-ai-empty")?.remove();
       const firstMessage = !started;
@@ -126,6 +130,7 @@
         !page.none &&
         snap.refs.some((r) => r.pageSource) &&
         !snap.fromSkill &&
+        !snap.aboutPage &&
         !snap.refs.some((r) => r.kind === "text")
       ) {
         const prevU = [...convo].reverse().find((m) => m.role === "user");

@@ -19300,6 +19300,7 @@
         memory: memAsk,
         web: (webOn && !(full && nothingToLookUp(label || q))) || !!opts.web,
         usePage: usePage && !!srcUrl(),
+        aboutPage: !!opts.aboutPage,
       };
     }
     function submit(opts = {}) {
@@ -19376,6 +19377,9 @@
       dispatch(snap);
     }
     function dispatch(snap) {
+      if (snap.aboutPage && !snap.refs.some((r) => r.pageSource)) {
+        snap.refs = [...refs.filter((r) => r.pageSource), ...snap.refs]; // (asked while the page was still being read)
+      }
       const settle = full ? composerGlide() : null;
       logEl.querySelector(".zia-ai-empty")?.remove();
       const firstMessage = !started;
@@ -19401,6 +19405,7 @@
         !page.none &&
         snap.refs.some((r) => r.pageSource) &&
         !snap.fromSkill &&
+        !snap.aboutPage &&
         !snap.refs.some((r) => r.kind === "text")
       ) {
         const prevU = [...convo].reverse().find((m) => m.role === "user");
@@ -21764,7 +21769,7 @@
     }
 
     // a question from outside the panel (Zia's address bar). Before the chat is set up, it waits in the box
-    function ask(text) {
+    function ask(text, opts = {}) {
       if (!bool("setupdone", false) || activeModel().noModel) {
         if (!input.value.trim()) {
           input.value = text;
@@ -21772,7 +21777,17 @@
         }
         return;
       }
-      submit({ text });
+      submit({ ...opts, text });
+    }
+    // the same, about the page: it goes with the question whatever the settings say. A chat that has left the page out makes way
+    // for a new one (it stays in History)
+    function askPage(text) {
+      if (started && !refs.some((r) => r.pageSource) && !(busy && !page)) {
+        newChat();
+      }
+      usePage = true;
+      renderPills();
+      ask(text, { aboutPage: true });
     }
 
     self = {
@@ -21788,6 +21803,7 @@
       refreshMemory,
       addRef,
       ask,
+      askPage,
       reopen,
       nameTab,
       focusInput,
@@ -21879,6 +21895,24 @@
     }
     const s = ensureSession();
     s?.addRef(text.slice(0, 8000));
+  }
+
+  // a question typed in the address bar, about the page (Zia's "This site" button)
+  function askPage(text) {
+    if (stale() || !text) {
+      return;
+    }
+    animateDock = true;
+    try {
+      if (!current()?.visible) {
+        popButton("open");
+      }
+      ensureSession()?.askPage(text);
+    } catch (e) {
+      console.error("[Zia] AI sidebar: couldn't ask about the page:", e);
+    } finally {
+      animateDock = false;
+    }
   }
 
   const onKey = (e) => {
@@ -22605,6 +22639,7 @@
   window.ziaAiSidebar = {
     toggle,
     ask,
+    askPage,
     canAsk: () => !stale(),
     chats: () => store.chats(),
     keepsChats: keepHistory,

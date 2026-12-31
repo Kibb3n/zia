@@ -347,6 +347,7 @@
   window.ziaAiSidebar = {
     toggle,
     ask,
+    askPage,
     canAsk: () => !stale(),
     chats: () => store.chats(),
     keepsChats: keepHistory,

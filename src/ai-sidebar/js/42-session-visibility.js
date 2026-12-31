@@ -142,7 +142,7 @@
     }
 
     // a question from outside the panel (Zia's address bar). Before the chat is set up, it waits in the box
-    function ask(text) {
+    function ask(text, opts = {}) {
       if (!bool("setupdone", false) || activeModel().noModel) {
         if (!input.value.trim()) {
           input.value = text;
@@ -150,7 +150,17 @@
         }
         return;
       }
-      submit({ text });
+      submit({ ...opts, text });
+    }
+    // the same, about the page: it goes with the question whatever the settings say. A chat that has left the page out makes way
+    // for a new one (it stays in History)
+    function askPage(text) {
+      if (started && !refs.some((r) => r.pageSource) && !(busy && !page)) {
+        newChat();
+      }
+      usePage = true;
+      renderPills();
+      ask(text, { aboutPage: true });
     }
 
     self = {
@@ -166,6 +176,7 @@
       refreshMemory,
       addRef,
       ask,
+      askPage,
       reopen,
       nameTab,
       focusInput,

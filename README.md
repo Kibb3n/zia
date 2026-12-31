@@ -75,7 +75,7 @@ Short rows, one size of text, nothing extra. It sits at the top or the bottom, c
 - With nothing typed, it's where you were: the tabs you used last, in any space, then pages you've been to that aren't open now.
 - **Chat**, the last row under what you type, asks the AI in a tab of its own (⌃⌘⏎, or Ctrl+Alt+Enter).
 - ⇧⌘⏎ (Ctrl+Shift+Enter) searches for what you typed, whichever row is picked. The rows show their keys.
-- The bar's buttons follow what you're doing. With nothing typed: start a chat, reopen what you closed last, start a split, or see your history. With words typed: go straight to the **Top result** (found by DuckDuckGo, whichever search engine you use), search just this site or YouTube, ask the AI, or look for pictures or maps, as many as fit. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
+- The bar's buttons follow what you're doing. With nothing typed: start a chat, reopen what you closed last, start a split, or see your history. With words typed: go straight to the **Top result** (found by DuckDuckGo, whichever search engine you use), ask the AI sidebar about the page you're on (**This site**), search YouTube, start a chat, or look for pictures or maps, as many as fit. With a page picked: open it beside this one or in a private window, or copy its link. The last button says what Return will do.
 
 </details>
 

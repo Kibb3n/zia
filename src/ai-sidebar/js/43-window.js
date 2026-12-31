@@ -68,6 +68,24 @@
     s?.addRef(text.slice(0, 8000));
   }
 
+  // a question typed in the address bar, about the page (Zia's "This site" button)
+  function askPage(text) {
+    if (stale() || !text) {
+      return;
+    }
+    animateDock = true;
+    try {
+      if (!current()?.visible) {
+        popButton("open");
+      }
+      ensureSession()?.askPage(text);
+    } catch (e) {
+      console.error("[Zia] AI sidebar: couldn't ask about the page:", e);
+    } finally {
+      animateDock = false;
+    }
+  }
+
   const onKey = (e) => {
     if (stale()) {
       return;

@@ -116,10 +116,9 @@
     const actions = [
       { icon: "bolt", label: "Top result", tip: `Go straight to the first result for “${text}”, found by DuckDuckGo`, run: to(`https://duckduckgo.com/?q=${encodeURIComponent("\\")}${words}`) },
     ];
-    const site = pageInFront()?.host.replace(/^www\./, "");
-    const here = site && engineAddress(`site:${site} ${text}`);
-    if (here) {
-      actions.push({ icon: "world-search", label: "This site", tip: `Search ${site} for “${text}”`, run: to(here.spec) });
+    // (the AI sidebar opens beside the page, and answers from it)
+    if (pageInFront() && window.ziaAiSidebar?.canAsk()) {
+      actions.push({ icon: "world-search", label: "This site", tip: `Ask the AI sidebar about this page: “${text}”`, run: () => window.ziaAiSidebar.askPage(text) });
     }
     actions.push({ icon: "brand-youtube", label: "YouTube", tip: `Search YouTube for “${text}”`, run: to(`https://www.youtube.com/results?search_query=${words}`) }, ...chatAction(text));
     if (places) {

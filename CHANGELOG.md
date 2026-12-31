@@ -12,6 +12,12 @@ Every release of Zia, newest first. The format follows
   them off, as the search engine is sent what you type: "Search suggestions" in Settings turns them off
   again. Private windows never ask for them.
 
+### Changed
+
+- "This site", under the address bar's list, asks the AI sidebar what you typed about the page you're on. The
+  sidebar opens beside the page, and the page always goes with the question. It searched the web for pages
+  of that site before. With the AI sidebar off, it isn't there.
+
 ### Fixed
 
 - With the address bar in the sidebar, clicking it flashed the page's address, squeezed into the little
