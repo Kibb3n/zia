@@ -17371,7 +17371,8 @@
   // on a timer that stops while the mouse is over them. Zia gives each one
   // a small ✕ to close it straight away, with the same fade Zen uses; an icon
   // before its words for what it's about, as the address bar's rows have; and
-  // Zen's own button, an icon alone, its name.
+  // Zen's own button, an icon alone, its name. Not Share, on a copied link,
+  // which goes; and nor does a small note need its exclamation mark.
   const TOAST_ICONS = [
     [/error|invalid|corrupted|blocked|limit|export-js|import-js/, "alert-circle"],
     [/capture-copied/, "photo"],
@@ -17381,9 +17382,31 @@
     [/close-all/, "x"],
   ];
   const TOAST_BUTTONS = {
-    "zen-copy-current-url-button": "Share",
     "zen-open-background-tab-button": "Go to tab",
   };
+  const TOAST_SHARE_BUTTON = "zen-copy-current-url-button";
+
+  // (in any language: "¡…!", "… !" and "！" too)
+  function quietToastWords(label) {
+    const words = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    const first = words.nextNode();
+    if (!first) {
+      return;
+    }
+    let last = first;
+    while (words.nextNode()) {
+      last = words.currentNode;
+    }
+    const start = first.data.replace(/^(\s*)¡/, "$1");
+    if (start !== first.data) {
+      first.data = start;
+    }
+    const end = last.data.replace(/\s*[!！]+\s*$/, "");
+    if (end !== last.data) {
+      last.data = end;
+    }
+  }
+
   function addToastCloseButtons() {
     const container = document.getElementById("zen-toast-container");
     if (!container) {
@@ -17408,7 +17431,11 @@
         return;
       }
       // (Zen makes its button afresh, at the end, when the same toast comes again)
-      const action = toast.querySelector("toolbarbutton");
+      let action = toast.querySelector("toolbarbutton");
+      if (action?.id === TOAST_SHARE_BUTTON) {
+        action.remove();
+        action = null;
+      }
       if (action) {
         const name = TOAST_BUTTONS[action.id];
         if (name) {
@@ -17421,6 +17448,11 @@
       }
       if (toast.querySelector(".zia-toast-close")) {
         return;
+      }
+      // (Zen's words come a moment after the toast, and again if it's shown again)
+      for (const label of toast.querySelectorAll("label")) {
+        quietToastWords(label);
+        new MutationObserver(() => quietToastWords(label)).observe(label, { childList: true, characterData: true, subtree: true });
       }
       const id = toast._messageId || "";
       const icon = document.createElementNS(XHTML_NS, "span");

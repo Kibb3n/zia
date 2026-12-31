@@ -20,9 +20,9 @@ Every release of Zia, newest first. The format follows
 - "This site", under the address bar's list, asks the AI sidebar what you typed about the page you're on. The
   sidebar opens beside the page, and the page always goes with the question. It searched the web for pages
   of that site before. With the AI sidebar off, it isn't there.
-- The little notes in the corner ("Copied current URL!") are after the address bar's list: its grey, or its
-  white in a light space, an icon for what each is about, and Share, Go to tab and Undo as outlined buttons
-  with their names.
+- The little notes in the corner ("Copied current URL") are after the address bar's list: its grey, or its
+  white in a light space, an icon for what each is about, and Go to tab and Undo as outlined buttons with
+  their names. They've lost their exclamation marks, and the one for a copied link its Share button.
 
 ### Fixed
 

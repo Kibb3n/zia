@@ -11164,7 +11164,7 @@ zen-workspace-creation {
 
 /* (the preview of a shot is a page of its own, which these styles don't reach:
    zia-screenshots.css, put in by zia.uc.js) */
-/* Zen's toasts (the little notes up in the corner, like "Copied current URL!"),
+/* Zen's toasts (the little notes up in the corner, like "Copied current URL"),
    as a small one of the address bar's pop-up (18b-simple-pop-up): its grey, or
    its white in a light space, its edge and lift; a quiet icon before the words,
    as its rows have (28b-toast-close.js); and what can be done about it as one
@@ -11219,7 +11219,7 @@ zen-workspace-creation {
     fill-opacity: 0.6 !important;
   }
 
-  /* Zen's own button (Share, on a copied link) and Zia's Undo (tidy-downloads.js) */
+  /* Zen's own button (Go to tab, on one opened in the background) and Zia's Undo (tidy-downloads.js) */
   & > :is(toolbarbutton, .zia-rc-toast-undo) {
     appearance: none !important;
     box-sizing: border-box !important;
