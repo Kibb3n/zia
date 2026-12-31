@@ -22,6 +22,12 @@
       }
       m = modelFor(id); // (it may have moved between Apple's own server and AFM Server)
     }
+    if (m.pcc) {
+      const r = await ensurePcc();
+      if (r.state !== "ok" && r.state !== "started") {
+        throw new Error(`couldn't use ${m.name}: ${pccError(r)}`);
+      }
+    }
     if (!llmReady(m)) {
       throw new Error(`${m.name} needs an API key; add it in the AI sidebar`);
     }

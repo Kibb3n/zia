@@ -287,6 +287,28 @@
             throw Object.assign(new Error("Aborted"), { name: "AbortError" });
           }
         }
+        if (activeModel().pcc) {
+          let st = null;
+          const r = await ensurePcc(() => {
+            st = flow.begin("Starting Private Cloud Compute", { kind: "misc", done: "Started Private Cloud Compute" });
+          });
+          if (r.state === "started") {
+            st?.done();
+          } else {
+            st?.drop();
+          }
+          if (signal.aborted) {
+            throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+          }
+          if (r.state === "terms" || r.state === "helper") {
+            block.querySelector(".zia-ai-fmterms")?.remove();
+            block.insertBefore(r.state === "terms" ? fmTermsNote(false) : await pccNote(), answerEl);
+            throw Object.assign(new Error("Private Cloud Compute isn't set up yet"), { setup: true });
+          }
+          if (r.state !== "ok" && r.state !== "started") {
+            throw new Error(pccError(r));
+          }
+        }
         if (!llmReady()) {
           flow.dropQuiet();
           acc = extractive(page?.text || "") || "Couldn't find enough text on this page to summarize.";
@@ -1740,6 +1762,13 @@
                   continue;
                 }
               }
+              if (activeModel().pcc && e instanceof TypeError && !revived && !signal.aborted) {
+                revived = true;
+                unsay(at);
+                if (/^(?:ok|started)$/.test((await ensurePcc()).state)) {
+                  continue;
+                }
+              } // (its window was closed, or it had just closed itself)
               if (e.afmStandIn && !tight && !signal.aborted) {
                 // AFM Server gave up: once more, shorter, and from notes on the page if it's long
                 unsay(at);
@@ -1820,7 +1849,9 @@
               h("p", {
                 className: "zia-ai-error",
                 textContent: unreachable
-                  ? `Couldn't reach ${activeModel().name} at ${baseUrl()}. Is it running?`
+                  ? activeModel().pcc
+                    ? `Lost touch with ${activeModel().name}. Was its Terminal window closed? Try again to start it.`
+                    : `Couldn't reach ${activeModel().name} at ${baseUrl()}. Is it running?`
                   : `Couldn't answer: ${userFacingError(e)}`,
               })
             );

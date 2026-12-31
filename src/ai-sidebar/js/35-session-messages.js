@@ -296,7 +296,7 @@
         )
       );
     }
-    const fmTermsNote = () =>
+    const fmTermsNote = (orAfmServer = true) =>
       h(
         "div",
         { className: "zia-ai-note zia-ai-fmterms" },
@@ -309,8 +309,51 @@
             regenerate();
           }
         }),
-        afmInstead()
+        ...(orAfmServer ? [afmInstead()] : [])
       );
+    // Private Cloud Compute's helper (10b-apple-pcc.js) has to be put in place by hand, once
+    async function pccNote() {
+      const line = await pccSetupLine();
+      const said = h("span", { className: "zia-ai-note" });
+      return h(
+        "div",
+        { className: "zia-ai-note zia-ai-fmterms" },
+        h("div", {
+          textContent:
+            "Apple only allows its Private Cloud Compute model from Terminal. Paste this there once and press Return: it saves a small script that Zia opens in a hidden Terminal window when you ask this model something. The window closes 10 minutes after your last question, or when Zen quits.",
+        }),
+        h(
+          "div",
+          { className: "zia-ai-cmd" },
+          h("div", { className: "zia-ai-cmd-line" }, h("code", { textContent: line }), copyBtn(() => line)),
+          h(
+            "div",
+            { className: "zia-ai-cmd-row" },
+            h("button", {
+              className: "zia-ai-btn",
+              textContent: "Open Terminal",
+              onclick: () => runTool("/usr/bin/open", ["-a", "Terminal"]).catch(() => {}),
+            }),
+            h("button", {
+              className: "zia-ai-btn",
+              textContent: "Done, try again",
+              onclick: async () => {
+                if (!(await pccHelperReady())) {
+                  said.textContent = "Not yet: the script isn't there.";
+                } else if (!busy) {
+                  regenerate();
+                }
+              },
+            }),
+            said
+          )
+        ),
+        h("div", {
+          textContent:
+            "Your questions, and what's attached to them, go to Apple's servers. Apple's terms for its fm tool limit using its models from other software, so read them and decide whether this is for you.",
+        })
+      );
+    }
     // With Apple's terms still to be accepted, AFM Server does as well, for whoever has it already
     function afmInstead() {
       const box = h("div", { className: "zia-ai-afm-instead", hidden: true });

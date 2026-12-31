@@ -1485,6 +1485,24 @@
     ]
   },
   {
+    "type": "checkbox",
+    "label": "Add Apple's Private Cloud Compute model (its answers come from Apple's servers; opens Terminal, hidden, while it's used)",
+    "property": "mod.dia-sidebar.pcc",
+    "defaultValue": false,
+    "disabledOn": [
+      "windows",
+      "linux"
+    ],
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.features.ai-sidebar",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
     "type": "string",
     "label": "AFM Server address",
     "property": "mod.dia-sidebar.server",

@@ -24,6 +24,10 @@ Every release of Zia, newest first. The format follows
   images has it, Apple Intelligence too. Zia keeps the screenshot in memory for 10 minutes, for what you ask next, and
   never saves it. It isn't taken in private windows, or on bank, health, mail, sign-in or checkout pages. "Look at the
   page" in Settings turns it off.
+- "Private Cloud Compute" in Settings, off to begin with, adds Apple's larger model to the AI sidebar on macOS 27. It
+  answers from Apple's servers, and can look at pictures. Apple only allows it from Terminal: you paste a line there
+  once, and after that Zia opens a hidden Terminal window when you ask it something, which closes 10 minutes after your
+  last question. Apple's terms limit using its models from other apps, so read them first.
 - AI sidebar and chats in a tab: when a model fails, is cut off partway or won't answer, you're offered your other
   models. Pick one and it goes on from where the answer stopped, or tries again. If yours runs on your computer and
   the other doesn't, it says so first.

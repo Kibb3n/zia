@@ -420,7 +420,7 @@
         "zia-ai-mmenu",
         ...choices,
         // macOS 27 has its own server, and only its terms stand between you and using it
-        ...(cur.builtin && fmStateWas === "terms"
+        ...(cur.builtin && !cur.pcc && fmStateWas === "terms"
           ? [
               menuChoice("spark", "Use it without AFM Server…", "One command in Terminal, once", () =>
                 openOnboarding("apple")

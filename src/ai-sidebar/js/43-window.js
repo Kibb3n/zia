@@ -188,6 +188,9 @@
         if (/\.(?:appleengine|openafm|server|apikey)$/.test(data)) {
           afmOkAt = 0;
         } // how Apple Intelligence is reached has changed: look again
+        if (data === PREF + "pcc" && !usesPcc()) {
+          stopPcc();
+        }
         syncAll();
         everyChat().forEach((s) => {
           s.refreshAttach();

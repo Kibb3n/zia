@@ -386,7 +386,7 @@
             }),
             h("div", {
               className: "zia-ai-row-sub",
-              textContent: m.builtin
+              textContent: m.builtin && !m.pcc
                 ? `${m.model} · address and key are under Apple Intelligence in Zia's settings`
                 : modelSub(m),
             })
@@ -474,7 +474,7 @@
                 }),
               ]),
           ...(HAS_APPLE
-            ? [h("div", { className: "zia-ai-menu-sep", textContent: "Built in" }), row(builtinModel())]
+            ? [h("div", { className: "zia-ai-menu-sep", textContent: "Built in" }), ...allModels().filter((m) => m.builtin).map(row)]
             : [])
         );
       };

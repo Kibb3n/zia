@@ -439,6 +439,7 @@
   const builtinModel = () => (appleVia() === "fm" ? fmModel() : afmModel());
   const allModels = () => [
     ...(HAS_APPLE ? [builtinModel()] : []),
+    ...(usesPcc() ? [pccModel()] : []), // 10b-apple-pcc.js
     ...store.models().map((m) => ({ ...m, base: normBase(m.base) })),
   ];
   // With no model at all (a new Windows or Linux install) there is a placeholder; sending a message then opens the setup guide.
@@ -459,7 +460,9 @@
       id
     ] || id;
   const modelSub = (m) =>
-    m.builtin
+    m.pcc
+      ? "Apple's servers · through Terminal"
+      : m.builtin
       ? m.via === "fm"
         ? "Built into macOS · on this Mac"
         : "AFM Server · on this Mac"
@@ -5607,6 +5610,163 @@
     }
   }
 
+  // ---------- Apple's Private Cloud Compute (Mac only, and off unless its setting is on) ----------
+  // macOS 27's `fm serve` has a second model, "pcc": Apple's larger one, on Apple's servers. macOS only lets it be used from Terminal, so
+  // that's where its server runs: in a window of its own, started when something is asked and closed 10 minutes after the last question
+  // or when the browser quits.
+  // The script Terminal runs is put in place by the user, once, with a line to paste (pccNote). Zia can't do that part: macOS doesn't
+  // open scripts that a browser wrote, and that check is left alone. Zia only ever opens the script when it's word for word the one below.
+  const PCC_PORT = 11437,
+    PCC_ROOT = `http://127.0.0.1:${PCC_PORT}`;
+  // It ends when fm does, when the browser is gone, when apple-pcc.on is taken away, or when nothing has been asked for 10 minutes (that
+  // file is written again at every question). fm has to have the window as its output: without it, macOS refuses.
+  const PCC_SCRIPT = String.raw`#!/bin/zsh -f
+# Runs Apple's own "fm serve" so that Zia, in Zen, can use Apple's Private Cloud Compute model.
+# Zia opens this when you ask that model something. It closes itself 10 minutes after your last question, or when Zen quits.
+# To remove it, delete this file.
+zmodload zsh/datetime zsh/stat
+title="Zia: Apple Private Cloud Compute"
+printf '\e]0;%s\a\e[2t' $title
+on=$0:A:h/apple-pcc.on
+read -r browser opened < $on
+[[ $browser == <1-> ]] || exit 1
+print "Zia is using Apple's Private Cloud Compute through this window. It closes by itself; closing it now stops the model."
+/usr/bin/fm serve --host 127.0.0.1 --port 11437 &
+server=$!
+trap 'kill $server; exit' HUP INT TERM
+while kill -0 $server && kill -0 $browser && zstat -A used +mtime $on && (( EPOCHSECONDS - used[1] < 600 )); do
+  sleep 3
+done 2>/dev/null
+kill $server 2>/dev/null
+wait $server 2>/dev/null
+rm -f $on
+# close this window, and Terminal too if it was only opened for this and has no other window
+nohup /usr/bin/osascript - $TTY $title "$opened" >/dev/null 2>&1 <<'END' &!
+on run {mine, title, opened}
+  delay 1
+  tell application "Terminal"
+    set others to 0
+    repeat with w in (get windows)
+      try
+        if tty of tab 1 of w is mine and name of w contains title then
+          close w saving no
+        else
+          set others to others + 1
+        end if
+      end try
+    end repeat
+    if opened is "opened" and others is 0 then quit
+  end tell
+end run
+END
+exit 0
+`;
+  const usesPcc = () => HAS_APPLE && bool("pcc", false);
+  const pccModel = () => ({
+    id: "apple-pcc",
+    name: "Apple Private Cloud Compute",
+    model: "pcc",
+    type: "openai",
+    builtin: true,
+    pcc: true,
+    vision: true,
+    base: PCC_ROOT + "/v1",
+    key: "",
+  });
+  const pccDir = () => PathUtils.join(Services.dirsvc.get("Home", Ci.nsIFile).path, "Library", "Application Support", "Zia");
+  const pccHelper = () => PathUtils.join(pccDir(), "apple-pcc.command");
+  const pccOn = () => PathUtils.join(pccDir(), "apple-pcc.on");
+  const pccHelperReady = () =>
+    IOUtils.readUTF8(pccHelper()).then(
+      (s) => s === PCC_SCRIPT,
+      () => false
+    );
+  // The line to paste. The script waits in the profile folder; the line copies it to where Terminal can open it.
+  async function pccSetupLine() {
+    const from = PathUtils.join(PathUtils.profileDir, "zia-apple-pcc.txt");
+    await IOUtils.writeUTF8(from, PCC_SCRIPT);
+    const q = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
+    return `mkdir -p ${q(pccDir())} && cat ${q(from)} > ${q(pccHelper())} && chmod 700 ${q(pccHelper())}`;
+  }
+  // "ready", "limit" (today's use of it is up), "off" (nothing answers there) or, in its own words, why macOS won't have it
+  async function pccHealth(ms = 2000) {
+    try {
+      const txt = await Promise.race([
+        httpGet(PCC_ROOT + "/health"),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms)),
+      ]);
+      const m = JSON.parse(txt).models?.find((x) => x.name === "pcc");
+      if (!m) {
+        return { state: "refused", why: "This Mac's version of Apple's fm tool doesn't have it." };
+      }
+      return m.quota?.limit_reached
+        ? { state: "limit" }
+        : m.available
+          ? { state: "ready" }
+          : { state: "refused", why: m.reason || "" };
+    } catch {
+      return { state: "off" };
+    }
+  }
+  const stopPcc = () => IOUtils.remove(pccOn(), { ignoreAbsent: true }).catch(() => {});
+  async function startPcc() {
+    const running = (await runTool("/usr/bin/pgrep", ["-x", "Terminal"])).exitCode === 0;
+    await IOUtils.writeUTF8(pccOn(), `${Services.appinfo.processID} ${running ? "" : "opened"}\n`);
+    // -g: not to the front. -j: hidden, and only when Terminal is being opened for this, so nobody's own windows are
+    const how = running ? ["-g"] : ["-g", "-j"];
+    if ((await runTool("/usr/bin/open", [...how, "-a", "Terminal", pccHelper()], 15000)).exitCode !== 0) {
+      await stopPcc();
+      return { state: "off" };
+    }
+    let h = { state: "off" };
+    for (let waited = 0; waited < 20000 && h.state === "off"; waited += 400) {
+      await new Promise((r) => setTimeout(r, 400));
+      h = await pccHealth(1500);
+    }
+    return h.state === "ready" ? { state: "started" } : h;
+  }
+  // Has it ready before it's asked something. "ok", "started", "helper" (the line hasn't been pasted yet), "terms" (Apple's terms aren't
+  // accepted), "none" (needs macOS 27), "limit", "refused" (with why) or "off" (it didn't start)
+  let pccStarting = null;
+  async function ensurePcc(onStarting) {
+    const h = await pccHealth();
+    if (h.state === "ready") {
+      // counts as used, so it stays for another 10 minutes (left alone if the server isn't the one started here)
+      if (await IOUtils.exists(pccOn())) {
+        await IOUtils.writeUTF8(pccOn(), `${Services.appinfo.processID}\n`);
+      }
+      return { state: "ok" };
+    }
+    if (h.state !== "off") {
+      return h;
+    }
+    const fm = await fmState(true);
+    if (fm !== "ready") {
+      return { state: fm };
+    }
+    if (!(await pccHelperReady())) {
+      return { state: "helper" };
+    }
+    onStarting?.();
+    pccStarting ||= startPcc()
+      .catch((e) => {
+        console.warn("[Zia] AI sidebar: couldn't start Private Cloud Compute", e);
+        return { state: "off" };
+      })
+      .finally(() => {
+        pccStarting = null;
+      });
+    return pccStarting;
+  }
+  const pccError = ({ state, why }) =>
+    ({
+      helper: "it isn't set up yet; ask it something in the AI sidebar to see how",
+      terms: "Apple's terms aren't accepted yet; ask it something in the AI sidebar to see how",
+      none: "it needs macOS 27",
+      limit: "you've reached Apple's limit for it. Try again later, or use another model",
+      refused: `macOS won't let it be used here. ${why || ""}`.trim(),
+      off: "its server didn't start in Terminal",
+    })[state];
   // ---------- context building ----------
   // Reduce long text to its most informative lines/sentences with a cheap local TF ranking (no
   // LLM), so a long video/page is summarized in ONE model pass instead of many slow map-reduce
@@ -6512,6 +6672,12 @@
         );
       }
       m = modelFor(id); // (it may have moved between Apple's own server and AFM Server)
+    }
+    if (m.pcc) {
+      const r = await ensurePcc();
+      if (r.state !== "ok" && r.state !== "started") {
+        throw new Error(`couldn't use ${m.name}: ${pccError(r)}`);
+      }
     }
     if (!llmReady(m)) {
       throw new Error(`${m.name} needs an API key; add it in the AI sidebar`);
@@ -14547,7 +14713,7 @@
   const needsEyes = (ask, p) => !PAGE_JOB.test(ask) && !pictureAsk(ask) && (SEEN_ASK.test(ask) || String(p?.text || "").trim().length < 250);
   // or did the answer come back empty-handed?
   const CANT_SEE =
-    /\b(?:can(?:'|no)t|can not|unable to|not able to|couldn't|could not|don't have (?:any )?(?:access|a way) to) (?:directly |actually )?(?:see|view|find|tell|determine|identify|access|locate|read|answer)\b|\b(?:isn't|is not|aren't|are not|wasn't) (?:any |enough |clearly )?(?:visible|shown|provided|available|clear|described|information)\b|\bno (?:mention|information|details?|indication|data)\b|\bnot (?:enough|sure what|specified|mentioned|provided)\b/i;
+    /\b(?:can(?:'|no)t|can not|unable to|not able to|couldn't|could not|don't have (?:any )?(?:access|a way) to) (?:directly |actually )?(?:see|view|find|tell|determine|identify|access|locate|read|answer)\b|\b(?:isn't|is not|aren't|are not|wasn't) (?:any |enough |clearly )?(?:visible|shown|provided|available|clear|described|information)\b|\b(?:does not|doesn't|do not|don't|did not|didn't) (?:actually |currently |explicitly |seem to |appear to )?(?:contain|have|provide|include|show|give|state|say|mention|specify|indicate|list|describe)\b|\bno (?:mention|information|details?|indication|data)\b|\bnot (?:enough|sure what|specified|mentioned|provided)\b/i;
   const cameUpEmpty = (ask, answer) => {
     const a = String(answer || "").replace(WEB_MARK, "").replace(/[’‘]/g, "'").trim();
     return !!a && a.length < 900 && !PAGE_JOB.test(ask) && (CANT_SEE.test(a.slice(0, 450)) || ADMITS_GAP.test(a.slice(0, 450)));
@@ -15219,7 +15385,7 @@
       const text = await pdfText(buf);
       if (!text) {
         flashNote(
-          activeModel().builtin
+          provider() === "apple"
             ? "Couldn't read that PDF's text, and the on-device model needs text. Try copying the relevant passage into chat."
             : "Couldn't read that PDF's text. Try copying the relevant passage into chat."
         );
@@ -17565,7 +17731,7 @@
         )
       );
     }
-    const fmTermsNote = () =>
+    const fmTermsNote = (orAfmServer = true) =>
       h(
         "div",
         { className: "zia-ai-note zia-ai-fmterms" },
@@ -17578,8 +17744,51 @@
             regenerate();
           }
         }),
-        afmInstead()
+        ...(orAfmServer ? [afmInstead()] : [])
       );
+    // Private Cloud Compute's helper (10b-apple-pcc.js) has to be put in place by hand, once
+    async function pccNote() {
+      const line = await pccSetupLine();
+      const said = h("span", { className: "zia-ai-note" });
+      return h(
+        "div",
+        { className: "zia-ai-note zia-ai-fmterms" },
+        h("div", {
+          textContent:
+            "Apple only allows its Private Cloud Compute model from Terminal. Paste this there once and press Return: it saves a small script that Zia opens in a hidden Terminal window when you ask this model something. The window closes 10 minutes after your last question, or when Zen quits.",
+        }),
+        h(
+          "div",
+          { className: "zia-ai-cmd" },
+          h("div", { className: "zia-ai-cmd-line" }, h("code", { textContent: line }), copyBtn(() => line)),
+          h(
+            "div",
+            { className: "zia-ai-cmd-row" },
+            h("button", {
+              className: "zia-ai-btn",
+              textContent: "Open Terminal",
+              onclick: () => runTool("/usr/bin/open", ["-a", "Terminal"]).catch(() => {}),
+            }),
+            h("button", {
+              className: "zia-ai-btn",
+              textContent: "Done, try again",
+              onclick: async () => {
+                if (!(await pccHelperReady())) {
+                  said.textContent = "Not yet: the script isn't there.";
+                } else if (!busy) {
+                  regenerate();
+                }
+              },
+            }),
+            said
+          )
+        ),
+        h("div", {
+          textContent:
+            "Your questions, and what's attached to them, go to Apple's servers. Apple's terms for its fm tool limit using its models from other software, so read them and decide whether this is for you.",
+        })
+      );
+    }
     // With Apple's terms still to be accepted, AFM Server does as well, for whoever has it already
     function afmInstead() {
       const box = h("div", { className: "zia-ai-afm-instead", hidden: true });
@@ -18277,6 +18486,28 @@
           }
           if (signal.aborted) {
             throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+          }
+        }
+        if (activeModel().pcc) {
+          let st = null;
+          const r = await ensurePcc(() => {
+            st = flow.begin("Starting Private Cloud Compute", { kind: "misc", done: "Started Private Cloud Compute" });
+          });
+          if (r.state === "started") {
+            st?.done();
+          } else {
+            st?.drop();
+          }
+          if (signal.aborted) {
+            throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+          }
+          if (r.state === "terms" || r.state === "helper") {
+            block.querySelector(".zia-ai-fmterms")?.remove();
+            block.insertBefore(r.state === "terms" ? fmTermsNote(false) : await pccNote(), answerEl);
+            throw Object.assign(new Error("Private Cloud Compute isn't set up yet"), { setup: true });
+          }
+          if (r.state !== "ok" && r.state !== "started") {
+            throw new Error(pccError(r));
           }
         }
         if (!llmReady()) {
@@ -19732,6 +19963,13 @@
                   continue;
                 }
               }
+              if (activeModel().pcc && e instanceof TypeError && !revived && !signal.aborted) {
+                revived = true;
+                unsay(at);
+                if (/^(?:ok|started)$/.test((await ensurePcc()).state)) {
+                  continue;
+                }
+              } // (its window was closed, or it had just closed itself)
               if (e.afmStandIn && !tight && !signal.aborted) {
                 // AFM Server gave up: once more, shorter, and from notes on the page if it's long
                 unsay(at);
@@ -19812,7 +20050,9 @@
               h("p", {
                 className: "zia-ai-error",
                 textContent: unreachable
-                  ? `Couldn't reach ${activeModel().name} at ${baseUrl()}. Is it running?`
+                  ? activeModel().pcc
+                    ? `Lost touch with ${activeModel().name}. Was its Terminal window closed? Try again to start it.`
+                    : `Couldn't reach ${activeModel().name} at ${baseUrl()}. Is it running?`
                   : `Couldn't answer: ${userFacingError(e)}`,
               })
             );
@@ -21906,7 +22146,7 @@
         "zia-ai-mmenu",
         ...choices,
         // macOS 27 has its own server, and only its terms stand between you and using it
-        ...(cur.builtin && fmStateWas === "terms"
+        ...(cur.builtin && !cur.pcc && fmStateWas === "terms"
           ? [
               menuChoice("spark", "Use it without AFM Server…", "One command in Terminal, once", () =>
                 openOnboarding("apple")
@@ -22361,7 +22601,7 @@
             }),
             h("div", {
               className: "zia-ai-row-sub",
-              textContent: m.builtin
+              textContent: m.builtin && !m.pcc
                 ? `${m.model} · address and key are under Apple Intelligence in Zia's settings`
                 : modelSub(m),
             })
@@ -22449,7 +22689,7 @@
                 }),
               ]),
           ...(HAS_APPLE
-            ? [h("div", { className: "zia-ai-menu-sep", textContent: "Built in" }), row(builtinModel())]
+            ? [h("div", { className: "zia-ai-menu-sep", textContent: "Built in" }), ...allModels().filter((m) => m.builtin).map(row)]
             : [])
         );
       };
@@ -23651,6 +23891,9 @@
         if (/\.(?:appleengine|openafm|server|apikey)$/.test(data)) {
           afmOkAt = 0;
         } // how Apple Intelligence is reached has changed: look again
+        if (data === PREF + "pcc" && !usesPcc()) {
+          stopPcc();
+        }
         syncAll();
         everyChat().forEach((s) => {
           s.refreshAttach();

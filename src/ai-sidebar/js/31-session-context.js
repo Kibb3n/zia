@@ -135,7 +135,7 @@
       const text = await pdfText(buf);
       if (!text) {
         flashNote(
-          activeModel().builtin
+          provider() === "apple"
             ? "Couldn't read that PDF's text, and the on-device model needs text. Try copying the relevant passage into chat."
             : "Couldn't read that PDF's text. Try copying the relevant passage into chat."
         );

@@ -202,6 +202,7 @@ Your chats, the sidebar's too, are in the Library under **Chats**. Search them b
 - A short guide helps you choose a model the first time you open it. Add more, or switch, from the model's icon at its top.
 - Your questions, and whatever is attached to them, go to the model you chose. With Apple Intelligence or Ollama they stay on your computer. For pictures, the name of what to show goes to Wikipedia (or Brave or SearXNG, if you search with those): only when you ask for some or web search is on, and never with **Pictures in answers** off. When a page's text isn't enough, the model also gets a screenshot of what's in view. Zia forgets it after 10 minutes, but a cloud model's maker keeps what it's sent by its own rules. It's never taken in private windows or on bank, health, mail, sign-in or checkout pages; **Look at the page** turns it off. The sidebar only searches the web when you press the globe, unless you change **Web search**. A chat from the address bar searches from the start, until you press **Web**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
 - **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
+- **Private Cloud Compute**, off to begin with, adds Apple's larger model to the list on macOS 27. What you ask it goes to Apple's servers. Apple only allows it from Terminal, so the first question gives you a line to paste there. After that, Zia opens a hidden Terminal window when you ask this model something, and it closes 10 minutes after your last question or when you quit Zen. Apple's terms for its `fm` tool limit using its models from other software: read them, and decide whether it's for you.
 - It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.
 - The idea for the sidebar, and the Apple Intelligence (AFM) code it grew from, come from [Page Summary](https://github.com/Adam62342/summary-2) by [Adam62342](https://github.com/Adam62342). Thank you.
 
@@ -338,6 +339,7 @@ Open **Zia Settings** from the **⋯** menu, or find them under Zia in Sine. Alm
 | **Apple Intelligence** (macOS) | — |
 | Runs through | Automatic (best) |
 | Open AFM Server for me | Off |
+| Private Cloud Compute | Off |
 | AFM Server address | `http://127.0.0.1:11435/v1` |
 | AFM Server API key | Empty |
 | **Download names** | — |

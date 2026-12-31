@@ -82,6 +82,7 @@
   const builtinModel = () => (appleVia() === "fm" ? fmModel() : afmModel());
   const allModels = () => [
     ...(HAS_APPLE ? [builtinModel()] : []),
+    ...(usesPcc() ? [pccModel()] : []), // 10b-apple-pcc.js
     ...store.models().map((m) => ({ ...m, base: normBase(m.base) })),
   ];
   // With no model at all (a new Windows or Linux install) there is a placeholder; sending a message then opens the setup guide.
@@ -102,7 +103,9 @@
       id
     ] || id;
   const modelSub = (m) =>
-    m.builtin
+    m.pcc
+      ? "Apple's servers · through Terminal"
+      : m.builtin
       ? m.via === "fm"
         ? "Built into macOS · on this Mac"
         : "AFM Server · on this Mac"

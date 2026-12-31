@@ -24712,6 +24712,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "mod.dia-sidebar.rerunsetup": ["Setup guide", "Runs it again and removes the models you added. It asks first."],
     "mod.dia-sidebar.appleengine": ["Runs through", "Automatic: macOS 27's own, or else AFM Server."],
     "mod.dia-sidebar.openafm": ["Open AFM Server for me", "When it's needed and isn't running. Better: add it to your login items, so it's always there."],
+    "mod.dia-sidebar.pcc": ["Private Cloud Compute", "Adds Apple's larger model, on Apple's servers. Needs macOS 27 and opens Terminal, hidden, while you use it. Apple's terms limit using it from other apps."],
     "mod.dia-sidebar.server": ["AFM Server address", ""],
     "mod.dia-sidebar.apikey": ["AFM Server API key", ""],
     "zia.features.tidy-downloads": ["Rename downloads with AI", "Finished downloads get clear names, with an undo. Restart after turning on."],
