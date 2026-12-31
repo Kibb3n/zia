@@ -20379,13 +20379,7 @@
         now = pageNow();
       if (full) {
         if (!old && !reopening) {
-          logEl.append(
-            h(
-              "div",
-              { className: "zia-ai-empty" },
-              h("div", { className: "zia-ai-empty-title", textContent: "What would you like to know?" })
-            )
-          );
+          logEl.append(h("div", { className: "zia-ai-empty" }, h("div", { className: "zia-ai-empty-logo" })));
         }
         return;
       }

@@ -18,6 +18,8 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- A new chat in a tab has Zen's logo above the message box, black or white to suit, in place of
+  "What would you like to know?".
 - The AI sidebar shows the model you're using as an icon at its top, not its name. Clicking it opens the same
   menu, and pointing at it says which model it is.
 - The AI sidebar and a chat in a tab no longer have Memory's button along the top. To leave Memory out of one
