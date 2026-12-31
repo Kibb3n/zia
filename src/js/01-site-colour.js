@@ -725,7 +725,7 @@
   // changes every session: Firefox caches these modules by address, and
   // would otherwise keep running an older copy after Zia updates.
   function registerPdfActor() {
-    registerActor("ZiaPdf", { DOMContentLoaded: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
+    registerActor("ZiaPdf", { DOMDocElementInserted: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
   }
 
   // Which tabs show a video on screen, in any of their frames, for Zia's see-through

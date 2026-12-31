@@ -1,5 +1,5 @@
 // Zia: page tools for the PDF viewer, behind Option-click (Alt) on its ⋮ button. Run in the viewer's
-// own page by actors/ZiaPdfChild.sys.mjs, so it uses PDF.js itself: taking pages out, reordering and
+// own page by actors/ZiaPdfChild.sys.mjs at the first of those clicks, so it uses PDF.js itself: taking pages out, reordering and
 // stamping are its extractPages. Nothing leaves the computer, and the file on disk is never touched:
 // a change is made to the PDF as it's open here, to download, or undone by reloading.
 (() => {
@@ -422,4 +422,5 @@
       more.focus();
     }
   });
+  open(true);
 })();

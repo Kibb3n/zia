@@ -1,7 +1,7 @@
 /* Zia: Firefox's PDF viewer in the space's colours. The viewer is laid out as Firefox has it, with
  * round buttons as in Zia's address bar; its sidebar is flat against the edge, to leave the page more room.
  * Loaded into each PDF viewer page by actors/ZiaPdfChild.sys.mjs, which sets the space's colours on
- * the page (--zia-pdf-paint and the rest below, and data-zia-look) and follows them as they change.
+ * the page (--zia-pdf-sheet and the rest below, and data-zia-look) and follows them as they change.
  * The viewer only lets pictures in as data: URLs, so the icons (Tabler's) are written out below.
  *
  * On screen only: print and high contrast are left to PDF.js. */
@@ -10,20 +10,17 @@
   html.ziaPdf {
     color-scheme: light dark;
 
-    /* the space's paint, its average as one solid colour, and its accent (a grey until they come) */
-    --zia-pdf-paint: none;
+    /* the space as a picture, its average as one solid colour, and its accent (a grey until they come) */
+    --zia-pdf-sheet: none;
     --zia-pdf-flat: light-dark(#f3f3f5, #262628);
     --zia-pdf-accent: light-dark(#5a5f6e, #a9afc0);
-    /* the light over the paint, and the space's grain (Zen's own picture of it): none until they come */
-    --zia-pdf-glow: transparent;
+    /* the space's grain (Zen's own picture of it): none until it comes */
     --zia-pdf-grain: none;
     --zia-pdf-grain-tile: 155px;
     --zia-pdf-grain-rendering: auto;
     --zia-pdf-grain-opacity: 0;
 
     --zia-pdf-ink: light-dark(#17171b, #fff);
-    /* a little lighter than the space in light mode, a little darker in dark: easels' and the chat tab's shade */
-    --zia-pdf-shade: light-dark(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.25));
     /* the accent's hue, always as light or as deep as it takes to be seen on the space it comes from */
     --zia-pdf-lit: light-dark(oklch(from var(--zia-pdf-accent) 0.5 min(c, 0.17) h), oklch(from var(--zia-pdf-accent) 0.82 min(c, 0.09) h));
     /* as the address bar's main button (18b-simple-pop-up.css) */
@@ -93,10 +90,16 @@
 
   html.ziaPdf[data-zia-look="dark"] {
     color-scheme: dark;
+    --zia-pdf-tick: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12l5 5l10 -10%22/%3E%3C/svg%3E");
   }
 
   html.ziaPdf[data-zia-look="light"] {
     color-scheme: light;
+    --zia-pdf-tick: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12l5 5l10 -10%22/%3E%3C/svg%3E");
+  }
+
+  html.ziaPdf[data-zia-opening] {
+    --sidebar-transition-duration: 1ms !important;
   }
 
   html.ziaPdf[data-toolbar-density="compact"] {
@@ -109,18 +112,13 @@
     --toolbar-vertical-padding: 8px;
   }
 
-  /* one sheet of the space's paint behind it all, toolbar and pages alike, as a chat in a tab has
-     (src/ai-sidebar/css/17-full-chat.css): its shade, a soft light of the accent, and the grain over them */
+  /* one sheet of the space behind it all, toolbar and pages alike, and the grain over it. The sheet is a picture
+     that ZiaPdfChild.sys.mjs makes of the gradient: as a gradient it was drawn again with every frame of a PDF opening */
   html.ziaPdf body {
-    background:
-      radial-gradient(90% 70% at 85% 0%, color-mix(in srgb, var(--zia-pdf-glow) 11%, transparent), transparent),
-      radial-gradient(80% 60% at 10% 100%, color-mix(in srgb, var(--zia-pdf-glow) 8%, transparent), transparent),
-      linear-gradient(var(--zia-pdf-shade), var(--zia-pdf-shade)),
-      var(--zia-pdf-paint),
-      var(--zia-pdf-flat);
+    background: var(--zia-pdf-sheet) 0 0 / 100% 100% no-repeat, var(--zia-pdf-flat);
   }
 
-  html.ziaPdf body::before {
+  html.ziaPdf[data-zia-grain] body::before {
     content: "";
     position: fixed;
     inset: 0;
@@ -400,9 +398,54 @@
     }
 
     & #viewsManagerContent #thumbnailsView {
-      --gap-between-input-and-thumbnail: 8px;
+      --gap-between-input-and-thumbnail: 0px;
       gap: 22px;
       padding: 16px 0 64px;
+
+      /* its tick, round, on the page's corner: there as it's pointed at, and on them all once one's ticked */
+      & > .thumbnail {
+        --input-dim: 0px;
+
+        & > input {
+          appearance: none;
+          position: absolute;
+          inset: 7px auto auto 7px;
+          z-index: 1;
+          box-sizing: border-box;
+          width: 20px;
+          height: 20px;
+          border: 1.5px solid rgba(0, 0, 0, 0.4);
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.92) center / 14px no-repeat;
+          opacity: 0;
+
+          &:checked {
+            border-color: transparent;
+            background-color: var(--zia-pdf-lit);
+            background-image: var(--zia-pdf-tick);
+          }
+
+          &:focus-visible {
+            outline: 2px solid var(--zia-pdf-lit);
+            outline-offset: 2px;
+          }
+        }
+
+        &:hover > input,
+        & > input:focus-visible {
+          opacity: 1;
+        }
+      }
+
+      &:has(input:checked) > .thumbnail > input {
+        opacity: 1;
+      }
+
+      @media (hover: none) {
+        & > .thumbnail > input {
+          opacity: 1;
+        }
+      }
     }
 
     /* what's done with ticked pages, along the foot: Firefox has it under the title, there or not */
@@ -504,7 +547,7 @@
       content: "";
       position: absolute;
       inset: 0;
-      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 1px 5px rgba(0, 0, 0, 0.07);
+      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18);
       pointer-events: none;
     }
   }

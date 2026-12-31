@@ -817,7 +817,7 @@
   // changes every session: Firefox caches these modules by address, and
   // would otherwise keep running an older copy after Zia updates.
   function registerPdfActor() {
-    registerActor("ZiaPdf", { DOMContentLoaded: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
+    registerActor("ZiaPdf", { DOMDocElementInserted: {}, pageshow: {} }, "the PDF view", { version: `?v=${Date.now()}` });
   }
 
   // Which tabs show a video on screen, in any of their frames, for Zia's see-through
@@ -26201,13 +26201,31 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
   }
 
   function watchPdfColours() {
-    window.ZiaPdfColours = pdfColours;
+    // A PDF asks as it opens, so the toolbar over it goes its colour then too, rather than the site's until it's read off the page
+    window.ZiaPdfColours = (browser) => {
+      const colours = pdfColours();
+      if (browser === gBrowser.selectedBrowser && siteColorOn() && !colorPick && !manualSiteColor(browser)) {
+        // (what sheetOf in ZiaPdfChild.sys.mjs puts over the space: its shade, then the accent's light, as strong as it is up there)
+        const shaded = colorOver(colours.light ? [255, 255, 255, 89] : [0, 0, 0, 64], parseColor(colours.flat));
+        const top = colorOver([...parseColor(colours.glow).slice(0, 3), colours.glow === "transparent" ? 0 : 23], shaded).slice(0, 3);
+        applyColor(top);
+        colorCache.set(browser, top);
+      }
+      return colours;
+    };
     const viewerIn = (browser) => browser?.browsingContext?.currentWindowGlobal?.getExistingActor("ZiaPdf");
+    // where a PDF's page can look as it opens, before it's drawn: an answer from here would come after
+    const share = (colours = pdfColours()) => {
+      Services.ppmm.sharedData.set("ZiaPdf:Colours", colours);
+      Services.ppmm.sharedData.flush();
+    };
+    share();
+    window.addEventListener("activate", () => share());
     let sent = "";
     // only the PDFs on screen (as the colours are moving), or them all (once they've stopped)
     const update = (all) => {
       const viewers = gBrowser.browsers.filter((browser) => all || browser.docShellIsActive).map(viewerIn).filter(Boolean);
-      if (!viewers.length) {
+      if (!viewers.length && !all) {
         return;
       }
       const colours = pdfColours();
@@ -26216,6 +26234,9 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         return;
       }
       sent = now;
+      if (all) {
+        share(colours);
+      }
       viewers.forEach((viewer) => viewer.sendAsyncMessage("ZiaPdf:Colours", colours));
       // (the toolbar over it takes its colour from the page's top)
       if (all && viewerIn(gBrowser.selectedBrowser)) {
