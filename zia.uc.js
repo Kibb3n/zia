@@ -4916,42 +4916,39 @@
     }
   }
 
-  function keepCardsWithPip() {
-    const front = window.gZenMediaController?.frontCard;
-    const proto = front && Object.getPrototypeOf(front);
-    const desc = proto && Object.getOwnPropertyDescriptor(proto, "shouldBeVisible");
-    if (!desc?.get) {
-      return false;
+  // (on the card itself: Zen's card type is shared by every window)
+  function keepCardWithPip(card) {
+    const type = Object.getPrototypeOf(card);
+    const zens = Object.getOwnPropertyDescriptor(type, "shouldBeVisible")?.get;
+    if (!zens) {
+      return;
     }
-    if (desc.get.__zia) {
-      return true;
-    }
-    const original = desc.get;
-    const patched = function () {
-      try {
-        // (fullscreen is Zen's to decide, as before)
-        if (keepWithPip() && !this.isSharing && this.controller?.isBeingUsedInPIPModeOrFullscreen && !document.fullscreenElement && !window.fullScreen) {
-          return gBrowser.selectedBrowser.browserId !== this.browser.browserId;
-        }
-      } catch (err) {
-        noteError("music and sound bars: keepCardsWithPip", err);
-      }
-      return original.call(this);
-    };
-    patched.__zia = true;
-    Object.defineProperty(proto, "shouldBeVisible", { ...desc, get: patched });
-
-    const refreshCards = () => {
-      for (const element of document.querySelectorAll("#zen-media-controls-toolbar .zen-media-card")) {
+    Object.defineProperty(card, "shouldBeVisible", {
+      configurable: true,
+      get() {
         try {
-          element.__ziaCard?.refreshVisibility?.();
+          // (a page's own fullscreen is Zen's to decide)
+          if (keepWithPip() && !card.isSharing && card.controller?.isBeingUsedInPIPModeOrFullscreen && !document.fullscreenElement) {
+            return gBrowser.selectedBrowser.browserId !== card.browser.browserId;
+          }
         } catch (err) {
-          noteError("music and sound bars: keepCardsWithPip (2)", err);
+          noteError("music and sound bars: keepCardWithPip", err);
         }
+        return zens.call(card);
+      },
+    });
+  }
+
+  const cardElements = () => [...document.querySelectorAll("#zen-media-controls-toolbar .zen-media-card")];
+
+  function refreshCards() {
+    for (const element of cardElements()) {
+      try {
+        element.__ziaCard?.refreshVisibility?.();
+      } catch (err) {
+        noteError("music and sound bars: refreshCards", err);
       }
-    };
-    watchPrefs(KEEP_WITH_PIP_PREF, refreshCards);
-    return true;
+    }
   }
 
   function ziaActor(browser) {
@@ -5122,64 +5119,100 @@
       .catch(() => {});
   }
 
-  function useMediaArtwork() {
-    const front = window.gZenMediaController?.frontCard;
-    const proto = front && Object.getPrototypeOf(front);
-    if (!proto || typeof proto.updateIcon !== "function" || proto.updateIcon.__zia) {
-      return !!proto?.updateIcon?.__zia;
+  // Zen's card for an element. Zen only gives out the front one of those showing, so the
+  // others are hidden for as long as it takes to ask.
+  function cardOfElement(element) {
+    if (element.__ziaCard) {
+      return element.__ziaCard;
     }
-    const originalPosition = proto.updatePosition;
-    if (typeof originalPosition === "function") {
-      proto.updatePosition = function (...args) {
-        const result = originalPosition.apply(this, args);
-        try {
-          const known = this.element.__ziaCard === this;
-          this.element.__ziaCard = this;
-          watchTimeLeft(this);
-          showTimeLeft(this);
-          markLiveStream(this);
-          if (!known) {
-            repaintSoundTabs();
-          }
-        } catch (err) {
-          noteError("music and sound bars: useMediaArtwork", err);
-        }
-        return result;
-      };
+    const others = cardElements().map((el) => [el, el.hidden]);
+    try {
+      for (const [el] of others) {
+        el.hidden = el !== element;
+      }
+      const card = window.gZenMediaController?.frontCard;
+      return card?.element === element ? card : null;
+    } finally {
+      for (const [el, hidden] of others) {
+        el.hidden = hidden;
+      }
     }
+  }
 
-    const original = proto.updateIcon;
-    // Zen drops a card if setting it up throws, so nothing here may throw: a slip
-    // over a Kick stream's picture had left Kick with no card at all
-    const patched = function () {
-      original.call(this);
+  function dressCard(card) {
+    card.element.__ziaCard = card;
+    keepCardWithPip(card);
+
+    const zensPosition = card.updatePosition;
+    card.updatePosition = function (...args) {
+      const result = zensPosition.apply(card, args);
       try {
-        dressCardIcon(this);
+        watchTimeLeft(card);
+        showTimeLeft(card);
+        markLiveStream(card);
+      } catch (err) {
+        noteError("music and sound bars: updatePosition", err);
+      }
+      return result;
+    };
+
+    // Nothing here may throw: a slip over a Kick stream's picture had left Kick with no
+    // card at all
+    const zensIcon = card.updateIcon;
+    card.updateIcon = function () {
+      zensIcon.call(card);
+      try {
+        dressCardIcon(card);
       } catch (err) {
         noteError("music and sound bars: updateIcon", err);
       }
       try {
-        dropCardEmoji(this);
+        dropCardEmoji(card);
       } catch (err) {
         noteError("music and sound bars: dropCardEmoji", err);
       }
     };
-    patched.__zia = true;
-    proto.updateIcon = patched;
-    try {
-      front.updateIcon();
-      front.updatePosition?.();
-    } catch (err) {
-      noteError("music and sound bars: showArt", err);
+    card.updateIcon();
+    if (!card.isSharing) {
+      card.updatePosition();
     }
-    return true;
+    repaintSoundTabs();
+  }
+
+  // Each card is Zia's from the moment Zen makes it, before it's shown. It used to be from the
+  // first one seen, so a video that went picture-in-picture before any had been had none.
+  function dressCards() {
+    const manager = window.gZenMediaController;
+    if (typeof manager?.onCardVisibilityChanged !== "function") {
+      return;
+    }
+    const dressNew = () => {
+      for (const element of cardElements()) {
+        if (element.__ziaCard) {
+          continue;
+        }
+        try {
+          const card = cardOfElement(element);
+          if (card) {
+            dressCard(card);
+          }
+        } catch (err) {
+          noteError("music and sound bars: dressCards", err);
+        }
+      }
+    };
+    // (Zen calls this as it adds a card)
+    const zens = manager.onCardVisibilityChanged;
+    manager.onCardVisibilityChanged = function (...args) {
+      dressNew();
+      return zens.apply(this, args);
+    };
+    dressNew();
+    refreshCards();
+    watchPrefs(KEEP_WITH_PIP_PREF, refreshCards);
   }
 
   function dressCardIcon(card) {
-    if (card.element && card.element.__ziaCard !== card) {
-      card.element.__ziaCard = card;
-      repaintSoundTabs();
-    }
     const button = card.focusButton;
     let art = "";
     try {
@@ -5265,17 +5298,10 @@
     if (!toolbar) {
       return;
     }
+    dressCards();
     let frame = null;
-    let artworkReady = false;
-    let keptWithPip = false;
     const refresh = () => {
       frame = null;
-      if (!artworkReady) {
-        artworkReady = useMediaArtwork();
-      }
-      if (!keptWithPip) {
-        keptWithPip = keepCardsWithPip();
-      }
       for (const card of toolbar.querySelectorAll(".zen-media-card")) {
         updateCardGlow(card);
       }
@@ -5297,7 +5323,7 @@
   // Zen drops a card if asking its media's position fails, and Kick's live player
   // never answers, so since Zen 1.23 Kick had no card. An active controller with
   // no position now answers an endless one (no progress line, as for any live
-  // stream), and tabs already playing are offered to Zen again.
+  // stream), and keepOfferingCards offers it the tabs already playing.
   function cardForPositionlessMedia() {
     // on the controller's own type: the one this window knows by name isn't it
     const answerPosition = (controller) => {
@@ -5336,15 +5362,72 @@
     };
     activate.__zia = true;
     manager.activateMediaControls = activate;
+  }
 
-    for (const tab of gBrowser.tabs) {
-      if (!tab.hasAttribute("soundplaying")) {
-        continue;
+  // Zen offers a tab's media a card once, as the tab starts making sound, and drops the card
+  // if it isn't playing a second later or its media goes. The tab counts as making sound for
+  // a few seconds after it stops, so the next video, a reload, or a pause as it began had no
+  // card from then on. So it's offered again whenever a tab's media starts, without one.
+  function keepOfferingCards() {
+    const manager = window.gZenMediaController;
+    if (!manager?.mediaControlBar || typeof manager.onAudioPlaybackStarted !== "function") {
+      return;
+    }
+    const offer = (browser, controller) => {
+      if (!controller.isActive || !controller.isPlaying || browser.browsingContext?.mediaController !== controller || !gBrowser.getTabForBrowser(browser)) {
+        return;
       }
+      const cards = cardElements().map((element) => element.__ziaCard).filter((card) => card?.browser === browser);
+      const leaving = cards.filter((card) => card.element.hasAttribute("zen-removing"));
+      if (cards.length > leaving.length) {
+        return;
+      }
+      // One still fading out holds the tab's place: the new one takes over from it
+      for (const card of leaving) {
+        card.element.remove();
+        manager.onCardDestroyed(card);
+      }
+      manager.onAudioPlaybackStarted(browser);
+      if (leaving.length) {
+        cardElements().find((element) => element.__ziaCard?.browser === browser)?.__ziaCard.refreshVisibility();
+      }
+    };
+    const watched = new WeakSet();
+    const watch = (tab) => {
+      const browser = tab.linkedBrowser;
+      const controller = browser?.browsingContext?.mediaController;
+      if (!controller) {
+        return;
+      }
+      if (!watched.has(controller)) {
+        watched.add(controller);
+        const onChange = () => {
+          try {
+            offer(browser, controller);
+          } catch (err) {
+            noteError("music and sound bars: keepOfferingCards", err);
+          }
+        };
+        controller.addEventListener("activated", onChange);
+        controller.addEventListener("playbackstatechange", onChange);
+      }
+      offer(browser, controller);
+    };
+    const tryWatch = (tab) => {
       try {
-        manager.activateMediaControls(tab.linkedBrowser.browsingContext?.mediaController, tab.linkedBrowser);
+        watch(tab);
       } catch (err) {
-        noteError("music and sound bars: cardForPositionlessMedia", err);
+        noteError("music and sound bars: keepOfferingCards (2)", err);
+      }
+    };
+    gBrowser.tabContainer.addEventListener("TabAttrModified", (event) => {
+      if (event.detail?.changed?.includes("soundplaying") && event.target.hasAttribute("soundplaying")) {
+        tryWatch(event.target);
+      }
+    });
+    for (const tab of gBrowser.tabs) {
+      if (tab.hasAttribute("soundplaying")) {
+        tryWatch(tab);
       }
     }
   }
@@ -27628,6 +27711,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     safely("watchRightEdges", watchRightEdges);
     ifOn("media-player", "watchMediaGlow", watchMediaGlow);
     ifOn("media-player", "cardForPositionlessMedia", cardForPositionlessMedia);
+    ifOn("media-player", "keepOfferingCards", keepOfferingCards);
     safely("keepMediaCardsInPlace", keepMediaCardsInPlace);
     safely("watchTabSoundBars", watchTabSoundBars);
     safely("watchSelectedTabGlow", watchSelectedTabGlow);

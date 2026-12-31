@@ -100,6 +100,11 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- The sidebar's player shows up when it should. It went missing, with the sound still on, once a page went on to its next
+  video or was reloaded, if you paused a video just as it started, if you played one again soon after closing its card, and
+  for a video in picture-in-picture until some other player had been shown. It stays in a full-screen window too.
+- Switching off "Tuck picture-in-picture" while it's tucked brings it back out. It was left at the side of the screen with
+  no way to get it back. Nothing tucks it with the setting off, an open "Tuck into…" included.
 - Easels: a picture copied off an easel and pasted keeps its size. It came back as a new picture, at its full size.
 - Easels say when something doesn't work: a picture that can't be added (HEIC, or a damaged one), an image that can't be
   exported or copied, and a screenshot that can't be put on an easel. Nothing used to happen.

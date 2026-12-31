@@ -277,6 +277,7 @@
   const FLING_REACH = 160; // and within this many px of that side
   const MARGIN = 16;
   const SPOT_PREF = "zia.pip.tuck-spot";
+  const canTuck = () => pref("zia.pip.tuck", true);
   const SPOTS = ["left", "right"];
   // Which way the arrows point (the chevron points left at 0deg)
   const TURN = { right: 0, left: 180 };
@@ -390,6 +391,9 @@
     return { left: (b.left - x) / W(), right: (x + W() - b.right) / W() };
   };
   const pastSide = () => {
+    if (!canTuck()) {
+      return 0;
+    }
     const open = openSides();
     const off = offSides();
     return Math.max(0, ...SPOTS.filter((side) => open[side]).map((side) => off[side])) / TUCK_OFF;
@@ -398,6 +402,9 @@
   // Where the window was let go: far enough past a side, or flicked at one
   // (two fingers flick from further off: the harder, the further)
   const thrownTo = (fingers = false) => {
+    if (!canTuck()) {
+      return null;
+    }
     const b = screenBox();
     const open = openSides();
     const off = offSides();
@@ -484,7 +491,7 @@
     requestAnimationFrame(step);
   };
   const tuck = (name, spring = true) => {
-    if (!name) {
+    if (!name || !canTuck()) {
       return;
     }
     state = "tucked";
@@ -624,7 +631,7 @@
   // Right-click anywhere else on the player tucks it into the default spot, or brings it
   // back out (the tuck button's own right-click picks a spot)
   document.addEventListener("contextmenu", (event) => {
-    if (!pref("zia.pip.tuck", true) || event.target === tuckButton || picker.contains(event.target)) {
+    if (!canTuck() || event.target === tuckButton || picker.contains(event.target)) {
       return;
     }
     event.preventDefault();
@@ -1119,7 +1126,7 @@
       release();
     }
     // Pulled out of one side, a flick stops at the far one rather than tucking there
-    wheelTucks = state === "free" && pref("zia.pip.tuck", true);
+    wheelTucks = state === "free" && canTuck();
     wheelAt = { screenX: 0, screenY: 0 };
     restartDrag(wheelAt);
     dragFrom.windowX = lastX;
@@ -1266,11 +1273,23 @@
   comeIn();
 
   setInterval(() => {
-    const enabled = pref("zia.pip.tuck", true);
-    if (!enabled || document.fullscreenElement) {
+    if (document.fullscreenElement) {
       if (state !== "free") {
         release();
       }
+      return;
+    }
+    // Tucking switched off: what's tucked comes back out, or it'd be left off the screen with
+    // nothing to bring it back by
+    if (!canTuck()) {
+      closePicker();
+      if (state !== "free" && !dragFrom && !root.hasAttribute("zia-emerging")) {
+        clearTimeout(peekTimer);
+        slideOut();
+      }
+      trail = [];
+      veil(0);
+      root.removeAttribute("zia-leaving");
       return;
     }
     // Zia is moving the window itself: gliding it, or following a drag of
