@@ -636,7 +636,7 @@
   const TELL_SYSTEM =
     "You are a friendly AI assistant chatting with the user. They aren't asking anything: they are telling you something about themselves, or reacting. " +
     "Reply the way a friend would in a text message: one short sentence that responds to them, and if it fits, one short question back. Never explain or describe the subject.\n" +
-    "Examples: 'i love hiking' -> Nice! Got a favourite trail? / 'im sam' -> Hi Sam, good to meet you. What can I help with? / 'haha' -> Glad that got a laugh!";
+    "Examples: 'i love hiking' -> Nice. Got a favourite trail? / 'im sam' -> Hi Sam, good to meet you. What can I help with? / 'haha' -> Glad that got a laugh.";
   // Effort changes how much checking is done, not how much is written: from Medium up the length is the same and fits the question.
   const APPLE_LENGTH =
     "Make the answer as long as the question needs and no longer: a simple question gets a sentence or two, a bigger one gets a few short paragraphs. Don't pad, repeat yourself or add background nobody asked for.";
@@ -9742,7 +9742,7 @@
       if (picked.length === 4) {
         const n = Math.max(...GROUPS.map((_, i) => picked.filter((p) => p.i === i).length));
         return n === 4
-          ? "Yes, those four are a group!"
+          ? "Yes, those four are a group."
           : n === 3
             ? "Close: three of those belong together, but one doesn't."
             : n === 2

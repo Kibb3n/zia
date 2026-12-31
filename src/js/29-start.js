@@ -535,6 +535,7 @@
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);
     safely("foldPanelExtensions", foldPanelExtensions);
+    safely("quietZensWords", quietZensWords);
     safely("addToastCloseButtons", addToastCloseButtons);
     safely("suckInEssentialGlances", suckInEssentialGlances);
     safely("animateNavButtons", animateNavButtons);

@@ -453,7 +453,7 @@
       if (picked.length === 4) {
         const n = Math.max(...GROUPS.map((_, i) => picked.filter((p) => p.i === i).length));
         return n === 4
-          ? "Yes, those four are a group!"
+          ? "Yes, those four are a group."
           : n === 3
             ? "Close: three of those belong together, but one doesn't."
             : n === 2
