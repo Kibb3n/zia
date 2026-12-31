@@ -281,6 +281,7 @@
   let movedAt = 0;
   let trail = []; // [time, x, y] while the window is being dragged
   let glideId = 0;
+  let glideAt = null; // where a glide has put the window: macOS says so a moment late
 
   const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
   const W = () => window.outerWidth;
@@ -450,6 +451,7 @@
     animating = true;
     const id = ++glideId;
     const [fromX, fromY] = from;
+    glideAt = from;
     const start = performance.now();
     const step = (now) => {
       if (id !== glideId) {
@@ -457,7 +459,8 @@
       }
       const t = Math.min(1, (now - start) / duration);
       const eased = spring ? 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) : 1 - Math.pow(1 - t, 3);
-      window.moveTo(Math.round(fromX + (x - fromX) * eased), Math.round(fromY + (y - fromY) * eased));
+      glideAt = [Math.round(fromX + (x - fromX) * eased), Math.round(fromY + (y - fromY) * eased)];
+      window.moveTo(...glideAt);
       if (t < 1) {
         requestAnimationFrame(step);
       } else {
@@ -846,13 +849,16 @@
   sliver.addEventListener("pointercancel", endDrag);
 
   // Two fingers on a trackpad move the window, as in Arc and Dia: it goes with them, no
-  // click needed, and stops as they lift. They drag it as the pointer does the strip, so all
-  // of that holds: taken far enough past a side, or flicked at one, it tucks, and tucked it
-  // comes out or goes along the side. A mouse's wheel, which counts in lines, does nothing.
+  // click needed, and floats on a little as they lift. They drag it as the pointer does the
+  // strip, so all of that holds: taken far enough past a side, or flicked at one, it tucks, and
+  // tucked it comes out or goes along the side. A mouse's wheel, which counts in lines, does
+  // nothing.
   const TWO_FINGER_PREF = "zia.pip.two-finger-drag";
   const WHEEL_END_MS = 200; // this long without a scroll, it's over
   const WHEEL_HELD_MS = 700; // or this long, with the fingers known to be resting there
   const WHEEL_SLACK = 12; // a brush over the strip doesn't pull it out
+  const COAST_MS = 420; // floating on takes this long
+  const COAST_REACH = 120; // and goes this many px at most
   let wheelAt = null; // where a pointer would be, had it dragged as far as the fingers have
   let wheelSpent = false; // done with (it tucked, or a click stopped it), its scroll still coming
   let wheelTucks = false;
@@ -990,15 +996,16 @@
     mac.putPointer(x, y);
     pointerAt = mac.pointer();
   };
-  const keepPointerOver = () => {
+  // (over it all the way to `toX`, `toY`, if that's where it's about to float)
+  const keepPointerOver = (toX = lastX, toY = lastY) => {
     if (!mac) {
       return;
     }
     const s = window.screen;
-    const left = Math.max(lastX, s.left);
-    const top = Math.max(lastY, s.top);
-    const right = Math.min(lastX + W(), s.left + s.width);
-    const bottom = Math.min(lastY + H(), s.top + s.height);
+    const left = Math.max(lastX, toX, s.left);
+    const top = Math.max(lastY, toY, s.top);
+    const right = Math.min(lastX, toX, s.left + s.width - W()) + W();
+    const bottom = Math.min(lastY, toY, s.top + s.height - H()) + H();
     const edgeX = Math.min(POINTER_EDGE, (right - left) / 4);
     const edgeY = Math.min(POINTER_EDGE, (bottom - top) / 4);
     const [x, y] = pointerHome ? pointerAt : mac.pointer();
@@ -1023,8 +1030,25 @@
     wheelAt.screenX += clamp(x, left, right) - x;
     wheelAt.screenY += clamp(y, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity) - y;
   };
+  // How far it floats on once the fingers lift: it starts at the speed they were going (a
+  // glide sets off at three times its average) and eases to a stop. Nowhere if they'd come to
+  // rest first. Never more than half the window, so the pointer can stay over it.
+  let coastId = 0;
+  const coast = () => {
+    const last = trail.at(-1);
+    const first = last && trail.find(([time]) => last[0] - time <= 80);
+    if (!last || first === last || Date.now() - last[0] > 60 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return [0, 0];
+    }
+    const share = COAST_MS / 3 / Math.max(last[0] - first[0], 16);
+    const dx = (last[1] - first[1]) * share;
+    const dy = (last[2] - first[2]) * share;
+    const scale = Math.min(1, Math.min(COAST_REACH, W() / 2, H() / 2) / (Math.hypot(dx, dy) || 1));
+    return [Math.round(dx * scale), Math.round(dy * scale)];
+  };
   const dropWheel = () => {
     clearInterval(wheelWatch);
+    const [dx, dy] = coast();
     // Not tucked by where it was going unless it was still going there, or if it was pulled
     // out of the other side
     if (!wheelTucks || Date.now() - (trail.at(-1)?.[0] ?? 0) > 100) {
@@ -1035,13 +1059,19 @@
     if (state !== "free") {
       return;
     }
-    // Not far enough past a side to tuck: back onto the screen
+    // Floating on, but not off the screen; and back onto it, if it's past a side but not far
+    // enough to tuck
     const b = screenBox();
     const open = openSides();
-    const x = clamp(lastX, open.left ? b.left : -Infinity, open.right ? b.right - W() : Infinity);
-    const y = clamp(lastY, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity);
+    const x = clamp(lastX + dx, open.left ? b.left : -Infinity, open.right ? b.right - W() : Infinity);
+    const y = clamp(lastY + dy, open.top ? b.top : -Infinity, open.bottom ? b.bottom - H() : Infinity);
     if (x !== lastX || y !== lastY) {
-      glide(x, y, 160);
+      const floats = dx || dy;
+      if (floats) {
+        keepPointerOver(x, y);
+      }
+      glide(x, y, floats ? COAST_MS : 160, null, false, [lastX, lastY]);
+      coastId = floats ? glideId : 0;
     }
     updateButton();
   };
@@ -1072,6 +1102,8 @@
   };
   const ENDED = 8 | 16; // lifted, or called off
   const startWheel = () => {
+    // (caught as it floats, it carries on from there)
+    [lastX, lastY] = animating ? glideAt : [window.screenX, window.screenY];
     glideId++;
     animating = false;
     // (peeking, or on its way out: it's all but out already)
@@ -1079,12 +1111,12 @@
       clearTimeout(peekTimer);
       release();
     }
-    lastX = window.screenX;
-    lastY = window.screenY;
     // Pulled out of one side, a flick stops at the far one rather than tucking there
     wheelTucks = state === "free" && pref("zia.pip.tuck", true);
     wheelAt = { screenX: 0, screenY: 0 };
     restartDrag(wheelAt);
+    dragFrom.windowX = lastX;
+    dragFrom.windowY = lastY;
     dragMode = state === "free" ? "free" : null;
     trail = [];
     // Fingers lifted from rest send nothing here, but macOS has it as its latest event
@@ -1121,7 +1153,8 @@
         startWheel();
       }
       event.preventDefault();
-      // Momentum: the fingers have lifted, and it stops there
+      // Momentum: the fingers have lifted. It floats on by itself, not by macOS's momentum,
+      // which would take it much further
       if (scroll?.momentum || scroll?.phase & ENDED) {
         if (wheelAt) {
           spendWheel();
@@ -1156,6 +1189,11 @@
     () => {
       if (wheelAt) {
         spendWheel();
+      }
+      if (animating && glideId === coastId) {
+        glideId++;
+        animating = false;
+        [lastX, lastY] = glideAt;
       }
       returnPointer();
     },

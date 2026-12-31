@@ -4,6 +4,14 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Picture-in-picture floats on a little as you let go of it with two fingers, rather than stopping dead.
+  Swipe again to catch it, or rest your fingers before lifting them to leave it right there.
+  With your system's reduced motion on, it stops as before.
+
 ## [2.133.0] — 2026-12-31
 
 ### Added
