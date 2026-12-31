@@ -67,10 +67,10 @@
     opacity: 1;
     transform: none;
   }
-  .zia-ai-modelbtn .zia-ai-svg {
+  .zia-ai-modelbtn > .zia-ai-svg {
     transition: transform 0.2s var(--ease);
   }
-  .zia-ai-modelbtn.zia-ai-open .zia-ai-svg {
+  .zia-ai-modelbtn.zia-ai-open > .zia-ai-svg {
     transform: rotate(180deg);
   }
   .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {

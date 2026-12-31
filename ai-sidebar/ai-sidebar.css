@@ -191,12 +191,11 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 3px;
     height: 34px;
-    min-width: 0;
-    padding: 0 10px 0 12px;
+    flex: none;
+    padding: 0 7px 0 9px;
     border-radius: 999px;
-    font-size: 13px;
     transition:
       background-color 0.15s,
       color 0.15s;
@@ -206,13 +205,23 @@
     background: var(--soft);
     color: var(--fg);
   }
-  .zia-ai-modelname {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 170px;
+  .zia-ai-modelicon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
   }
-  .zia-ai-modelbtn .zia-ai-svg {
+  .zia-ai-modelicon .zia-ai-logo-svg {
+    width: 16px;
+    height: 16px;
+  }
+  .zia-ai-modelicon .zia-ai-svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.15;
+  }
+  .zia-ai-modelbtn > .zia-ai-svg {
     width: 13px;
     height: 13px;
     stroke-width: 1.45;
@@ -3396,10 +3405,10 @@
     opacity: 1;
     transform: none;
   }
-  .zia-ai-modelbtn .zia-ai-svg {
+  .zia-ai-modelbtn > .zia-ai-svg {
     transition: transform 0.2s var(--ease);
   }
-  .zia-ai-modelbtn.zia-ai-open .zia-ai-svg {
+  .zia-ai-modelbtn.zia-ai-open > .zia-ai-svg {
     transform: rotate(180deg);
   }
   .zia-ai-head .zia-ai-layout .zia-ai-svg:last-child {
@@ -3525,7 +3534,7 @@
   .zia-ai-membtn.zia-ai-play .zia-ai-svg {
     animation: zia-ai-think-pulse 0.5s ease-in-out;
   }
-  .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) .zia-ai-svg,
+  .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) > .zia-ai-svg,
   .zia-ai-jump.zia-ai-play .zia-ai-svg {
     animation: zia-ai-nudge-down 0.45s ease-in-out;
   }

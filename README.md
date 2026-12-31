@@ -197,7 +197,7 @@ Your chats, the sidebar's too, are in the Library under **Chats**. Search them b
 <details>
 <summary>Setting it up</summary>
 
-- A short guide helps you choose a model the first time you open it. Add more, or switch, from the name at its top.
+- A short guide helps you choose a model the first time you open it. Add more, or switch, from the model's icon at its top.
 - Your questions, and whatever is attached to them, go to the model you chose and nowhere else. With Apple Intelligence or Ollama they stay on your computer. The sidebar only searches the web when you press the globe, unless you change **Web search**. A chat from the address bar searches from the start, until you press **Web**. A model on your computer is also told which search or page led you to this one; **How you got here** turns that off, or gives it to any model.
 - **Apple Intelligence** is built into macOS 27: run `sudo fm license` in Terminal once and accept Apple's terms. On macOS 26 it goes through [AFM Server](https://github.com/Techopolis/afm-server/releases): move it to Applications, open it once, and add it under **System Settings → General → Login Items** so it's always there. Zia won't open it for you unless you turn on **Open AFM Server for me**.
 - It began as [Zen AI Sidebar](https://github.com/Kibb3n/Zen-AI-Sidebar), and picks up that mod's models, chats and memory. You can remove that mod: with both installed, Zia's is the one that runs.

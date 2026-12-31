@@ -461,7 +461,7 @@
             openModelMenu();
           },
         },
-        h("span", { className: "zia-ai-modelname" }),
+        h("span", { className: "zia-ai-modelicon" }),
         icon("chev")
       );
       const head = h(

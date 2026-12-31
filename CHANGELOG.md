@@ -18,6 +18,8 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- The AI sidebar shows the model you're using as an icon at its top, not its name. Clicking it opens the same
+  menu, and pointing at it says which model it is.
 - The PDF viewer looks like Firefox's own again, with its buttons where Firefox has them, and wears your space
   as easels and a chat in a tab do: its gradient and grain, a little lighter in light mode and a little darker
   in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat

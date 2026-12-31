@@ -461,11 +461,14 @@
         return;
       }
       const m = activeModel();
-      const nameEl = modelBtnEl.querySelector(".zia-ai-modelname");
-      if (nameEl.textContent !== m.name) {
-        nameEl.textContent = m.name;
+      // its logo stands for it; its name is in the tip and the menu. A star for one whose maker isn't known
+      const iconEl = modelBtnEl.querySelector(".zia-ai-modelicon");
+      const logo = m.noModel ? "plus" : logoFor(m) || "spark";
+      if (iconEl.dataset.logo !== logo) {
+        iconEl.dataset.logo = logo;
+        iconEl.replaceChildren(LOGOS[logo] ? logoSvg(logo) : icon(logo));
         bump(
-          nameEl,
+          iconEl,
           [
             { opacity: 0, transform: "translateY(4px)" },
             { opacity: 1, transform: "none" },
@@ -476,6 +479,7 @@
       modelBtnEl.title = m.noModel
         ? "Choose a model to start chatting."
         : `Model: ${m.name} (${m.model}). Click to switch.`;
+      modelBtnEl.setAttribute("aria-label", m.noModel ? "Choose a model" : `Model: ${m.name}`);
     }
     async function saveModel(entry) {
       const cur = store.models();
