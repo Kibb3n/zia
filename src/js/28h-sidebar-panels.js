@@ -440,6 +440,21 @@
     place();
     watchPrefs(SIDEBAR_BESIDE_PREF, place);
 
+    // Zen moves the page's card aside for its Library, and the panel went along
+    // while it was inside the card. Beside it, it's moved as far, in the same frame,
+    // instead of staying where the Library opens, over its text.
+    const followCard = () => {
+      const shift = Services.prefs.getBoolPref(SIDEBAR_BESIDE_PREF, true) ? card.style.transform : "";
+      for (const el of [box, splitter]) {
+        if (el.style.transform !== shift) {
+          el.style.transform = shift;
+        }
+      }
+    };
+    followCard();
+    new MutationObserver(followCard).observe(card, { attributes: true, attributeFilter: ["style"] });
+    watchPrefs(SIDEBAR_BESIDE_PREF, followCard);
+
     // no wider than Zen lets the tab sidebar be (dragging its edge stops
     // there too), and following that setting if it's changed
     const MAX_PREF = "zen.view.sidebar-expanded.max-width";

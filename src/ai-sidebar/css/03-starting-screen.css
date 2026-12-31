@@ -1,7 +1,8 @@
 /* the page's picture, over the page as the sidebar comes in beside it (28-dock.js) */
 #zia-ai-shot {
   position: fixed;
-  z-index: 1;
+  /* (just over the page, which Firefox stacks too: under it, the picture showed beside the narrowed page as a second copy of it) */
+  z-index: calc(var(--browser-area-z-index-tabbox, 2) + 1);
   pointer-events: none;
 }
 

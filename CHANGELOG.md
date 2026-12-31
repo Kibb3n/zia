@@ -59,6 +59,9 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Bookmarks, History or Synced Tabs open beside the page, and then the Library: the panel stayed where it was, over the
+  Library's text. It moves along with the page now.
+- Opening the AI sidebar showed a second, wider copy of the page beside the page for a moment.
 - In light mode, the keys on the address bar's picked row, and the word Chat on that row, were white on grey.
 - In light mode, the toolbar colour picker's words were white on its light bar.
 - The dashed line inside the cards you drop a tab on to split drew away from the card's edge at the corners.
