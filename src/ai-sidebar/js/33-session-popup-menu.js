@@ -137,7 +137,6 @@
             } else {
               memChat = true;
               memAsk = true;
-              refreshMemory();
               renderPills();
             }
           },

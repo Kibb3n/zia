@@ -99,9 +99,6 @@
   .zia-ai-close:hover .zia-ai-svg {
     transform: rotate(90deg);
   }
-  .zia-ai-membtn.zia-ai-play .zia-ai-svg {
-    animation: zia-ai-think-pulse 0.5s ease-in-out;
-  }
   .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) > .zia-ai-svg,
   .zia-ai-jump.zia-ai-play .zia-ai-svg {
     animation: zia-ai-nudge-down 0.45s ease-in-out;
@@ -193,11 +190,6 @@
 @keyframes zia-ai-chev-down {
   45% {
     transform: translateY(1.5px);
-  }
-}
-@keyframes zia-ai-think-pulse {
-  40% {
-    transform: scale(1.12);
   }
 }
 @keyframes zia-ai-nudge-down {

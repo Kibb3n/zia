@@ -11,7 +11,7 @@
             : `Memory is off, so I haven't saved anything about you. You can turn it on ${where}.`;
       }
       if (!memChat) {
-        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the chat.";
+        return `Memory is paused in this chat, so I haven't changed anything. You can turn it back on ${where}.`;
       }
       if (cmd.kind === "remember") {
         const t = memCap(cmd.text.trim().replace(/[.!]+$/, ""));
@@ -371,26 +371,13 @@
       } // (a chat reopened from history shows it as it was, without the show)
       return el;
     }
-    // the switch in the header: shown while Memory is on; off means this chat neither uses nor adds to it
-    function refreshMemory() {
-      if (!memBtnEl) {
-        return;
-      }
-      memBtnEl.hidden = !memoryOn();
-      memBtnEl.classList.toggle("zia-ai-off", !memChat);
-      memBtnEl.title = memChat
-        ? "Memory is on: answers can use what it remembers about you. Click to leave it out of this chat"
-        : "This chat doesn't use or add to memory. Click to turn it back on";
-      memBtnEl.setAttribute("aria-pressed", String(memChat));
-    }
-    function toggleMemChat() {
-      memChat = !memChat;
-      if (!memChat) {
+    // the switch for this chat, in the Memory sheet: off means it neither uses nor adds to memory
+    function setMemChat(on) {
+      memChat = on;
+      if (!on) {
         memAsk = false;
       }
-      refreshMemory();
       renderPills();
-      flashNote(memChat ? "Memory is back on for this chat." : "This chat won't use or add to memory.");
     }
     // Memory, as a sheet: the switch, what it remembers about you, the pages you spent time on, and the sites it never keeps
     // turnedOn: called once if Memory is switched on here
@@ -567,6 +554,11 @@
         );
         if (on) {
           top.append(
+            check("Use memory in this chat", memChat, setMemChat),
+            h("div", {
+              className: "zia-ai-mem-intro",
+              textContent: "Off, this chat neither uses nor adds to memory. The next one starts with it on again.",
+            }),
             check("Remember pages I spend time on", bool("memorypages", true), (v) => setBool("memorypages", v)),
             h("div", {
               className: "zia-ai-mem-intro",

@@ -192,7 +192,6 @@
         everyChat().forEach((s) => {
           s.refreshAttach();
           s.refreshModel();
-          s.refreshMemory();
         });
         applyUrlbarPref();
         if (data === PREF + "attachpage") {

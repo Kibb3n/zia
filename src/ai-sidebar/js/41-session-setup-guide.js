@@ -340,10 +340,9 @@
       formats = [];
       manage = false;
       webOn = full; // a chat with a tab to itself searches the web unless you turn it off
-      memChat = true;
+      memChat = true; // memory paused for one chat comes back with the next
       memAsk = false;
       memFacts = memPages = "";
-      refreshMemory(); // memory paused for one chat comes back with the next
       closePop();
       closePicker();
       closeHMenu();
@@ -480,11 +479,6 @@
         h(
           "div",
           { className: "zia-ai-head-right" },
-          (memBtnEl = h(
-            "button",
-            { className: "zia-ai-icon zia-ai-membtn", onclick: () => toggleMemChat() },
-            icon("memory")
-          )),
           h(
             "button",
             {

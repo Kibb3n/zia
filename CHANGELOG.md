@@ -20,6 +20,8 @@ Every release of Zia, newest first. The format follows
 
 - The AI sidebar shows the model you're using as an icon at its top, not its name. Clicking it opens the same
   menu, and pointing at it says which model it is.
+- The AI sidebar and a chat in a tab no longer have Memory's button along the top. To leave Memory out of one
+  chat, open Memory from the menu there and turn off "Use memory in this chat".
 - The PDF viewer looks like Firefox's own again, with its buttons where Firefox has them, and wears your space
   as easels and a chat in a tab do: its gradient and grain, a little lighter in light mode and a little darker
   in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat
@@ -61,6 +63,16 @@ Every release of Zia, newest first. The format follows
 - With the address bar in the sidebar, Reload could be stuck beside the sidebar button, away from back and
   forward, and Customize Toolbar couldn't move the arrows before it. It goes back after forward, once: move
   it again and it stays where you put it.
+- With "Real new tabs" off, the address bar you'd left behind on Cmd/Ctrl+T went blank and changed shape. It keeps
+  the page's title and its own shape, in the sidebar and in the toolbar. Its text centred, or at the foot of
+  the page, it's as it was.
+- Closing the address bar's list no longer flashes the little bar near black.
+- With the address bar in the sidebar, its list opens as one rounded card growing out of the bar. It began
+  lopsided over a black block, with square corners and its rows cut short on the way.
+- Black slivers no longer show past the corners of the address bar's list in the sidebar.
+- With the address bar in the sidebar, the address of a page with no title is in the sidebar's text colour. In
+  the page's, it could barely be read.
+- Zia Settings shows its sections' names in full.
 
 ## [2.133.0] — 2026-12-31
 

@@ -13910,13 +13910,12 @@
       formats = [],
       manage = false,
       webOn = false; // webOn: the globe button
-    // Memory: memChat is the switch in the header (off: this chat neither uses nor adds to it), memAsk is @Memory for the next message,
+    // Memory: memChat is the switch for this chat in the Memory sheet (off: this chat neither uses nor adds to it), memAsk is @Memory for the next message,
     // and memFacts / memPages are what goes with the answer being written
     let memChat = true,
       memAsk = false,
       memFacts = "",
-      memPages = "",
-      memBtnEl = null;
+      memPages = "";
     let memSent = [],
       memFound = [],
       memJustSaved = null; // for this answer: the facts sent, the pages found, what "remember…" saved
@@ -15573,7 +15572,6 @@
             } else {
               memChat = true;
               memAsk = true;
-              refreshMemory();
               renderPills();
             }
           },
@@ -18816,7 +18814,7 @@
             : `Memory is off, so I haven't saved anything about you. You can turn it on ${where}.`;
       }
       if (!memChat) {
-        return "Memory is paused in this chat, so I haven't changed anything. Turn it back on with the memory button at the top of the chat.";
+        return `Memory is paused in this chat, so I haven't changed anything. You can turn it back on ${where}.`;
       }
       if (cmd.kind === "remember") {
         const t = memCap(cmd.text.trim().replace(/[.!]+$/, ""));
@@ -19176,26 +19174,13 @@
       } // (a chat reopened from history shows it as it was, without the show)
       return el;
     }
-    // the switch in the header: shown while Memory is on; off means this chat neither uses nor adds to it
-    function refreshMemory() {
-      if (!memBtnEl) {
-        return;
-      }
-      memBtnEl.hidden = !memoryOn();
-      memBtnEl.classList.toggle("zia-ai-off", !memChat);
-      memBtnEl.title = memChat
-        ? "Memory is on: answers can use what it remembers about you. Click to leave it out of this chat"
-        : "This chat doesn't use or add to memory. Click to turn it back on";
-      memBtnEl.setAttribute("aria-pressed", String(memChat));
-    }
-    function toggleMemChat() {
-      memChat = !memChat;
-      if (!memChat) {
+    // the switch for this chat, in the Memory sheet: off means it neither uses nor adds to memory
+    function setMemChat(on) {
+      memChat = on;
+      if (!on) {
         memAsk = false;
       }
-      refreshMemory();
       renderPills();
-      flashNote(memChat ? "Memory is back on for this chat." : "This chat won't use or add to memory.");
     }
     // Memory, as a sheet: the switch, what it remembers about you, the pages you spent time on, and the sites it never keeps
     // turnedOn: called once if Memory is switched on here
@@ -19372,6 +19357,11 @@
         );
         if (on) {
           top.append(
+            check("Use memory in this chat", memChat, setMemChat),
+            h("div", {
+              className: "zia-ai-mem-intro",
+              textContent: "Off, this chat neither uses nor adds to memory. The next one starts with it on again.",
+            }),
             check("Remember pages I spend time on", bool("memorypages", true), (v) => setBool("memorypages", v)),
             h("div", {
               className: "zia-ai-mem-intro",
@@ -20573,7 +20563,9 @@
           IS_PRIVATE
             ? "Not used in private windows"
             : memoryOn()
-              ? "What it remembers about you and pages you've read"
+              ? memChat
+                ? "What it remembers about you and pages you've read"
+                : "Paused in this chat"
               : "Off. Have it remember you and what you've read",
           () => openMemory()
         )
@@ -21639,10 +21631,9 @@
       formats = [];
       manage = false;
       webOn = full; // a chat with a tab to itself searches the web unless you turn it off
-      memChat = true;
+      memChat = true; // memory paused for one chat comes back with the next
       memAsk = false;
       memFacts = memPages = "";
-      refreshMemory(); // memory paused for one chat comes back with the next
       closePop();
       closePicker();
       closeHMenu();
@@ -21779,11 +21770,6 @@
         h(
           "div",
           { className: "zia-ai-head-right" },
-          (memBtnEl = h(
-            "button",
-            { className: "zia-ai-icon zia-ai-membtn", onclick: () => toggleMemChat() },
-            icon("memory")
-          )),
           h(
             "button",
             {
@@ -22275,7 +22261,6 @@
       refreshAttach,
       applyAttachPref,
       refreshModel,
-      refreshMemory,
       addRef,
       ask,
       askPage,
@@ -22497,7 +22482,6 @@
         everyChat().forEach((s) => {
           s.refreshAttach();
           s.refreshModel();
-          s.refreshMemory();
         });
         applyUrlbarPref();
         if (data === PREF + "attachpage") {

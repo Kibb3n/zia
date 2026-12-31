@@ -908,28 +908,7 @@
   }
 }
 :is(#zia-ai-dock, .zia-ai-full) {
-  /* memory: the switch for this chat in the header, the line under an answer when something was remembered, and the Memory sheet */
-  .zia-ai-head .zia-ai-membtn {
-    position: relative;
-  }
-  .zia-ai-membtn[hidden] {
-    display: none;
-  }
-  .zia-ai-membtn.zia-ai-off {
-    opacity: 0.55;
-  }
-  .zia-ai-membtn.zia-ai-off::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 20px;
-    height: 1.5px;
-    border-radius: 1px;
-    background: currentColor;
-    transform: rotate(-45deg);
-    pointer-events: none;
-  }
+  /* memory: the line under an answer when something was remembered, and the Memory sheet */
   /* the memory notice under an answer ("Personalized with memory", "Memory updated"), and the list it opens */
   .zia-ai-memx {
     margin-top: 10px;
@@ -3531,9 +3510,6 @@
   .zia-ai-close:hover .zia-ai-svg {
     transform: rotate(90deg);
   }
-  .zia-ai-membtn.zia-ai-play .zia-ai-svg {
-    animation: zia-ai-think-pulse 0.5s ease-in-out;
-  }
   .zia-ai-modelbtn.zia-ai-play:not(.zia-ai-open) > .zia-ai-svg,
   .zia-ai-jump.zia-ai-play .zia-ai-svg {
     animation: zia-ai-nudge-down 0.45s ease-in-out;
@@ -3625,11 +3601,6 @@
 @keyframes zia-ai-chev-down {
   45% {
     transform: translateY(1.5px);
-  }
-}
-@keyframes zia-ai-think-pulse {
-  40% {
-    transform: scale(1.12);
   }
 }
 @keyframes zia-ai-nudge-down {

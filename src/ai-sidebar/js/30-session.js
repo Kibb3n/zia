@@ -53,13 +53,12 @@
       formats = [],
       manage = false,
       webOn = false; // webOn: the globe button
-    // Memory: memChat is the switch in the header (off: this chat neither uses nor adds to it), memAsk is @Memory for the next message,
+    // Memory: memChat is the switch for this chat in the Memory sheet (off: this chat neither uses nor adds to it), memAsk is @Memory for the next message,
     // and memFacts / memPages are what goes with the answer being written
     let memChat = true,
       memAsk = false,
       memFacts = "",
-      memPages = "",
-      memBtnEl = null;
+      memPages = "";
     let memSent = [],
       memFound = [],
       memJustSaved = null; // for this answer: the facts sent, the pages found, what "remember…" saved

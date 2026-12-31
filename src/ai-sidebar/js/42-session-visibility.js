@@ -175,7 +175,6 @@
       refreshAttach,
       applyAttachPref,
       refreshModel,
-      refreshMemory,
       addRef,
       ask,
       askPage,
