@@ -37,7 +37,8 @@ Every release of Zia, newest first. The format follows
   With your system's reduced motion on, it stops as before.
 - Buttons, search fields, chips and tips have round ends all over Zia, as the buttons under the address bar's
   list do, and buttons that are only an icon are circles: in the toolbar, find bar, tabs, Library, site panel,
-  AI sidebar, easels, picture-in-picture and Settings. Tabs, menus, cards and the address bar keep their corners.
+  AI sidebar, easels, picture-in-picture and Settings. Tabs, menus, cards and the address bar keep their corners,
+  and so do the x and the - on a tab.
 - The little notes in the corner ("Copied current URL") have round ends too.
 - The message before Zen quits, and any other that waits for an answer, has the same buttons: the one Return
   presses filled in your space's colour, the others outlined. A site's permission prompts have round ones too.

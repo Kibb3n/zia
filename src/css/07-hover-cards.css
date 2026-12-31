@@ -302,9 +302,15 @@
   width: var(--zia-close-size) !important;
   height: var(--zia-close-size) !important;
   min-width: var(--zia-close-size) !important;
-  border-radius: var(--zia-close-radius) !important;
   margin-inline-end: 0 !important;
   padding: 4px !important;
+}
+
+/* A tab's x and - are squircles, where Zia's other icon buttons are circles (--zia-pill,
+   00-variables). (with :root, to beat the rules there that round every corner) */
+:root .tabbrowser-tab :is(.tab-close-button, .tab-reset-button) {
+  border-radius: calc(6px * var(--zia-squircle-grow)) !important;
+  corner-shape: var(--zia-squircle) !important;
 }
 
 .tabbrowser-tab:not([zen-essential]) .tab-content {
