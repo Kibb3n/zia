@@ -64,6 +64,8 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- The note after you clear your tabs says which keys bring them back, Cmd/Ctrl+Z. With Zen Tidy Tabs there was
+  nothing where they go.
 - Zia Settings: a click on "Install count" or "Welcome tour" in the side list lights it, not the section above; and in
   light mode a switch that's off has a white knob, as one that's on does, where it was near-black (the Library's too).
 - With "Site-tinted glow" on and the sidebar collapsed to icons, the open tab had a lighter square round it.

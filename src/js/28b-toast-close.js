@@ -16,6 +16,25 @@
     "zen-open-background-tab-button": "Go to tab",
   };
   const TOAST_SHARE_BUTTON = "zen-copy-current-url-button";
+  const TOAST_TABS_CLEARED = "zen-workspaces-close-all-unpinned-tabs-toast";
+
+  // The note after Clear says which keys bring the tabs back: Cmd/Ctrl+Z while Zia's own undo
+  // (13-essentials-and-undo) has them and no field has the focus, whose own undo it would be;
+  // else Zen's. (Zen Tidy Tabs has a Clear of its own, which
+  // leaves the keys out: the note had an empty space where they go.)
+  function nameUndoKeys(toast) {
+    const label = toast._messageId === TOAST_TABS_CLEARED && toast.querySelector("label");
+    if (!label) {
+      return;
+    }
+    const mac = AppConstants.platform === "macosx";
+    let shortcut = document.l10n.getAttributes(label).args?.shortcut;
+    const inField = document.activeElement?.matches("input, textarea");
+    if (!inField && Date.now() - undoState.closedAt < UNDO_WINDOW_MS) {
+      shortcut = mac ? "⌘Z" : "Ctrl+Z";
+    }
+    document.l10n.setAttributes(label, TOAST_TABS_CLEARED, { shortcut: shortcut || (mac ? "⇧⌘T" : "Ctrl+Shift+T") });
+  }
 
   function addToastCloseButtons() {
     const container = document.getElementById("zen-toast-container");
@@ -40,6 +59,7 @@
       if (!toast.classList?.contains("zen-toast")) {
         return;
       }
+      nameUndoKeys(toast);
       // (Zen makes its button afresh, at the end, when the same toast comes again)
       let action = toast.querySelector("toolbarbutton");
       if (action?.id === TOAST_SHARE_BUTTON) {
