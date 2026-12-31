@@ -1600,6 +1600,60 @@
     }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
   }
 
+  // In the sidebar (Zen's single toolbar) the bar opens as the button's let go, but the press
+  // alone focuses it: for as long as it was held, the title gave way to the whole address,
+  // selected and squeezed into the little bar, before the pop-up came. The bar keeps its title
+  // till it opens (zia-pressing, in 02-address-bar.css), unless the pointer's dragged, to
+  // select part of the address.
+  function keepTitleWhilePressed(urlbar) {
+    let pressedAt = null;
+    let timer = 0;
+    const end = () => {
+      clearTimeout(timer);
+      pressedAt = null;
+      urlbar.removeAttribute("zia-pressing");
+    };
+    urlbar.addEventListener(
+      "mousedown",
+      (event) => {
+        end();
+        if (
+          event.button === 0 &&
+          !gURLBar.focused &&
+          !urlbar.hasAttribute("breakout-extend") &&
+          root.getAttribute("zen-single-toolbar") === "true"
+        ) {
+          pressedAt = { x: event.screenX, y: event.screenY };
+          urlbar.setAttribute("zia-pressing", "true");
+        }
+      },
+      true
+    );
+    window.addEventListener(
+      "mousemove",
+      (event) => {
+        if (pressedAt && Math.hypot(event.screenX - pressedAt.x, event.screenY - pressedAt.y) > 4) {
+          end();
+        }
+      },
+      true
+    );
+    window.addEventListener(
+      "mouseup",
+      () => {
+        if (pressedAt) {
+          pressedAt = null;
+          // (nothing to list, and it never opens: the address shows after all)
+          timer = setTimeout(end, 400);
+        }
+      },
+      true
+    );
+    urlbar.addEventListener("keydown", end, true);
+    gURLBar.inputField?.addEventListener("blur", end);
+    new MutationObserver(end).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
+  }
+
   function revertTypedTextOnLeave(urlbar) {
     const input = urlbar.querySelector(".urlbar-input") || gURLBar.inputField;
     if (!input || typeof gURLBar.handleRevert !== "function") {
@@ -26539,6 +26593,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     window.addEventListener("resize", alignOpenedUrlbarSoon);
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
+    safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);
     safely("foldPanelExtensions", foldPanelExtensions);

@@ -704,6 +704,63 @@
     to { scale: 1; opacity: 1; }
   }
 
+  /* In the sidebar (Zen's single toolbar) the pop-up unrolls out of the bar that was clicked,
+     its rows with it. Scaled and faded in as above, its rows were there at once over a
+     see-through background, with the sidebar's own tabs showing between them. Cut to shape
+     rather than scaled, as its rows are measured while it opens (zia.uc.js) */
+  :root[zen-single-toolbar="true"]:not([zia-split="true"], [zia-urlbar-position="bottom"]) #urlbar[breakout-extend]:not([zia-classic]):not([zen-floating-urlbar="true"]) {
+    --zia-unroll-start: 0px;
+    --zia-unroll-end: calc(100% - var(--zia-url-width, 240px));
+
+    :root[zen-right-side="true"] & {
+      --zia-unroll-start: calc(100% - var(--zia-url-width, 240px));
+      --zia-unroll-end: 0px;
+    }
+
+    & > .urlbar-background {
+      animation: zia-urlbar-unroll 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+    }
+
+    & > .urlbarView {
+      animation: zia-urlbar-unroll-rows 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    & > :is(#urlbar-input-container, .urlbar-input-container) {
+      animation: zia-urlbar-unroll-text 0.12s ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      & > :is(.urlbar-background, .urlbarView, #urlbar-input-container, .urlbar-input-container) {
+        animation: none !important;
+      }
+    }
+  }
+
+  /* (out past its edges at the end, for its shadow) */
+  @keyframes zia-urlbar-unroll {
+    from {
+      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
+    }
+    to {
+      clip-path: inset(-60px -60px -60px -60px round var(--zia-pop-radius));
+    }
+  }
+
+  @keyframes zia-urlbar-unroll-rows {
+    from {
+      clip-path: inset(0 var(--zia-unroll-end) 100% var(--zia-unroll-start));
+      opacity: 0;
+    }
+    to {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes zia-urlbar-unroll-text {
+    from { opacity: 0; }
+  }
+
   #urlbar[breakout-extend]:not([zia-classic]) {
     /* (Zen 1.23 gave every row a 45px least height and a clear 2px border
        above and below, which made Zia's rows taller and further apart) */
@@ -963,15 +1020,16 @@
     text-overflow: ellipsis;
   }
 
-  #urlbar[zia-has-title="true"]:not(:hover):not([focused]):not([breakout-extend]) #zia-url-title {
+  /* (and while it's pressed in the sidebar, focused but not open yet: zia-pressing, zia.uc.js) */
+  #urlbar[zia-has-title="true"]:not(:hover):not([focused]:not([zia-pressing])):not([breakout-extend]) #zia-url-title {
     visibility: visible;
   }
 
-  #urlbar[zia-has-title="true"]:hover:not([focused]):not([breakout-extend]) #zia-url-plain {
+  #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing])):not([breakout-extend]) #zia-url-plain {
     visibility: visible;
   }
 
-  #urlbar[zia-has-title="true"]:not([focused]):not([breakout-extend]) .urlbar-input {
+  #urlbar[zia-has-title="true"]:not([focused]:not([zia-pressing])):not([breakout-extend]) .urlbar-input {
     opacity: 0 !important;
   }
 
@@ -984,7 +1042,7 @@
       text-overflow: ellipsis;
     }
 
-    #urlbar[zia-has-title="true"]:hover:not([focused]):not([breakout-extend]) {
+    #urlbar[zia-has-title="true"]:hover:not([focused]:not([zia-pressing])):not([breakout-extend]) {
       & #zia-url-title {
         visibility: visible;
       }

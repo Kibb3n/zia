@@ -531,6 +531,7 @@
     window.addEventListener("resize", alignOpenedUrlbarSoon);
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
+    safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);
     safely("foldPanelExtensions", foldPanelExtensions);

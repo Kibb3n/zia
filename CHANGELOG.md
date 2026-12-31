@@ -4,6 +4,14 @@ Every release of Zia, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- With the address bar in the sidebar, clicking it flashed the page's address, squeezed into the little
+  bar, before the list opened. It keeps the page's title till then. The list now unrolls out of the bar,
+  rather than fading in with the sidebar's tabs showing through it.
+
 ## [2.131.0] — 2026-12-31
 
 ### Added
