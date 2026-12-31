@@ -20,8 +20,8 @@
     return container?.querySelector(":scope .zia-pane-bar") ? container : null;
   }
 
-  function paneButton(name, label, onClick, icon = `${ICONS}${name}.svg`) {
-    const button = document.createElementNS(XHTML_NS, "button");
+  function paneButton(name, label, onClick, icon = `${ICONS}${name}.svg`, tag = "button") {
+    const button = document.createElementNS(XHTML_NS, tag);
     button.className = `zia-pane-button zia-pane-${name}`;
     button.setAttribute("title", label);
     button.setAttribute("aria-label", label);
@@ -34,6 +34,27 @@
       onClick(event, button);
     });
     return button;
+  }
+
+  // Move, add a pane and expand. Move is dragged onto another pane, by Zen's own drag (which
+  // knows its handle by that class, and can't start from a real button); a click on it opens
+  // Zen's menu of the same moves.
+  function arrangeButtons(container) {
+    const move = paneButton(
+      "move",
+      "Drag to rearrange",
+      (event, button) => document.getElementById("zen-split-view-layout-menu")?.openPopup(button, { position: "after_end", triggerEvent: event }),
+      `${ICONS}ui/arrows-move.svg`,
+      "div"
+    );
+    move.classList.add("zen-split-view-actions-rearrange");
+    move.setAttribute("role", "button");
+    move.setAttribute("draggable", "true");
+    return [
+      move,
+      paneButton("add", "Add a pane", () => gZenViewSplitter.addSplitPane(container, "after"), `${ICONS}ui/plus.svg`),
+      paneButton("expand", "Expand this pane", () => gZenViewSplitter.expandSplitPane(container), `${ICONS}ui/arrows-diagonal.svg`),
+    ];
   }
 
   function createPaneBar(container) {
@@ -107,6 +128,20 @@
         requestAnimationFrame(() => document.getElementById("zen-site-data-icon-button")?.click());
       })
     );
+
+    // Zen has these on a pop-up over the pane's edge (three dots, which this bar hides): here
+    // they're with the pane's other buttons, and nothing opens over them
+    const splitter = window.gZenViewSplitter;
+    if (splitter?.addSplitPane && splitter.expandSplitPane) {
+      bar.append(...arrangeButtons(container));
+      bar.addEventListener("contextmenu", (event) => {
+        if (!event.target.closest(".zia-pane-extensions")) {
+          event.preventDefault();
+          selectPane();
+          document.getElementById("zen-split-view-layout-menu")?.openPopupAtScreen(event.screenX, event.screenY, true, event);
+        }
+      });
+    }
 
     bar.appendChild(
       // Closes the pane's tab, as Dia's does (Zen's own only takes it out of

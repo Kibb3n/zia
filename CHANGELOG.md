@@ -18,9 +18,10 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
-- Split view: what opens from the three dots on a pane's edge (expand, take out of the split, add a pane, drag) looks
-  like the buttons beside a glance, and opens below the panes' toolbars. It was a solid pill in the space's colour, over
-  the buttons there.
+- Split view: move, add a pane and expand are buttons in each pane's toolbar, by its address. They were on a pill that
+  opened over the panes' buttons from three dots on their edge, which are gone. Drag the move button onto another pane,
+  or click it (or right-click the toolbar) for the same moves in a menu. A narrow pane has only the menu, and a very
+  narrow one leaves out forward and copy link, so its address can be read.
 - A new chat in a tab has Zen's logo above the message box, black or white to suit, in place of
   "What would you like to know?".
 - The AI sidebar shows the model you're using as an icon at its top, not its name. Clicking it opens the same
@@ -73,8 +74,8 @@ Every release of Zia, newest first. The format follows
   and its x to leave the search is back.
 - Rows in the address bar's list that open a page said "Google" after their name, and so did a search with any other
   engine. Each says its own now, and so does the button at the foot.
-- Split view: the three dots on a pane's edge sit in the gap beside it. They were on the pane's border, and reached over
-  its close button.
+- Split view: a click on a pane's toolbar could open the AI sidebar instead, if the pointer came straight from the
+  sidebar. The hidden address bar's chat button was over it.
 - Bookmarks, History or Synced Tabs open beside the page, and then the Library: the panel stayed where it was, over the
   Library's text. It moves along with the page now.
 - Opening the AI sidebar showed a second, wider copy of the page beside the page for a moment.

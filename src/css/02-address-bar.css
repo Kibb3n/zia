@@ -654,8 +654,9 @@
 
   /* (in the sidebar, Zen's single toolbar, Zen shows and fades each of them itself with
      the sidebar hovered, as it does the extensions beside them: hidden here as well,
-     only the extensions showed till the bar itself was hovered, then faded in slower) */
-  :root[zen-single-toolbar="true"] #urlbar:not([breakout-extend]) :is(#identity-box, #page-action-buttons) {
+     only the extensions showed till the bar itself was hovered, then faded in slower. Not in a
+     split, whose closed bar lies unseen over a pane's toolbar) */
+  :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend]) :is(#identity-box, #page-action-buttons) {
     opacity: 1 !important;
     pointer-events: auto !important;
   }

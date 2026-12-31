@@ -1236,8 +1236,9 @@
 
   /* (in the sidebar, Zen's single toolbar, Zen shows and fades each of them itself with
      the sidebar hovered, as it does the extensions beside them: hidden here as well,
-     only the extensions showed till the bar itself was hovered, then faded in slower) */
-  :root[zen-single-toolbar="true"] #urlbar:not([breakout-extend]) :is(#identity-box, #page-action-buttons) {
+     only the extensions showed till the bar itself was hovered, then faded in slower. Not in a
+     split, whose closed bar lies unseen over a pane's toolbar) */
+  :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend]) :is(#identity-box, #page-action-buttons) {
     opacity: 1 !important;
     pointer-events: auto !important;
   }
@@ -6431,6 +6432,12 @@ findbar {
     pointer-events: auto !important;
   }
 
+  /* The closed address bar lies unseen over the pane's toolbar, and its own buttons still took
+     clicks: with the pointer straight from the sidebar, the chat button got the pane's */
+  & #urlbar:not([breakout-extend]) * {
+    pointer-events: none !important;
+  }
+
   /* (while the floating bar is open Zen fills in the place the bar came from; here that has no
      height of its own, and the fill lay over the window's buttons and the tabs under it) */
   & #urlbar-container {
@@ -6552,9 +6559,14 @@ findbar {
   }
 }
 
-/* What the handle opens (expand, take out of the split, add a pane, drag): Zen's is a solid pill in
-   the space's colour, over the panes' toolbars and the buttons at their ends. Zia's is the one beside
-   a glance (20-glance.css), the hover cards' colour with round buttons in it, just below the toolbars.
+/* (the panes' own toolbars have what it opens: 11-split-panes.js) */
+:root[zia-split="true"] .zen-split-view-dots {
+  display: none !important;
+}
+
+/* With one address bar for every pane (zia.split.pane-bars off) the handle stays. What it opens
+   (expand, take out of the split, add a pane, drag) is a solid pill in the space's colour in Zen.
+   Zia's is the one beside a glance (20-glance.css), the hover cards' colour with round buttons in it.
    (Solid with Glass on too: it's a pop-up window, whose blur doesn't see the page) */
 .zen-split-view-actions:not(#zia-none) {
   margin: 4px 14px 22px !important;
@@ -6619,10 +6631,6 @@ findbar {
   & > .zen-split-view-actions-rearrange {
     list-style-image: url("chrome://sine/content/zia/icons/ui/arrows-move.svg") !important;
   }
-}
-
-:root:not([zia-urlbar-position="bottom"]):has(.zia-pane-bar) #zen-split-view-actions {
-  margin-top: calc(var(--zia-toolbar-height) + 8px) !important;
 }
 
 /* the dots lit while it's open */
@@ -6717,6 +6725,29 @@ findbar {
 
   &[disabled] img {
     opacity: 0.35;
+  }
+}
+
+.zia-pane-move {
+  cursor: grab;
+}
+
+/* A narrow pane keeps its room for the address: move, add and expand (Zen's "Separate Tab from
+   Split") are on a right-click of its toolbar too. The narrowest leave out forward and copy link,
+   which have shortcuts, or the address was cut to two letters */
+.browserContainer:has(> .zia-pane-bar) {
+  container: zia-pane / inline-size;
+}
+
+@container zia-pane (max-width: 440px) {
+  .zia-pane-bar > :is(.zia-pane-move, .zia-pane-add, .zia-pane-expand) {
+    display: none;
+  }
+}
+
+@container zia-pane (max-width: 320px) {
+  .zia-pane-bar > :is(.zia-pane-forward, .zia-pane-copy-link) {
+    display: none;
   }
 }
 
