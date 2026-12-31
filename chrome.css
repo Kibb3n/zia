@@ -2038,9 +2038,10 @@
 }
 
 /* Selected tab: the white glow around it picks up a hint of the favicon's
-   colours. Mostly white, barely stronger than the plain glow. */
+   colours. Mostly white, barely stronger than the plain glow. (Not in the icon column, as the
+   plain one isn't: 31-collapsed-sidebar.css) */
 @media -moz-pref("zia.tabs.favicon-glow") {
-  .tabbrowser-tab:not([zen-essential])[visuallyselected][zia-glow] > .tab-stack > .tab-background,
+  :root[zen-sidebar-expanded="true"] .tabbrowser-tab:not([zen-essential])[visuallyselected][zia-glow] > .tab-stack > .tab-background,
   :root[zen-sidebar-expanded="true"] tab-group[split-view-group][zia-glow]:is([hasactivetab], :has(.tabbrowser-tab[visuallyselected])) .tab-group-container {
     --zia-glow-hint: 35%;
     --zia-glow-strength: 6%;

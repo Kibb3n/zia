@@ -59,6 +59,7 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- With "Site-tinted glow" on and the sidebar collapsed to icons, the open tab had a lighter square round it.
 - Split view in light mode: the panes lie on a slightly darker shade of the window, as in dark mode, not in a black
   frame, and the outline round the one you're in shows.
 - Split view: the pane you're in had a second outline inside its own, in the accent colour and cut off at its toolbar.
