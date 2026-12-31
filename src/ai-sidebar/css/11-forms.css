@@ -5,8 +5,8 @@
     align-items: center;
     gap: 8px;
     margin: 2px 12px 8px;
-    padding: 7px 12px;
-    border-radius: 12px;
+    padding: 7px 14px;
+    border-radius: 999px;
     background: var(--card);
     border: 1px solid var(--line);
     color: var(--mute);
@@ -76,8 +76,8 @@
   .zia-ai-form textarea {
     font: inherit;
     color: inherit;
-    padding: 8px 12px;
-    border-radius: 12px;
+    padding: 8px 14px;
+    border-radius: 18px;
     border: 1px solid var(--line);
     background: var(--card);
     outline: 0;

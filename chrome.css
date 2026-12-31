@@ -18,7 +18,7 @@
   --zia-pop-list-pad: 6px;
   --zia-pop-bottom-trim: 10px;
   --zia-loading-color: rgb(90, 185, 245);
-  --zia-urlbar-radius: 6px;
+  --zia-urlbar-radius: calc(var(--zia-urlbar-height) / 2);
   --zia-urlbar-open-offset: 0px;
   --zia-urlbar-open-top: 0px;
   /* Zen stores this already multiplied by --zen-squircle-value, because its
@@ -56,7 +56,7 @@
   --zia-tab-gap: 2px;
   --zia-tab-radius: 9.5px;
   --zia-close-size: 22px;
-  --zia-close-radius: 6px;
+  --zia-close-radius: var(--zia-pill);
   --zia-close-hover-bg: rgba(255, 255, 255, 0.1);
   --zia-folder-mark-opacity: 0.55;
   --zia-folder-hover-bg: rgba(255, 255, 255, 0.1);
@@ -99,16 +99,20 @@
      (18px on a 40px tile, where Zia's round corners are 12px). So each
      squircle's radius is its round radius grown by that much (x1.5)
      (--zia-squircle-grow), cutting in as deep at the corner's middle but
-     easing in further. Icon buttons in the toolbars, whose radii are
-     Zen's, keep the softer one (--zia-squircle-soft). */
+     easing in further. */
   --zia-squircle: superellipse(1.93);
   --zia-squircle-grow: 1.5;
-  --zia-squircle-soft: superellipse(1.35);
   /* Dia's folder rows, fitted the same way: only a touch squarer than a
      circle, superellipse(1.3), over a 13.8px corner on a 34px row (a
      tab's 9.5px corner grown by 1.45) */
   --zia-squircle-row: superellipse(1.3);
   --zia-squircle-row-grow: 1.45;
+  /* Whatever is one line tall and stands alone (a button, a field, a chip, a tip, a toast)
+     has round ends, as the buttons in the address pop-up's foot, and a button that's only an
+     icon is a circle: always with corner-shape: round, as a squircle this round is a blunt
+     one. Not what has lines of text or sits in a list (cards, menus, tabs and other rows):
+     ends that round would cut into its words, or leave gaps between rows. */
+  --zia-pill: 999px;
   /* the corners of the masks that cut shines and tiles to those squircles
      (each a corner's quarter, stretched to its radius) */
   --zia-row-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100.00 0.00 L0.00 0.00 L0.06 7.21 L0.25 12.65 L0.56 17.57 L1.00 22.16 L1.56 26.52 L2.25 30.68 L3.06 34.67 L3.99 38.52 L5.05 42.24 L6.23 45.83 L7.53 49.30 L8.95 52.65 L10.49 55.89 L12.15 59.02 L13.92 62.04 L15.81 64.95 L17.82 67.74 L19.95 70.43 L22.18 73.00 L24.54 75.46 L27.00 77.82 L29.57 80.05 L32.26 82.18 L35.05 84.19 L37.96 86.08 L40.98 87.85 L44.11 89.51 L47.35 91.05 L50.70 92.47 L54.17 93.77 L57.76 94.95 L61.48 96.01 L65.33 96.94 L69.32 97.75 L73.48 98.44 L77.84 99.00 L82.43 99.44 L87.35 99.75 L92.79 99.94 L100.00 100.00 Z'/%3E%3C/svg%3E");
@@ -120,7 +124,7 @@
   --zia-sq-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100.00 100.00 L0.00 100.00 L0.04 81.72 L0.16 73.71 L0.36 67.49 L0.65 62.23 L1.01 57.59 L1.46 53.40 L1.99 49.56 L2.60 46.01 L3.29 42.70 L4.07 39.60 L4.93 36.68 L5.88 33.93 L6.91 31.33 L8.03 28.87 L9.23 26.54 L10.53 24.34 L11.91 22.25 L13.39 20.27 L14.96 18.40 L16.63 16.63 L18.40 14.96 L20.27 13.39 L22.25 11.91 L24.34 10.53 L26.54 9.23 L28.87 8.03 L31.33 6.91 L33.93 5.88 L36.68 4.93 L39.60 4.07 L42.70 3.29 L46.01 2.60 L49.56 1.99 L53.40 1.46 L57.59 1.01 L62.23 0.65 L67.49 0.36 L73.71 0.16 L81.72 0.04 L100.00 0.00 Z'/%3E%3C/svg%3E");
   --zia-sq-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0.00 100.00 L100.00 100.00 L99.96 81.72 L99.84 73.71 L99.64 67.49 L99.35 62.23 L98.99 57.59 L98.54 53.40 L98.01 49.56 L97.40 46.01 L96.71 42.70 L95.93 39.60 L95.07 36.68 L94.12 33.93 L93.09 31.33 L91.97 28.87 L90.77 26.54 L89.47 24.34 L88.09 22.25 L86.61 20.27 L85.04 18.40 L83.37 16.63 L81.60 14.96 L79.73 13.39 L77.75 11.91 L75.66 10.53 L73.46 9.23 L71.13 8.03 L68.67 6.91 L66.07 5.88 L63.32 4.93 L60.40 4.07 L57.30 3.29 L53.99 2.60 L50.44 1.99 L46.60 1.46 L42.41 1.01 L37.77 0.65 L32.51 0.36 L26.29 0.16 L18.28 0.04 L0.00 0.00 Z'/%3E%3C/svg%3E");
   --zia-folder-radius: var(--zia-tab-radius);
-  --zia-glass-button-radius: var(--zia-tab-radius);
+  --zia-glass-button-radius: var(--zia-pill);
   --zia-pop-radius: 16.5px;
   --zia-split-card-radius: 14px;
 
@@ -195,9 +199,13 @@
 }
 
 /* Every small icon button's background, in toolbars and the sidebar (the
-   workspaces' icons among them), is Zia's squircle */
+   workspaces' icons among them), is a circle, and one with a word a pill */
 :root :is(toolbarbutton, toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack, .toolbarbutton-text)):not(menupopup *, panel *, dialog *) {
-  corner-shape: var(--zia-squircle-soft) !important;
+  corner-shape: round !important;
+}
+
+:root :is(.toolbarbutton-1:not(#tabs-newtab-button), .urlbar-page-action, .identity-box-button, #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
+  --toolbarbutton-border-radius: var(--zia-pill) !important;
 }
 
 /* The fine edge round essentials, folders and cards is half a pixel: one
@@ -619,10 +627,9 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
-  /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
-     under it) */
+  /* ...as tall as a tab, with round ends, as every field has */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
-    --zia-urlbar-radius: var(--zia-tab-radius) !important;
+    --zia-urlbar-radius: calc(var(--zia-tab-height) / 2) !important;
     height: var(--zia-tab-height) !important;
     min-height: var(--zia-tab-height) !important;
     max-height: var(--zia-tab-height) !important;
@@ -739,7 +746,7 @@
   /* (out past its edges at the end, for its shadow) */
   @keyframes zia-urlbar-unroll {
     from {
-      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
+      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round calc(var(--zia-tab-height) / 2));
     }
     to {
       clip-path: inset(-60px -60px -60px -60px round var(--zia-pop-radius));
@@ -907,8 +914,8 @@
       inset-inline-end: 8px;
       top: 50%;
       translate: 0 -50%;
-      padding: 2px 7px;
-      border-radius: 6px;
+      padding: 2px 8px;
+      border-radius: var(--zia-pill);
       background-color: color-mix(in srgb, currentColor 10%, transparent);
       color: color-mix(in srgb, currentColor 60%, transparent);
       font-size: 11px;
@@ -1135,15 +1142,16 @@
     list-style-image: url("chrome://sine/content/zia/icons/ui/check.svg") !important;
   }
 
-  /* (Dia's tile, measured: 22 square with a 3.5px corner, 26px from one icon
-     to the next. At 26 square it nearly filled the bar's height, with three
-     times as much room to its right; Zen's 8px corner made it near round) */
+  /* (as big as Dia's tile, measured: 22 square, 26px from one icon to the next. At
+     26 square it nearly filled the bar's height, with three times as much room to its
+     right. A circle, where Dia's has a 3.5px corner: a square stuck out of the bar's
+     round end) */
   #urlbar :is(#zia-copy-link-button, #zen-site-data-icon-button) {
     width: 22px !important;
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: 3.5px !important;
+    border-radius: var(--zia-pill) !important;
     padding: 0 !important;
     box-sizing: border-box !important;
     justify-content: center !important;
@@ -1162,7 +1170,7 @@
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: 3.5px !important;
+    border-radius: var(--zia-pill) !important;
     padding-block: 0 !important;
     margin-inline-start: 3px !important;
     box-sizing: border-box !important;
@@ -1520,10 +1528,10 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 9px 5px 5px;
+  padding: 5px 11px 5px 5px;
   background-color: var(--zia-tab-card-bg);
-  border-radius: calc(9px * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
+  corner-shape: round !important;
   box-shadow: var(--zia-glass-edge-lit), 0 4px 14px rgba(0, 0, 0, 0.3);
   color: rgb(255, 255, 255);
   font: 500 11.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -1537,8 +1545,7 @@
 #zia-color-pick .zia-color-pick-swatch {
   width: 18px;
   height: 18px;
-  border-radius: calc(5px * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
@@ -1554,8 +1561,8 @@
   box-sizing: border-box;
   padding: 6px 6px 6px 14px;
   background-color: var(--zia-tab-card-bg);
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
+  corner-shape: round !important;
   box-shadow: var(--zia-glass-edge-lit), 0 6px 20px rgba(0, 0, 0, 0.32);
   color: rgb(255, 255, 255);
   font-size: var(--zia-text-size);
@@ -1584,8 +1591,8 @@
   height: 26px;
   margin: 0;
   border: none;
-  border-radius: calc(7px * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
+  corner-shape: round !important;
   background-color: rgba(255, 255, 255, 0.08);
   color: rgb(255, 255, 255);
 }
@@ -1593,7 +1600,7 @@
 #zia-color-pick .zia-color-pick-input {
   width: 76px;
   box-sizing: border-box;
-  padding: 0 8px;
+  padding: 0 11px;
   font: 500 11.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   outline: none;
 
@@ -1607,7 +1614,7 @@
 }
 
 #zia-color-pick :is(.zia-color-pick-reset, .zia-color-pick-cancel) {
-  padding: 0 10px;
+  padding: 0 12px;
   font: inherit;
   cursor: default;
 
@@ -1914,7 +1921,7 @@
   width: 18px;
   height: 18px;
   margin-inline: -3px 5px;
-  border-radius: 5px;
+  border-radius: 50%;
   background: var(--zia-sound-wave, url("chrome://sine/content/zia/icons/sound-wave.svg")) center / 16px no-repeat;
   cursor: pointer;
   transition: background-color 0.15s ease, scale 0.15s ease;
@@ -2272,8 +2279,7 @@ tab-group[split-view-group]:has(.tabbrowser-tab[zia-split-of]) {
   height: 18px;
   margin: 0 0 0 6px;
   padding: 0;
-  border-radius: calc(5.5px * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
   background-color: transparent;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.5);
@@ -2320,7 +2326,6 @@ tab-group[split-view-group]:has(.tabbrowser-tab[zia-split-of]) {
   width: 15px;
   height: 15px;
   margin: 0;
-  border-radius: calc(4.25px * var(--zia-squircle-grow));
   background-color: rgba(28, 28, 30, 0.45);
   font-size: 8.75px;
 }
@@ -3424,10 +3429,7 @@ zen-split-fake-tab {
   max-width: 100%;
   padding: 0 8px;
   height: var(--zia-space-pill-height);
-  /* Dia's space name, fitted off its pill edge by edge: a squircle,
-     superellipse(1.5), over a 14px corner (Zia's was a round 10px) */
-  border-radius: 14px;
-  corner-shape: superellipse(1.5) !important;
+  border-radius: var(--zia-pill);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -3480,8 +3482,7 @@ zen-folder > .tab-group-label-container > .zia-folder-close {
   height: var(--zia-close-size);
   min-width: var(--zia-close-size);
   padding: 4px;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius);
   flex-shrink: 0;
   margin-inline-start: auto;
 }
@@ -4321,7 +4322,8 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
 #zia-tip-card {
   width: max-content;
   max-width: var(--zia-tab-card-width);
-  padding: 10px 14px;
+  padding: 8px 15px;
+  border-radius: var(--zia-pill);
   font-weight: 600;
   font-size: 13px;
   line-height: 1.35;
@@ -4329,6 +4331,11 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+}
+
+/* (a line of its own: round ends, not the cards' squircle, which its rule above beats) */
+:root:not(#zia-none) #zia-tip-card {
+  corner-shape: round !important;
 }
 
 .zia-folder-card-list {
@@ -4390,8 +4397,7 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
   height: 14px;
   margin-inline-start: auto;
   padding: 4px;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius);
   opacity: 0;
   -moz-context-properties: fill, fill-opacity;
   fill: currentColor;
@@ -4407,7 +4413,7 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
 }
 
 .zia-folder-card-act[zia-act="mute"] {
-  border-radius: calc(4px * var(--zia-squircle-grow));
+  border-radius: 50%;
 
   &:hover {
     background-color: rgba(255, 255, 255, 0.12);
@@ -4514,15 +4520,10 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
   padding: 0;
   width: 30px;
   height: 30px;
-  border-radius: calc(8px * var(--zia-squircle-grow));
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/* (with :root, to beat the rule that rounds every corner, 00-variables) */
-:root .zia-tab-card-action {
-  corner-shape: var(--zia-squircle) !important;
 }
 
 /* faded as a whole: faded per shape, overlapping strokes showed brighter */
@@ -4564,9 +4565,7 @@ zen-workspace[collapsedpinnedtabs] :is(zen-folder, tab-group:not([split-view-gro
   width: var(--zia-close-size) !important;
   height: var(--zia-close-size) !important;
   min-width: var(--zia-close-size) !important;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow)) !important;
-  /* (the same squircle as the unload button beside it, 17-tab-buttons) */
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius) !important;
   margin-inline-end: 0 !important;
   padding: 4px !important;
 }
@@ -5909,13 +5908,13 @@ findbar {
      blurred behind it, as in Dia */
   height: var(--zia-urlbar-height, 32px);
   margin: 0 !important;
-  padding: 0 4px 0 10px !important;
+  padding: 0 3px 0 12px !important;
   display: flex;
   align-items: center;
   background: rgba(38, 38, 38, 0.78) !important;
   backdrop-filter: blur(18px) saturate(1.4);
   border: none !important;
-  border-radius: calc(12px * var(--zia-squircle-grow));
+  border-radius: var(--zia-pill);
   /* Zia's glass edge, its sides a faint light line rather than dark ones,
      which went nowhere against a dark page, and a soft lift off it */
   box-shadow: var(--zia-glass-edge-lit-dark), 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -5997,12 +5996,15 @@ findbar {
   }
 
   & :is(.findbar-find-previous, .findbar-find-next) {
-    width: 28px;
-    height: 28px;
+    box-sizing: border-box !important;
+    width: 28px !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 6px !important;
     border: none !important;
-    border-radius: 7px !important;
+    border-radius: 50% !important;
     background: transparent !important;
   }
 
@@ -6039,11 +6041,14 @@ findbar {
   & .findbar-closebutton {
     order: 2;
     flex: none;
-    width: 28px;
-    height: 28px;
+    box-sizing: border-box !important;
+    width: 28px !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    min-height: 0 !important;
     margin: 0 0 0 7px !important;
     padding: 7px !important;
-    border-radius: 7px !important;
+    border-radius: 50% !important;
     position: relative;
 
     &::before {
@@ -6056,12 +6061,6 @@ findbar {
       background: rgba(255, 255, 255, 0.15);
     }
   }
-}
-
-/* (Zia's squircle, as on the rest of its glass: with an id, to beat the
-   rule that rounds every other corner, 00-variables) */
-:root:not(#zia-none) findbar {
-  corner-shape: var(--zia-squircle) !important;
 }
 
 /* solid while the page shows a video, as the compact sidebar (16-compact-mode) */
@@ -6341,7 +6340,7 @@ findbar {
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 7px !important;
+  border-radius: 50% !important;
   background: transparent !important;
 
   &:hover {
@@ -6366,7 +6365,7 @@ findbar {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   color: inherit;
 
@@ -6555,12 +6554,11 @@ findbar {
   justify-content: center !important;
   height: var(--zia-space-pill-height) !important;
   min-height: var(--zia-space-pill-height) !important;
-  border-radius: calc(10px * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: 50% !important;
   background-color: transparent !important;
   background-image: none !important;
   position: relative;
-  /* a square everywhere: as wide as it's tall (the space name's height) */
+  /* a circle everywhere: as wide as it's tall (the space name's height) */
   width: var(--zia-space-pill-height) !important;
   min-width: var(--zia-space-pill-height) !important;
   max-width: var(--zia-space-pill-height) !important;
@@ -6707,8 +6705,7 @@ findbar {
     width: 28px !important;
     height: 28px !important;
     background-color: transparent !important;
-    border-radius: calc(7px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle-soft) !important;
+    border-radius: 50% !important;
     box-shadow: none !important;
 
     &:hover {
@@ -6748,7 +6745,7 @@ findbar {
 
 /* With Zia's address bar: its icons at Zia's sizes, and a keyword
    search's pill (type a keyword, or pick an engine, and the bar says
-   which: Google, Bookmarks, Tabs) in Zia's look, a squircle chip tinted from the bar's own ink, so it reads
+   which: Google, Bookmarks, Tabs) in Zia's look, a chip tinted from the bar's own ink, so it reads
    on the dark pop-up, a light one or one in the site's colour, the
    engine's name at the tabs' text size and Zia's x to leave it (#347).
    It was hidden altogether. With Zen's address bar it's Zen's. */
@@ -6771,12 +6768,11 @@ findbar {
     height: 22px !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 0 3px 0 8px !important;
+    padding: 0 3px 0 10px !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
-    border-radius: calc(6px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle) !important;
+    border-radius: var(--zia-pill) !important;
     background-color: color-mix(in srgb, currentColor 12%, transparent) !important;
     color: inherit !important;
   }
@@ -6809,8 +6805,7 @@ findbar {
     min-width: 16px !important;
     margin: 0 !important;
     padding: 0 !important;
-    border-radius: calc(4px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle) !important;
+    border-radius: 50% !important;
     background: url("chrome://sine/content/zia/icons/ui/x.svg") center / 10px no-repeat !important;
     -moz-context-properties: fill, fill-opacity !important;
     fill: currentColor !important;
@@ -6851,18 +6846,14 @@ findbar {
 
   #statuspanel-label {
     margin: 0 !important;
-    padding: 4px 10px !important;
+    padding: 4px 12px !important;
     border: none !important;
-    border-radius: calc(9px * var(--zia-squircle-grow)) !important;
+    border-radius: var(--zia-pill) !important;
     background: rgba(38, 38, 38, 0.86) !important;
     backdrop-filter: blur(18px) saturate(1.4);
     box-shadow: var(--zia-glass-edge-dark), 0 6px 18px rgba(0, 0, 0, 0.3) !important;
     color: rgba(255, 255, 255, 0.9) !important;
     font-size: 12px !important;
-  }
-
-  :root:not(#zia-none) #statuspanel-label {
-    corner-shape: var(--zia-squircle) !important;
   }
 
   :root[zia-light] #statuspanel-label {
@@ -6923,9 +6914,8 @@ findbar {
     gap: 8px;
     max-width: 240px;
     height: 32px;
-    padding: 0 12px 0 9px;
-    border-radius: calc(11px * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle) !important;
+    padding: 0 14px 0 10px;
+    border-radius: var(--zia-pill);
     background: var(--zia-media-solid, var(--zia-media-card-base));
     box-shadow: var(--zia-glass-edge), 0 8px 24px rgba(0, 0, 0, 0.32);
     color: var(--zia-sidebar-ink, rgb(255, 255, 255));
@@ -7082,16 +7072,18 @@ findbar {
   display: flex;
   flex: none;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--zia-pill);
+  corner-shape: round !important;
   background-color: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
 }
 
 .zia-icons-style-option {
   appearance: none;
   margin: 0;
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--zia-pill);
+  corner-shape: round !important;
   background: transparent;
   color: light-dark(rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.55));
   font: inherit;
@@ -7651,8 +7643,7 @@ zen-folder .tab-reset-button {
   fill: rgb(255, 255, 255) !important;
   fill-opacity: 1 !important;
   color: rgb(255, 255, 255) !important;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius) !important;
   width: var(--zia-close-size) !important;
   height: var(--zia-close-size) !important;
   min-width: var(--zia-close-size) !important;
@@ -8569,15 +8560,14 @@ zen-folder .tab-reset-button {
     color-scheme: normal;
   }
 }
-/* Zen's glance buttons in Zia's look: one dark card, like the hover cards,
-   the buttons inside it the shape of Zia's close buttons, Zia's icons */
+/* Zen's glance buttons in Zia's look: one dark pill, in the hover cards'
+   colour, the buttons inside it circles, as Zia's close buttons, Zia's icons */
 .zen-glance-sidebar-container {
   padding: 5px !important;
   gap: 2px !important;
   max-width: none !important;
   background-color: var(--zia-tab-card-bg);
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.35);
 
   :root:not([zen-right-side="true"]) & {
@@ -8593,8 +8583,7 @@ zen-folder .tab-reset-button {
     height: 32px !important;
     padding: 8px !important;
     background: transparent !important;
-    border-radius: calc(9px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle) !important;
+    border-radius: 50% !important;
     box-shadow: none !important;
     color: rgb(255, 255, 255) !important;
     -moz-context-properties: fill, fill-opacity;
@@ -8913,7 +8902,7 @@ zen-folder .tab-reset-button {
     height: var(--zia-space-pill-height) !important;
     min-height: var(--zia-space-pill-height) !important;
     border: none !important;
-    border-radius: 10px !important;
+    border-radius: var(--zia-pill) !important;
     corner-shape: round !important;
     background: transparent !important;
     color: inherit !important;
@@ -8947,7 +8936,7 @@ zen-folder .tab-reset-button {
   }
 
   /* the close button as the space name's buttons are (downloads): a
-     square pill as tall as the space name's, rounded and hovered alike */
+     circle as tall as the space name's, rounded and hovered alike */
   & #sidebar-close {
     appearance: none !important;
     display: flex !important;
@@ -8960,7 +8949,7 @@ zen-folder .tab-reset-button {
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
-    border-radius: 10px !important;
+    border-radius: var(--zia-pill) !important;
     corner-shape: round !important;
     background-color: transparent !important;
     list-style-image: url("chrome://sine/content/zia/icons/ui/x.svg") !important;
@@ -9810,7 +9799,7 @@ zen-folder .tab-reset-button {
       /* the typing and its placeholder at the tabs' text size */
       font-size: var(--zia-text-size) !important;
       background: var(--zia-lib-field) !important;
-      border-radius: var(--zia-tab-radius) !important;
+      border-radius: var(--zia-pill) !important;
 
       & input {
         font-size: inherit !important;
@@ -9819,8 +9808,7 @@ zen-folder .tab-reset-button {
 
     & :is(.zen-library-filter-button, .zen-library-filter-done) {
       position: relative;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       /* (the glass edge, as on an essential) */
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
@@ -9847,9 +9835,8 @@ zen-folder .tab-reset-button {
     }
 
     & .zen-library-filter-chip {
-      padding: 7px 12px !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      padding: 7px 14px !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
 
@@ -9887,7 +9874,7 @@ zen-folder .tab-reset-button {
       height: 34px !important;
       font-size: var(--zia-text-size) !important;
       background: var(--zia-lib-field) !important;
-      border-radius: var(--zia-tab-radius) !important;
+      border-radius: var(--zia-pill) !important;
       corner-shape: round !important;
     }
 
@@ -9896,11 +9883,10 @@ zen-folder .tab-reset-button {
     }
 
     & .zen-library-routing-form-buttons button {
-      padding: 7px 14px !important;
+      padding: 7px 16px !important;
       font-size: var(--zia-text-size) !important;
       font-weight: 500 !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
 
@@ -10757,7 +10743,7 @@ zia-library-chats .zen-library-row-icon {
 }
 /* The site panel (the site icon at the start of the address bar), drawn as
    Zia draws the rest: Zia's squircle and edge, its buttons and extensions as
-   Zia's tiles (flat, a squircle, a hairline), the headings small and quiet as
+   Zia's tiles (flat, round-ended, a hairline), the headings small and quiet as
    the Library's, and the settings as rows that light up as tabs do, their
    icons on a tile rather than a bright disc, with no lines between them. Its
    colours are Zen's own: on macOS the system's see-through material, light or
@@ -10773,8 +10759,6 @@ zia-library-chats .zen-library-row-icon {
   --zia-site-tile: color-mix(in srgb, currentColor 7%, transparent);
   --zia-site-tile-hover: color-mix(in srgb, currentColor 12%, transparent);
   --zia-site-tile-on: color-mix(in srgb, currentColor 20%, transparent);
-  /* (a tab's corner: on tiles this short, the essentials' squircle size
-     came out nearly a pill) */
   --zia-site-tile-radius: var(--zia-glass-button-radius);
   /* (flat, as macOS's own pop-ups' buttons: the glass edge on every tile was heavy
      beside them) */
@@ -10986,8 +10970,8 @@ zia-library-chats .zen-library-row-icon {
 }
 /* Creating a space: the form in the sidebar, drawn as Zia draws the rest.
    The heading at the tabs' sizes, the fields as the Library's search field
-   (a soft well, a tab's corner and height), the profile and theme buttons
-   as Zia's tiles (a squircle, the glass edge), Create in the sidebar's ink
+   (a soft well, round-ended, a tab's height), the profile and theme buttons
+   as Zia's tiles (round-ended, the glass edge), Create in the sidebar's ink
    (white, dark text) as the Library's chosen filter is, and Cancel a tile.
    Light spaces follow from the sidebar's tokens. */
 zen-workspace-creation {
@@ -10995,8 +10979,6 @@ zen-workspace-creation {
   --zia-form-field: rgba(0, 0, 0, 0.16);
   --zia-form-tile: var(--zia-essential-bg);
   --zia-form-tile-hover: color-mix(in srgb, var(--zia-form-ink) 8%, var(--zia-essential-bg));
-  /* (a tab's corner: on buttons this short, the essentials' squircle size
-     came out nearly a pill) */
   --zia-form-radius: var(--zia-glass-button-radius);
 
   & .zen-workspace-creation {
@@ -11023,7 +11005,7 @@ zen-workspace-creation {
         min-height: var(--zia-tab-height);
         box-sizing: border-box;
         background-color: var(--zia-form-field) !important;
-        border-radius: var(--zia-tab-radius) !important;
+        border-radius: var(--zia-pill) !important;
         corner-shape: round !important;
       }
 
@@ -11034,10 +11016,10 @@ zen-workspace-creation {
           font-size: inherit !important;
         }
 
-        /* the icon to pick: a dashed box as the empty folder's slot */
+        /* the icon to pick: a dashed ring, dashed as the empty folder's slot */
         & .zen-workspace-creation-icon-label::before {
           border: 1px dashed color-mix(in srgb, var(--zia-form-ink) 28%, transparent) !important;
-          border-radius: 6px !important;
+          border-radius: 50% !important;
         }
       }
 
@@ -11108,7 +11090,8 @@ zen-workspace-creation {
   }
 }
 /* The screenshot buttons (Save visible, Save full page) that show top right as
-   a screenshot starts, as Zia's card: its colour, squircle, edge and lift,
+   a screenshot starts, as Zia's card: its colour, edge and lift, its corners
+   following the round ends of the buttons in it,
    light in a light space; the buttons as Zia's tiles (zia.uc.js puts their
    look in, out of reach of these styles). The dimmed page and its region
    picking are drawn in the page, out of reach of any theme. Inside the page's
@@ -11122,8 +11105,8 @@ zen-workspace-creation {
   backdrop-filter: blur(24px) saturate(1.6) !important;
   color: rgb(255, 255, 255) !important;
   color-scheme: dark;
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: 22px !important;
+  corner-shape: round !important;
   box-shadow: var(--zia-glass-edge-lit), var(--zia-glass-pop-lift) !important;
 }
 
@@ -11167,7 +11150,7 @@ zen-workspace-creation {
 /* Zen's toasts (the little notes up in the corner, like "Copied current URL"),
    as a small one of the address bar's pop-up (18b-simple-pop-up): its grey, or
    its white in a light space, its edge and lift; a quiet icon before the words,
-   as its rows have (28b-toast-close.js); and what can be done about it as one
+   as its rows have (28b-toast-close.js); round-ended, as the buttons in its foot; and what can be done about it as one
    of the outlined buttons in its foot. They came in the space's accent, with a
    raised black button. (Zen's own rules win over Zia's unless Zia's are
    !important: without it here, the accent and the black button stayed.) */
@@ -11181,8 +11164,9 @@ zen-workspace-creation {
   /* (room for a second line, which some have) */
   max-height: none !important;
   padding: 8px 10px 8px 16px !important;
-  border-radius: calc(14px * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  /* (half its height, and no more: one with a second line is taller) */
+  border-radius: 24px !important;
+  corner-shape: round !important;
   background: var(--zia-toast-bg) !important;
   box-shadow: var(--zia-toast-shadow) !important;
   color: rgb(251, 251, 254) !important;
@@ -11202,8 +11186,9 @@ zen-workspace-creation {
 
   /* a key in the words */
   & label span {
-    padding: 2px 6px !important;
-    border-radius: 6px !important;
+    padding: 2px 8px !important;
+    border-radius: var(--zia-pill) !important;
+    corner-shape: round !important;
     background: color-mix(in srgb, currentColor 10%, transparent) !important;
     font-weight: 500 !important;
   }
@@ -11346,6 +11331,57 @@ zen-workspace-creation {
     backface-visibility: hidden !important;
   }
 }
+
+/* The messages that wait for an answer (Zen's before it quits, a site's alert, the ones that
+   ask before something's cleared) and the prompts under the address bar (a site asking for the
+   camera): their buttons are the address pop-up's foot's (18b-simple-pop-up). The one Return
+   presses is filled as the foot's is, the others outlined, all with round ends. (Sine loads
+   this stylesheet into each dialog's own page too, as a user sheet: ::part() matches nothing
+   in one, but a plain selector does reach the buttons inside the dialog's shadow tree. The
+   message itself keeps its corners: it has lines of text.) */
+button[part~="dialog-button"] {
+  --button-background-color: transparent !important;
+  --button-background-color-hover: color-mix(in srgb, currentColor 8%, transparent) !important;
+  --button-background-color-active: color-mix(in srgb, currentColor 13%, transparent) !important;
+  --button-background-color-primary: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 30%, white) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 40%, white) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 50%, white) !important;
+  --button-text-color-primary: black !important;
+  --button-text-color-primary-hover: black !important;
+  --button-text-color-primary-active: black !important;
+
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent) !important;
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* the key each answers to, after its name */
+button[part~="dialog-button"]::after {
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* (on the filled one, dark in a light space too: Zen's is white there, for its black button) */
+button[part~="dialog-button"][default]::after {
+  color: rgba(0, 0, 0, 0.6) !important;
+}
+
+/* a name and password asked for: fields as Zia's others */
+:root[subdialog] #commonDialog input:is([type="text"], [type="password"]) {
+  padding-inline: 14px !important;
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* the buttons along the foot of a panel: a permission's Allow and Block, a bookmark's Save */
+:root:not(#zia-none) :is(panel, menupopup) .footer-button {
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+:root:not(#zia-none) panel moz-button:not([type~="menuitem"]) {
+  --button-border-radius: var(--zia-pill) !important;
+}
 /* The rename card (tidy-downloads/tidy-downloads.js; Tidy Downloads, by
    Bxthesda and Zylaah, with their permission): a small copy of Zia's glass
    address pop-up, floating just above the sidebar's foot as Zen's own
@@ -11439,7 +11475,7 @@ zen-workspace-creation {
   }
 }
 
-/* Undo and close, as Zia's small buttons: a block behind them on hover */
+/* Undo and close, as Zia's small buttons: a circle behind them on hover */
 .zia-rc-button {
   appearance: none;
   width: var(--zia-close-size, 22px);
@@ -11447,7 +11483,7 @@ zen-workspace-creation {
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: var(--zia-close-radius, 6px);
+  border-radius: var(--zia-close-radius, 50%);
   background-color: transparent;
   background-size: 14px;
   color: inherit;
@@ -11660,14 +11696,25 @@ zen-workspace-creation {
     --zia-sq-r: calc(var(--zia-essential-radius) * var(--zia-squircle-grow));
   }
 
-  zen-library :is(.zen-library-filter-button, .zen-library-filter-done) {
-    --zia-sq-r: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow));
+  /* (the Library's buttons have round ends, so theirs is a plain ring) */
+  zen-library :is(.zen-library-filter-button, .zen-library-filter-done)::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    padding: var(--zia-shine-width) !important;
+    border-radius: inherit !important;
+    pointer-events: none !important;
+    background: var(--zia-shine-layers) !important;
+    filter: none !important;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0) !important;
   }
 
   :root:not(#zia-none) :is(
     .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
-    zen-library .zia-library-rail,
-    zen-library :is(.zen-library-filter-button, .zen-library-filter-done)
+    zen-library .zia-library-rail
   )::after {
     --zia-sq-hole: calc(var(--zia-sq-r) - var(--zia-shine-width));
     content: "" !important;
@@ -12069,9 +12116,8 @@ zen-workspace-creation {
     align-items: center;
     gap: 8px;
     height: var(--zia-tab-height);
-    padding: 0 11px;
-    border-radius: calc(var(--zia-tab-radius) * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle);
+    padding: 0 13px;
+    border-radius: var(--zia-pill);
     background: var(--zia-set-field);
 
     & svg {
@@ -12112,8 +12158,7 @@ zen-workspace-creation {
     width: 28px;
     height: 28px;
     padding: 0;
-    border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle);
+    border-radius: var(--zia-close-radius);
     display: grid;
     place-items: center;
     background: transparent;
@@ -12325,9 +12370,8 @@ zen-workspace-creation {
     min-height: 0 !important;
     margin: 0 !important;
     border: 0 !important;
-    border-radius: calc(8px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle);
-    padding: 0 12px !important;
+    border-radius: var(--zia-pill) !important;
+    padding: 0 14px !important;
     color: inherit !important;
     font-weight: inherit !important;
     background: var(--zia-set-field) !important;
@@ -12344,7 +12388,7 @@ zen-workspace-creation {
     cursor: pointer;
     text-overflow: ellipsis;
     padding-inline-end: 28px !important;
-    background: var(--zia-set-field) var(--zia-set-chevron) no-repeat right 11px center / 9px !important;
+    background: var(--zia-set-field) var(--zia-set-chevron) no-repeat right 13px center / 9px !important;
   }
 
   & .zia-set-field::placeholder {
@@ -12358,8 +12402,7 @@ zen-workspace-creation {
     flex: none;
     height: 30px;
     padding: 0 16px;
-    border-radius: calc(8px * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle);
+    border-radius: var(--zia-pill);
     background: color-mix(in srgb, var(--zia-set-ink) 9%, transparent);
     box-shadow: inset 0 0 0 1px var(--zia-set-line);
     cursor: pointer;

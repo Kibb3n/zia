@@ -26,13 +26,13 @@ findbar {
      blurred behind it, as in Dia */
   height: var(--zia-urlbar-height, 32px);
   margin: 0 !important;
-  padding: 0 4px 0 10px !important;
+  padding: 0 3px 0 12px !important;
   display: flex;
   align-items: center;
   background: rgba(38, 38, 38, 0.78) !important;
   backdrop-filter: blur(18px) saturate(1.4);
   border: none !important;
-  border-radius: calc(12px * var(--zia-squircle-grow));
+  border-radius: var(--zia-pill);
   /* Zia's glass edge, its sides a faint light line rather than dark ones,
      which went nowhere against a dark page, and a soft lift off it */
   box-shadow: var(--zia-glass-edge-lit-dark), 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -114,12 +114,15 @@ findbar {
   }
 
   & :is(.findbar-find-previous, .findbar-find-next) {
-    width: 28px;
-    height: 28px;
+    box-sizing: border-box !important;
+    width: 28px !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 6px !important;
     border: none !important;
-    border-radius: 7px !important;
+    border-radius: 50% !important;
     background: transparent !important;
   }
 
@@ -156,11 +159,14 @@ findbar {
   & .findbar-closebutton {
     order: 2;
     flex: none;
-    width: 28px;
-    height: 28px;
+    box-sizing: border-box !important;
+    width: 28px !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    min-height: 0 !important;
     margin: 0 0 0 7px !important;
     padding: 7px !important;
-    border-radius: 7px !important;
+    border-radius: 50% !important;
     position: relative;
 
     &::before {
@@ -173,12 +179,6 @@ findbar {
       background: rgba(255, 255, 255, 0.15);
     }
   }
-}
-
-/* (Zia's squircle, as on the rest of its glass: with an id, to beat the
-   rule that rounds every other corner, 00-variables) */
-:root:not(#zia-none) findbar {
-  corner-shape: var(--zia-squircle) !important;
 }
 
 /* solid while the page shows a video, as the compact sidebar (16-compact-mode) */

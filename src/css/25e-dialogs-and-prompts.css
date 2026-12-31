@@ -1,0 +1,51 @@
+
+/* The messages that wait for an answer (Zen's before it quits, a site's alert, the ones that
+   ask before something's cleared) and the prompts under the address bar (a site asking for the
+   camera): their buttons are the address pop-up's foot's (18b-simple-pop-up). The one Return
+   presses is filled as the foot's is, the others outlined, all with round ends. (Sine loads
+   this stylesheet into each dialog's own page too, as a user sheet: ::part() matches nothing
+   in one, but a plain selector does reach the buttons inside the dialog's shadow tree. The
+   message itself keeps its corners: it has lines of text.) */
+button[part~="dialog-button"] {
+  --button-background-color: transparent !important;
+  --button-background-color-hover: color-mix(in srgb, currentColor 8%, transparent) !important;
+  --button-background-color-active: color-mix(in srgb, currentColor 13%, transparent) !important;
+  --button-background-color-primary: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 30%, white) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 40%, white) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--zia-dialog-accent, var(--zen-primary-color, rgb(90, 160, 220))) 50%, white) !important;
+  --button-text-color-primary: black !important;
+  --button-text-color-primary-hover: black !important;
+  --button-text-color-primary-active: black !important;
+
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent) !important;
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* the key each answers to, after its name */
+button[part~="dialog-button"]::after {
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* (on the filled one, dark in a light space too: Zen's is white there, for its black button) */
+button[part~="dialog-button"][default]::after {
+  color: rgba(0, 0, 0, 0.6) !important;
+}
+
+/* a name and password asked for: fields as Zia's others */
+:root[subdialog] #commonDialog input:is([type="text"], [type="password"]) {
+  padding-inline: 14px !important;
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+/* the buttons along the foot of a panel: a permission's Allow and Block, a bookmark's Save */
+:root:not(#zia-none) :is(panel, menupopup) .footer-button {
+  border-radius: var(--zia-pill) !important;
+  corner-shape: round !important;
+}
+
+:root:not(#zia-none) panel moz-button:not([type~="menuitem"]) {
+  --button-border-radius: var(--zia-pill) !important;
+}

@@ -8,7 +8,7 @@
 }
 
 screenshots-preview {
-  --button-border-radius: 10px;
+  --button-border-radius: 999px;
   --button-border-color: transparent;
   --button-border-color-hover: transparent;
   --button-border-color-active: transparent;

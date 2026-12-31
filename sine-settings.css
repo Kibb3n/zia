@@ -53,9 +53,9 @@
     min-width: 0;
     height: 34.833px !important;
     margin: 0 !important;
-    padding: 0 12px !important;
+    padding: 0 14px !important;
     border: 1px solid var(--zia-sine-line) !important;
-    border-radius: 8px !important;
+    border-radius: 999px !important;
     background: var(--zia-sine-card) !important;
     color: inherit !important;
     font: inherit;
@@ -133,11 +133,11 @@
     height: 32px !important;
     min-height: 0 !important;
     margin: 0 !important;
+    padding: 0 14px !important;
+    border-radius: 999px !important;
   }
   .sineItem[mod-id="zia"] .sineItemPreferenceDialogContent menulist {
-    padding: 0 12px !important;
     border: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important;
-    border-radius: 8px !important;
   }
 
   /* on/off settings: a switch at the right, like the other controls */
@@ -166,7 +166,7 @@
     content: "Show…";
     order: -1;
     padding: 6px 16px;
-    border-radius: 6px;
+    border-radius: 999px;
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
   .sineItem[mod-id="zia"] #mod-dia-sidebar-rerunsetup::after { content: "Run…"; }

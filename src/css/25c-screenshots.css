@@ -1,5 +1,6 @@
 /* The screenshot buttons (Save visible, Save full page) that show top right as
-   a screenshot starts, as Zia's card: its colour, squircle, edge and lift,
+   a screenshot starts, as Zia's card: its colour, edge and lift, its corners
+   following the round ends of the buttons in it,
    light in a light space; the buttons as Zia's tiles (zia.uc.js puts their
    look in, out of reach of these styles). The dimmed page and its region
    picking are drawn in the page, out of reach of any theme. Inside the page's
@@ -13,8 +14,8 @@
   backdrop-filter: blur(24px) saturate(1.6) !important;
   color: rgb(255, 255, 255) !important;
   color-scheme: dark;
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: 22px !important;
+  corner-shape: round !important;
   box-shadow: var(--zia-glass-edge-lit), var(--zia-glass-pop-lift) !important;
 }
 

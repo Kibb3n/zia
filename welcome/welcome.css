@@ -59,7 +59,7 @@ html, body { height: 100%; background: transparent !important; overflow: hidden;
 .count { font: 500 11.5px/1 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(255,255,255,.4); letter-spacing: .02em; }
 .count .at { color: rgba(255,255,255,.85); }
 .btns { display: flex; gap: 8px; flex: none; }
-.btn { appearance: none; border: 0; cursor: pointer; font: 500 12.5px/1 inherit; font-family: inherit; padding: 8px 13px; border-radius: 9px; color: #fff; background: rgba(255,255,255,.1); }
+.btn { appearance: none; border: 0; cursor: pointer; font: 500 12.5px/1 inherit; font-family: inherit; padding: 8px 15px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.1); }
 .btn:hover { background: rgba(255,255,255,.16); }
 .btn.primary { background: #fff; color: #111; }
 .btn.primary:hover { background: rgba(255,255,255,.88); }

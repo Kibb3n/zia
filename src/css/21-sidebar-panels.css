@@ -45,7 +45,7 @@
     height: var(--zia-space-pill-height) !important;
     min-height: var(--zia-space-pill-height) !important;
     border: none !important;
-    border-radius: 10px !important;
+    border-radius: var(--zia-pill) !important;
     corner-shape: round !important;
     background: transparent !important;
     color: inherit !important;
@@ -79,7 +79,7 @@
   }
 
   /* the close button as the space name's buttons are (downloads): a
-     square pill as tall as the space name's, rounded and hovered alike */
+     circle as tall as the space name's, rounded and hovered alike */
   & #sidebar-close {
     appearance: none !important;
     display: flex !important;
@@ -92,7 +92,7 @@
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
-    border-radius: 10px !important;
+    border-radius: var(--zia-pill) !important;
     corner-shape: round !important;
     background-color: transparent !important;
     list-style-image: url("chrome://sine/content/zia/icons/ui/x.svg") !important;

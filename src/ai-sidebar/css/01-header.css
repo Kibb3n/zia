@@ -31,8 +31,8 @@
     gap: 5px;
     height: 34px;
     min-width: 0;
-    padding: 0 8px 0 10px;
-    border-radius: 12px;
+    padding: 0 10px 0 12px;
+    border-radius: 999px;
     font-size: 13px;
     transition:
       background-color 0.15s,
@@ -61,7 +61,7 @@
     cursor: pointer;
     width: 30px;
     height: 30px;
-    border-radius: 10px;
+    border-radius: 999px;
     display: grid;
     place-items: center;
     color: var(--mute);
@@ -95,7 +95,7 @@
   .zia-ai-head .zia-ai-icon {
     width: 34px;
     height: 34px;
-    border-radius: 12px;
+    border-radius: 999px;
   }
   .zia-ai-head .zia-ai-icon .zia-ai-svg {
     width: 20px;

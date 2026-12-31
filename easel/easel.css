@@ -436,7 +436,7 @@ button {
   & .chip {
     width: 36px;
     height: 36px;
-    border-radius: 8px;
+    border-radius: 50%;
     background: var(--card-chip);
 
     & .icon {
@@ -512,7 +512,7 @@ button {
   & .chip {
     width: 23px;
     height: 23px;
-    border-radius: 5px;
+    border-radius: 50%;
     background: var(--bar-chip);
 
     & .icon {
@@ -675,8 +675,8 @@ button {
   display: flex;
   flex-direction: column;
   width: 36px;
-  padding: 4px 0;
-  border-radius: 8px;
+  padding: 7px 0;
+  border-radius: 18px;
   color: var(--panel-ink);
   background: var(--panel);
   box-shadow: var(--panel-shadow);
@@ -685,7 +685,7 @@ button {
   &::after {
     content: "";
     position: absolute;
-    top: 35px;
+    top: 38px;
     right: -5px;
     border: 5px solid transparent;
     border-inline-start-color: var(--panel);
@@ -894,7 +894,7 @@ button {
   place-items: center;
   width: 32px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   background: color-mix(in srgb, var(--tool-ink) 7%, transparent);
@@ -915,7 +915,7 @@ button {
   }
   &.wordy {
     width: auto;
-    padding: 0 10px;
+    padding: 0 12px;
     font-weight: 500;
   }
   &[data-font="serif"] { font-family: "New York", ui-serif, Georgia, serif; }
@@ -1018,7 +1018,7 @@ button {
 .first-look {
   flex: none;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
   background: var(--tool-hover);
@@ -1112,8 +1112,8 @@ button {
     align-items: center;
     gap: 8px;
     height: 38px;
-    padding: 0 9px 0 12px;
-    border-radius: 7px;
+    padding: 0 10px 0 16px;
+    border-radius: 999px;
     font-weight: 500;
     background: color-mix(in srgb, var(--ink) 9%, var(--base));
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 22%, transparent), 0 1px 2px rgba(0, 0, 0, 0.15);
@@ -1127,8 +1127,8 @@ button {
     margin-inline-end: auto;
   }
   & kbd {
-    padding: 2px 6px;
-    border-radius: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
     font: 600 11px/16px -apple-system, system-ui, sans-serif;
     text-transform: uppercase;
     background: color-mix(in srgb, currentColor 14%, transparent);

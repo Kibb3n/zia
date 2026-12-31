@@ -1,6 +1,6 @@
 /* The site panel (the site icon at the start of the address bar), drawn as
    Zia draws the rest: Zia's squircle and edge, its buttons and extensions as
-   Zia's tiles (flat, a squircle, a hairline), the headings small and quiet as
+   Zia's tiles (flat, round-ended, a hairline), the headings small and quiet as
    the Library's, and the settings as rows that light up as tabs do, their
    icons on a tile rather than a bright disc, with no lines between them. Its
    colours are Zen's own: on macOS the system's see-through material, light or
@@ -16,8 +16,6 @@
   --zia-site-tile: color-mix(in srgb, currentColor 7%, transparent);
   --zia-site-tile-hover: color-mix(in srgb, currentColor 12%, transparent);
   --zia-site-tile-on: color-mix(in srgb, currentColor 20%, transparent);
-  /* (a tab's corner: on tiles this short, the essentials' squircle size
-     came out nearly a pill) */
   --zia-site-tile-radius: var(--zia-glass-button-radius);
   /* (flat, as macOS's own pop-ups' buttons: the glass edge on every tile was heavy
      beside them) */

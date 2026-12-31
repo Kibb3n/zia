@@ -162,7 +162,7 @@
       /* the typing and its placeholder at the tabs' text size */
       font-size: var(--zia-text-size) !important;
       background: var(--zia-lib-field) !important;
-      border-radius: var(--zia-tab-radius) !important;
+      border-radius: var(--zia-pill) !important;
 
       & input {
         font-size: inherit !important;
@@ -171,8 +171,7 @@
 
     & :is(.zen-library-filter-button, .zen-library-filter-done) {
       position: relative;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       /* (the glass edge, as on an essential) */
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
@@ -199,9 +198,8 @@
     }
 
     & .zen-library-filter-chip {
-      padding: 7px 12px !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      padding: 7px 14px !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
 
@@ -239,7 +237,7 @@
       height: 34px !important;
       font-size: var(--zia-text-size) !important;
       background: var(--zia-lib-field) !important;
-      border-radius: var(--zia-tab-radius) !important;
+      border-radius: var(--zia-pill) !important;
       corner-shape: round !important;
     }
 
@@ -248,11 +246,10 @@
     }
 
     & .zen-library-routing-form-buttons button {
-      padding: 7px 14px !important;
+      padding: 7px 16px !important;
       font-size: var(--zia-text-size) !important;
       font-weight: 500 !important;
-      border-radius: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow)) !important;
-      corner-shape: var(--zia-squircle) !important;
+      border-radius: var(--zia-glass-button-radius) !important;
       box-shadow: var(--zia-glass-edge) !important;
       background: var(--zia-lib-tile) !important;
 

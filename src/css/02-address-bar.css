@@ -52,10 +52,9 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
-  /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
-     under it) */
+  /* ...as tall as a tab, with round ends, as every field has */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
-    --zia-urlbar-radius: var(--zia-tab-radius) !important;
+    --zia-urlbar-radius: calc(var(--zia-tab-height) / 2) !important;
     height: var(--zia-tab-height) !important;
     min-height: var(--zia-tab-height) !important;
     max-height: var(--zia-tab-height) !important;
@@ -172,7 +171,7 @@
   /* (out past its edges at the end, for its shadow) */
   @keyframes zia-urlbar-unroll {
     from {
-      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
+      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round calc(var(--zia-tab-height) / 2));
     }
     to {
       clip-path: inset(-60px -60px -60px -60px round var(--zia-pop-radius));
@@ -340,8 +339,8 @@
       inset-inline-end: 8px;
       top: 50%;
       translate: 0 -50%;
-      padding: 2px 7px;
-      border-radius: 6px;
+      padding: 2px 8px;
+      border-radius: var(--zia-pill);
       background-color: color-mix(in srgb, currentColor 10%, transparent);
       color: color-mix(in srgb, currentColor 60%, transparent);
       font-size: 11px;
@@ -568,15 +567,16 @@
     list-style-image: url("chrome://sine/content/zia/icons/ui/check.svg") !important;
   }
 
-  /* (Dia's tile, measured: 22 square with a 3.5px corner, 26px from one icon
-     to the next. At 26 square it nearly filled the bar's height, with three
-     times as much room to its right; Zen's 8px corner made it near round) */
+  /* (as big as Dia's tile, measured: 22 square, 26px from one icon to the next. At
+     26 square it nearly filled the bar's height, with three times as much room to its
+     right. A circle, where Dia's has a 3.5px corner: a square stuck out of the bar's
+     round end) */
   #urlbar :is(#zia-copy-link-button, #zen-site-data-icon-button) {
     width: 22px !important;
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: 3.5px !important;
+    border-radius: var(--zia-pill) !important;
     padding: 0 !important;
     box-sizing: border-box !important;
     justify-content: center !important;
@@ -595,7 +595,7 @@
     min-width: 22px !important;
     height: 22px !important;
     min-height: 22px !important;
-    border-radius: 3.5px !important;
+    border-radius: var(--zia-pill) !important;
     padding-block: 0 !important;
     margin-inline-start: 3px !important;
     box-sizing: border-box !important;

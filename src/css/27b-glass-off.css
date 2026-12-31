@@ -31,14 +31,25 @@
     --zia-sq-r: calc(var(--zia-essential-radius) * var(--zia-squircle-grow));
   }
 
-  zen-library :is(.zen-library-filter-button, .zen-library-filter-done) {
-    --zia-sq-r: calc(var(--zia-glass-button-radius) * var(--zia-squircle-grow));
+  /* (the Library's buttons have round ends, so theirs is a plain ring) */
+  zen-library :is(.zen-library-filter-button, .zen-library-filter-done)::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    padding: var(--zia-shine-width) !important;
+    border-radius: inherit !important;
+    pointer-events: none !important;
+    background: var(--zia-shine-layers) !important;
+    filter: none !important;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0) !important;
   }
 
   :root:not(#zia-none) :is(
     .tabbrowser-tab[zen-essential]:not([visuallyselected], [zia-split-tile]) > .tab-stack > .tab-background,
-    zen-library .zia-library-rail,
-    zen-library :is(.zen-library-filter-button, .zen-library-filter-done)
+    zen-library .zia-library-rail
   )::after {
     --zia-sq-hole: calc(var(--zia-sq-r) - var(--zia-shine-width));
     content: "" !important;

@@ -18,7 +18,7 @@
   --zia-pop-list-pad: 6px;
   --zia-pop-bottom-trim: 10px;
   --zia-loading-color: rgb(90, 185, 245);
-  --zia-urlbar-radius: 6px;
+  --zia-urlbar-radius: calc(var(--zia-urlbar-height) / 2);
   --zia-urlbar-open-offset: 0px;
   --zia-urlbar-open-top: 0px;
   /* Zen stores this already multiplied by --zen-squircle-value, because its
@@ -56,7 +56,7 @@
   --zia-tab-gap: 2px;
   --zia-tab-radius: 9.5px;
   --zia-close-size: 22px;
-  --zia-close-radius: 6px;
+  --zia-close-radius: var(--zia-pill);
   --zia-close-hover-bg: rgba(255, 255, 255, 0.1);
   --zia-folder-mark-opacity: 0.55;
   --zia-folder-hover-bg: rgba(255, 255, 255, 0.1);
@@ -99,16 +99,20 @@
      (18px on a 40px tile, where Zia's round corners are 12px). So each
      squircle's radius is its round radius grown by that much (x1.5)
      (--zia-squircle-grow), cutting in as deep at the corner's middle but
-     easing in further. Icon buttons in the toolbars, whose radii are
-     Zen's, keep the softer one (--zia-squircle-soft). */
+     easing in further. */
   --zia-squircle: superellipse(1.93);
   --zia-squircle-grow: 1.5;
-  --zia-squircle-soft: superellipse(1.35);
   /* Dia's folder rows, fitted the same way: only a touch squarer than a
      circle, superellipse(1.3), over a 13.8px corner on a 34px row (a
      tab's 9.5px corner grown by 1.45) */
   --zia-squircle-row: superellipse(1.3);
   --zia-squircle-row-grow: 1.45;
+  /* Whatever is one line tall and stands alone (a button, a field, a chip, a tip, a toast)
+     has round ends, as the buttons in the address pop-up's foot, and a button that's only an
+     icon is a circle: always with corner-shape: round, as a squircle this round is a blunt
+     one. Not what has lines of text or sits in a list (cards, menus, tabs and other rows):
+     ends that round would cut into its words, or leave gaps between rows. */
+  --zia-pill: 999px;
   /* the corners of the masks that cut shines and tiles to those squircles
      (each a corner's quarter, stretched to its radius) */
   --zia-row-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100.00 0.00 L0.00 0.00 L0.06 7.21 L0.25 12.65 L0.56 17.57 L1.00 22.16 L1.56 26.52 L2.25 30.68 L3.06 34.67 L3.99 38.52 L5.05 42.24 L6.23 45.83 L7.53 49.30 L8.95 52.65 L10.49 55.89 L12.15 59.02 L13.92 62.04 L15.81 64.95 L17.82 67.74 L19.95 70.43 L22.18 73.00 L24.54 75.46 L27.00 77.82 L29.57 80.05 L32.26 82.18 L35.05 84.19 L37.96 86.08 L40.98 87.85 L44.11 89.51 L47.35 91.05 L50.70 92.47 L54.17 93.77 L57.76 94.95 L61.48 96.01 L65.33 96.94 L69.32 97.75 L73.48 98.44 L77.84 99.00 L82.43 99.44 L87.35 99.75 L92.79 99.94 L100.00 100.00 Z'/%3E%3C/svg%3E");
@@ -120,7 +124,7 @@
   --zia-sq-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100.00 100.00 L0.00 100.00 L0.04 81.72 L0.16 73.71 L0.36 67.49 L0.65 62.23 L1.01 57.59 L1.46 53.40 L1.99 49.56 L2.60 46.01 L3.29 42.70 L4.07 39.60 L4.93 36.68 L5.88 33.93 L6.91 31.33 L8.03 28.87 L9.23 26.54 L10.53 24.34 L11.91 22.25 L13.39 20.27 L14.96 18.40 L16.63 16.63 L18.40 14.96 L20.27 13.39 L22.25 11.91 L24.34 10.53 L26.54 9.23 L28.87 8.03 L31.33 6.91 L33.93 5.88 L36.68 4.93 L39.60 4.07 L42.70 3.29 L46.01 2.60 L49.56 1.99 L53.40 1.46 L57.59 1.01 L62.23 0.65 L67.49 0.36 L73.71 0.16 L81.72 0.04 L100.00 0.00 Z'/%3E%3C/svg%3E");
   --zia-sq-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0.00 100.00 L100.00 100.00 L99.96 81.72 L99.84 73.71 L99.64 67.49 L99.35 62.23 L98.99 57.59 L98.54 53.40 L98.01 49.56 L97.40 46.01 L96.71 42.70 L95.93 39.60 L95.07 36.68 L94.12 33.93 L93.09 31.33 L91.97 28.87 L90.77 26.54 L89.47 24.34 L88.09 22.25 L86.61 20.27 L85.04 18.40 L83.37 16.63 L81.60 14.96 L79.73 13.39 L77.75 11.91 L75.66 10.53 L73.46 9.23 L71.13 8.03 L68.67 6.91 L66.07 5.88 L63.32 4.93 L60.40 4.07 L57.30 3.29 L53.99 2.60 L50.44 1.99 L46.60 1.46 L42.41 1.01 L37.77 0.65 L32.51 0.36 L26.29 0.16 L18.28 0.04 L0.00 0.00 Z'/%3E%3C/svg%3E");
   --zia-folder-radius: var(--zia-tab-radius);
-  --zia-glass-button-radius: var(--zia-tab-radius);
+  --zia-glass-button-radius: var(--zia-pill);
   --zia-pop-radius: 16.5px;
   --zia-split-card-radius: 14px;
 
@@ -195,9 +199,13 @@
 }
 
 /* Every small icon button's background, in toolbars and the sidebar (the
-   workspaces' icons among them), is Zia's squircle */
+   workspaces' icons among them), is a circle, and one with a word a pill */
 :root :is(toolbarbutton, toolbarbutton > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack, .toolbarbutton-text)):not(menupopup *, panel *, dialog *) {
-  corner-shape: var(--zia-squircle-soft) !important;
+  corner-shape: round !important;
+}
+
+:root :is(.toolbarbutton-1:not(#tabs-newtab-button), .urlbar-page-action, .identity-box-button, #zen-workspaces-button > toolbarbutton, toolbarbutton.bookmark-item:not(.subviewbutton)) {
+  --toolbarbutton-border-radius: var(--zia-pill) !important;
 }
 
 /* The fine edge round essentials, folders and cards is half a pixel: one

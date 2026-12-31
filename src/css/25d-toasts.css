@@ -1,7 +1,7 @@
 /* Zen's toasts (the little notes up in the corner, like "Copied current URL"),
    as a small one of the address bar's pop-up (18b-simple-pop-up): its grey, or
    its white in a light space, its edge and lift; a quiet icon before the words,
-   as its rows have (28b-toast-close.js); and what can be done about it as one
+   as its rows have (28b-toast-close.js); round-ended, as the buttons in its foot; and what can be done about it as one
    of the outlined buttons in its foot. They came in the space's accent, with a
    raised black button. (Zen's own rules win over Zia's unless Zia's are
    !important: without it here, the accent and the black button stayed.) */
@@ -15,8 +15,9 @@
   /* (room for a second line, which some have) */
   max-height: none !important;
   padding: 8px 10px 8px 16px !important;
-  border-radius: calc(14px * var(--zia-squircle-grow)) !important;
-  corner-shape: var(--zia-squircle) !important;
+  /* (half its height, and no more: one with a second line is taller) */
+  border-radius: 24px !important;
+  corner-shape: round !important;
   background: var(--zia-toast-bg) !important;
   box-shadow: var(--zia-toast-shadow) !important;
   color: rgb(251, 251, 254) !important;
@@ -36,8 +37,9 @@
 
   /* a key in the words */
   & label span {
-    padding: 2px 6px !important;
-    border-radius: 6px !important;
+    padding: 2px 8px !important;
+    border-radius: var(--zia-pill) !important;
+    corner-shape: round !important;
     background: color-mix(in srgb, currentColor 10%, transparent) !important;
     font-weight: 500 !important;
   }

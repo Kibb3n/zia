@@ -1,4 +1,4 @@
-  // The screenshot buttons as Zia's tiles: flat, a squircle, a hairline, lighter
+  // The screenshot buttons as Zia's tiles: flat, round-ended, a hairline, lighter
   // on hover, as the site panel's (25c-screenshots.css draws the card round
   // them). They're drawn inside the element, out of reach of chrome.css, so
   // their look is put in there as each one appears. Full page, Firefox's
@@ -12,8 +12,8 @@
       appearance: none !important;
       margin: 0 !important;
       border: none !important;
-      border-radius: var(--zia-glass-button-radius, 10px) !important;
-      corner-shape: var(--zia-squircle, round) !important;
+      border-radius: var(--zia-glass-button-radius, 999px) !important;
+      corner-shape: round !important;
       background-color: color-mix(in srgb, currentColor 7%, transparent) !important;
       box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 6%, transparent) !important;
       color: inherit !important;

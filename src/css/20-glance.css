@@ -1,12 +1,11 @@
-/* Zen's glance buttons in Zia's look: one dark card, like the hover cards,
-   the buttons inside it the shape of Zia's close buttons, Zia's icons */
+/* Zen's glance buttons in Zia's look: one dark pill, in the hover cards'
+   colour, the buttons inside it circles, as Zia's close buttons, Zia's icons */
 .zen-glance-sidebar-container {
   padding: 5px !important;
   gap: 2px !important;
   max-width: none !important;
   background-color: var(--zia-tab-card-bg);
-  border-radius: calc(var(--zia-tab-card-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-pill);
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.35);
 
   :root:not([zen-right-side="true"]) & {
@@ -22,8 +21,7 @@
     height: 32px !important;
     padding: 8px !important;
     background: transparent !important;
-    border-radius: calc(9px * var(--zia-squircle-grow)) !important;
-    corner-shape: var(--zia-squircle) !important;
+    border-radius: 50% !important;
     box-shadow: none !important;
     color: rgb(255, 255, 255) !important;
     -moz-context-properties: fill, fill-opacity;

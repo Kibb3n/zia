@@ -11,6 +11,12 @@ Every release of Zia, newest first. The format follows
 - Picture-in-picture floats on a little as you let go of it with two fingers, rather than stopping dead.
   Swipe again to catch it, or rest your fingers before lifting them to leave it right there.
   With your system's reduced motion on, it stops as before.
+- Buttons, search fields, chips and tips have round ends all over Zia, as the buttons under the address bar's
+  list do, and buttons that are only an icon are circles: in the toolbar, address bar, find bar, tabs, Library,
+  site panel, AI sidebar, easels, picture-in-picture and Settings. Tabs, menus and cards keep their corners.
+- The little notes in the corner ("Copied current URL") have round ends too.
+- The message before Zen quits, and any other that waits for an answer, has the same buttons: the one Return
+  presses filled in your space's colour, the others outlined. A site's permission prompts have round ones too.
 
 ## [2.133.0] — 2026-12-31
 

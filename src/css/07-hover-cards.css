@@ -59,7 +59,8 @@
 #zia-tip-card {
   width: max-content;
   max-width: var(--zia-tab-card-width);
-  padding: 10px 14px;
+  padding: 8px 15px;
+  border-radius: var(--zia-pill);
   font-weight: 600;
   font-size: 13px;
   line-height: 1.35;
@@ -67,6 +68,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+}
+
+/* (a line of its own: round ends, not the cards' squircle, which its rule above beats) */
+:root:not(#zia-none) #zia-tip-card {
+  corner-shape: round !important;
 }
 
 .zia-folder-card-list {
@@ -128,8 +134,7 @@
   height: 14px;
   margin-inline-start: auto;
   padding: 4px;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius);
   opacity: 0;
   -moz-context-properties: fill, fill-opacity;
   fill: currentColor;
@@ -145,7 +150,7 @@
 }
 
 .zia-folder-card-act[zia-act="mute"] {
-  border-radius: calc(4px * var(--zia-squircle-grow));
+  border-radius: 50%;
 
   &:hover {
     background-color: rgba(255, 255, 255, 0.12);
@@ -252,15 +257,10 @@
   padding: 0;
   width: 30px;
   height: 30px;
-  border-radius: calc(8px * var(--zia-squircle-grow));
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/* (with :root, to beat the rule that rounds every corner, 00-variables) */
-:root .zia-tab-card-action {
-  corner-shape: var(--zia-squircle) !important;
 }
 
 /* faded as a whole: faded per shape, overlapping strokes showed brighter */
@@ -302,9 +302,7 @@
   width: var(--zia-close-size) !important;
   height: var(--zia-close-size) !important;
   min-width: var(--zia-close-size) !important;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow)) !important;
-  /* (the same squircle as the unload button beside it, 17-tab-buttons) */
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius) !important;
   margin-inline-end: 0 !important;
   padding: 4px !important;
 }

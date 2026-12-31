@@ -64,9 +64,9 @@ body {
   --input-background-color: rgba(255, 255, 255, 0.06);
   --input-text-border: 1px solid transparent;
   --input-border: 1px solid transparent;
-  --input-text-border-radius: var(--zia-radius);
-  --input-border-radius: var(--zia-radius);
-  --input-search-border-radius: var(--zia-radius);
+  --input-text-border-radius: 999px;
+  --input-border-radius: 999px;
+  --input-search-border-radius: 999px;
   --input-text-min-height: var(--zia-row);
   --input-min-height: var(--zia-row);
   --input-text-color: rgba(255, 255, 255, 0.92);
@@ -90,10 +90,10 @@ body {
 #viewButton {
   appearance: none !important;
   margin: 0 !important;
-  padding: 0 8px !important;
+  padding: 0 12px !important;
   min-height: var(--zia-row) !important;
   border: none !important;
-  border-radius: var(--zia-radius) !important;
+  border-radius: 999px !important;
   background: transparent !important;
   color: var(--zia-quiet) !important;
   font-size: var(--zia-font-size) !important;
@@ -280,7 +280,7 @@ body {
 }
 
 .deck .button {
-  border-radius: 8px !important;
+  border-radius: 999px !important;
   background-color: rgba(255, 255, 255, 0.92) !important;
   color: rgb(18, 18, 18) !important;
   font-weight: 500 !important;

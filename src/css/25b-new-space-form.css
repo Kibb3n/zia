@@ -1,7 +1,7 @@
 /* Creating a space: the form in the sidebar, drawn as Zia draws the rest.
    The heading at the tabs' sizes, the fields as the Library's search field
-   (a soft well, a tab's corner and height), the profile and theme buttons
-   as Zia's tiles (a squircle, the glass edge), Create in the sidebar's ink
+   (a soft well, round-ended, a tab's height), the profile and theme buttons
+   as Zia's tiles (round-ended, the glass edge), Create in the sidebar's ink
    (white, dark text) as the Library's chosen filter is, and Cancel a tile.
    Light spaces follow from the sidebar's tokens. */
 zen-workspace-creation {
@@ -9,8 +9,6 @@ zen-workspace-creation {
   --zia-form-field: rgba(0, 0, 0, 0.16);
   --zia-form-tile: var(--zia-essential-bg);
   --zia-form-tile-hover: color-mix(in srgb, var(--zia-form-ink) 8%, var(--zia-essential-bg));
-  /* (a tab's corner: on buttons this short, the essentials' squircle size
-     came out nearly a pill) */
   --zia-form-radius: var(--zia-glass-button-radius);
 
   & .zen-workspace-creation {
@@ -37,7 +35,7 @@ zen-workspace-creation {
         min-height: var(--zia-tab-height);
         box-sizing: border-box;
         background-color: var(--zia-form-field) !important;
-        border-radius: var(--zia-tab-radius) !important;
+        border-radius: var(--zia-pill) !important;
         corner-shape: round !important;
       }
 
@@ -48,10 +46,10 @@ zen-workspace-creation {
           font-size: inherit !important;
         }
 
-        /* the icon to pick: a dashed box as the empty folder's slot */
+        /* the icon to pick: a dashed ring, dashed as the empty folder's slot */
         & .zen-workspace-creation-icon-label::before {
           border: 1px dashed color-mix(in srgb, var(--zia-form-ink) 28%, transparent) !important;
-          border-radius: 6px !important;
+          border-radius: 50% !important;
         }
       }
 

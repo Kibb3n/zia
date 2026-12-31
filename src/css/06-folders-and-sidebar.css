@@ -633,10 +633,7 @@
   max-width: 100%;
   padding: 0 8px;
   height: var(--zia-space-pill-height);
-  /* Dia's space name, fitted off its pill edge by edge: a squircle,
-     superellipse(1.5), over a 14px corner (Zia's was a round 10px) */
-  border-radius: 14px;
-  corner-shape: superellipse(1.5) !important;
+  border-radius: var(--zia-pill);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -689,8 +686,7 @@ zen-folder > .tab-group-label-container > .zia-folder-close {
   height: var(--zia-close-size);
   min-width: var(--zia-close-size);
   padding: 4px;
-  border-radius: calc(var(--zia-close-radius) * var(--zia-squircle-grow));
-  corner-shape: var(--zia-squircle) !important;
+  border-radius: var(--zia-close-radius);
   flex-shrink: 0;
   margin-inline-start: auto;
 }

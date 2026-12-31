@@ -537,6 +537,7 @@
     safely("foldPanelExtensions", foldPanelExtensions);
     safely("quietZensWords", quietZensWords);
     safely("addToastCloseButtons", addToastCloseButtons);
+    safely("colourDialogs", colourDialogs);
     safely("suckInEssentialGlances", suckInEssentialGlances);
     safely("animateNavButtons", animateNavButtons);
     safely("springReloadHover", springReloadHover);
