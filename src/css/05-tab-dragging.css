@@ -185,13 +185,13 @@ zen-essentials-promo {
   min-height: var(--zia-room) !important;
 }
 
-.tabbrowser-tab[zia-no-glow],
-.tabbrowser-tab[zia-no-glow] > .tab-stack > .tab-background,
-tab-group[split-view-group][zia-no-glow],
-tab-group[split-view-group][zia-no-glow] > .tab-group-container {
-  --zia-active-glow-color: transparent !important;
-  /* (and the glow in the site's colours, 04: the top row kept it, cut off flat along its top) */
-  --zia-glow-strength: 0% !important;
+/* The open tab (or its split) right under the edge that cuts off its list (29-start.js): its glow
+   drops to its sides and under it, and fades out before that edge, which cut it off flat */
+.tabbrowser-tab[zia-glow-short] > .tab-stack > .tab-background,
+tab-group[split-view-group][zia-glow-short] > .tab-group-container {
+  --zia-active-glow-blur: 14px;
+  --zia-active-glow-reach: 2px;
+  --zia-active-glow-drop: 12px;
 }
 
 .pinned-tabs-container-separator[zia-sep-open] {

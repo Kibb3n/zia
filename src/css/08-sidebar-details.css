@@ -118,6 +118,29 @@ zen-workspace:not([active]):is([style*="translateX(1"], [style*="translateX(2"],
   padding-bottom: calc(var(--zia-active-glow-blur) + var(--zia-active-glow-spread) + var(--zia-active-glow-reach)) !important;
 }
 
+/* And room above the first row for its glow: a list that fits starts that much higher, under
+   the space's name, and its tabs that much lower in it, so none of them moves. Not one that
+   scrolls, whose rows would show up there on their way past (its first row's glow is shaped to
+   fit instead: zia-glow-short, 05), and not while a tab's dragged, which stops at the list's
+   top (28-tab-dragging.js). */
+:root[zen-sidebar-expanded="true"]:not([zia-dragging-tab]) zen-workspace > arrowscrollbox:not([overflowing]) {
+  --zia-glow-above: calc(var(--zia-active-glow-blur) + var(--zia-active-glow-spread) + var(--zia-active-glow-reach));
+  margin-top: calc(-1 * var(--zia-glow-above)) !important;
+  /* (Zen's 100%, and the room: short of it, a list that only just fits would overflow with the
+     room, fit again without it, and go back and forth) */
+  max-height: calc(100% + var(--zia-glow-above)) !important;
+
+  & > .zen-workspace-pinned-tabs-section {
+    margin-top: var(--zia-glow-above) !important;
+  }
+}
+
+/* (the name stays on top, to be clicked) */
+zen-workspace > .zen-current-workspace-indicator {
+  position: relative;
+  z-index: 1;
+}
+
 /* No scrollbars anywhere in the sidebar; it still scrolls */
 #navigator-toolbox,
 #navigator-toolbox *,

@@ -155,8 +155,9 @@ Every release of Zia, newest first. The format follows
 ### Fixed
 
 - Library: Space Routing's search says "Search Routes", with a capital as the other sections' do.
-- With "Site-tinted glow" on, the glow round the open tab was cut off flat along its top when it was the first in the
-  list. The first tab goes without it, as it does with the plain glow.
+- The open tab has its glow when it's the first in the list, too. It had none there, or with "Site-tinted glow" on, one
+  cut off flat along its top. In a list long enough to scroll, a pinned tab at the very top has it at its sides and
+  under it.
 - "Scroll to tab", on the button that takes you back to the open tab, isn't cut off as the button opens.
 - With the address bar in the sidebar and Glass on, the list's corners open smoothly when you click the bar. They jumped
   from small to large, and the glass's edge was missing from three of them until the end.

@@ -28594,17 +28594,33 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
 
   function watchEdgeGlow() {
     let pending = 0;
-    // the row that goes without the glow, if any: the open tab (or its split) when nothing
-    // sits above it. It stops at the first row that settles it, and only touches the mark
-    // when it moves (it ran over every row, and took the mark off and on again, at every
-    // tab switch and once a second; #593)
-    const unglowed = () => {
+    // how far the glow reaches above its row (00-variables.css), all but its last, unseen few px
+    const GLOW_REACH = 22;
+    // whether the list cuts off the glow of its first row: one that fits has room for it
+    // (08-sidebar-details.css), and so has one with enough above that row (New Tab, a line).
+    // As it'd be at the list's top, however far that's scrolled.
+    const isCut = (row) => {
+      const list = row.closest("arrowscrollbox");
+      if (!list) {
+        return true;
+      }
+      const edge = Math.max(
+        list.getBoundingClientRect().top,
+        list.closest("zen-workspace")?.getBoundingClientRect().top ?? -Infinity
+      );
+      return row.getBoundingClientRect().top + (list.scrollbox?.scrollTop || 0) - edge < GLOW_REACH;
+    };
+    // the row whose glow is drawn short, if any: the open tab (or its split) when nothing
+    // sits above it and the list cuts it off there. It stops at the first row that settles it,
+    // and only touches the mark when it moves (it ran over every row, and took the mark off and
+    // on again, at every tab switch and once a second; #593)
+    const shortened = () => {
       const tab = gBrowser?.selectedTab;
       if (!tab || tab.hasAttribute("zen-essential")) {
         return null;
       }
-      // (a split glows as a whole: at the top, it's the split that goes
-      // without, whichever of its tabs is open)
+      // (a split glows as a whole: at the top, it's the split's
+      // that's short, whichever of its tabs is open)
       const split = tab.group?.hasAttribute?.("split-view-group") ? tab.group : null;
       const glowing = split || tab;
       const sections = [
@@ -28618,7 +28634,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
           )) {
             const box = row.getBoundingClientRect();
             if (box.height > 4 && row.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false) {
-              return row === tab || (split && split.contains(row)) ? glowing : null;
+              return (row === tab || split?.contains(row)) && isCut(glowing) ? glowing : null;
             }
           }
         }
@@ -28649,14 +28665,14 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     };
     const update = () => {
       pending = 0;
-      const cut = unglowed();
-      for (const el of document.querySelectorAll("[zia-no-glow]")) {
+      const cut = shortened();
+      for (const el of document.querySelectorAll("[zia-glow-short]")) {
         if (el !== cut) {
-          el.removeAttribute("zia-no-glow");
+          el.removeAttribute("zia-glow-short");
         }
       }
-      if (cut && !cut.hasAttribute("zia-no-glow")) {
-        cut.setAttribute("zia-no-glow", "true");
+      if (cut && !cut.hasAttribute("zia-glow-short")) {
+        cut.setAttribute("zia-glow-short", "true");
       }
     };
     // (at once and in the next frame, once however many tab events a frame brings: changing

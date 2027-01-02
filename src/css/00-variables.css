@@ -78,6 +78,7 @@
   --zia-active-glow-blur: 20px;
   --zia-active-glow-spread: 4px;
   --zia-active-glow-reach: 4px;
+  --zia-active-glow-drop: 0px;
   --zia-active-glow-color: rgba(255, 255, 255, 0.05);
   --zia-top-row-space: 6.5px;
   --zia-bottom-row-space: 6px;
