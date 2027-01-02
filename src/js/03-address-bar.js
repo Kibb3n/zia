@@ -358,10 +358,10 @@
     }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
   }
 
-  // The corner of the pop-up as it unrolls from the bar in the sidebar (02-address-bar.css):
+  // How far the pop-up has unrolled from the bar in the sidebar, 0 to 1 (02-address-bar.css):
   // registered, so it's eased from one to the other rather than switched halfway
-  function registerUnrollRadius() {
-    window.CSS.registerProperty({ name: "--zia-unroll-radius", syntax: "<length>", inherits: true, initialValue: "0px" });
+  function registerUnroll() {
+    window.CSS.registerProperty({ name: "--zia-unroll", syntax: "<number>", inherits: false, initialValue: "1" });
   }
 
   // In the sidebar (Zen's single toolbar) the bar opens as the button's let go, but the press

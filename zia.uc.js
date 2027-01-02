@@ -1645,10 +1645,10 @@
     }).observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend"] });
   }
 
-  // The corner of the pop-up as it unrolls from the bar in the sidebar (02-address-bar.css):
+  // How far the pop-up has unrolled from the bar in the sidebar, 0 to 1 (02-address-bar.css):
   // registered, so it's eased from one to the other rather than switched halfway
-  function registerUnrollRadius() {
-    window.CSS.registerProperty({ name: "--zia-unroll-radius", syntax: "<length>", inherits: true, initialValue: "0px" });
+  function registerUnroll() {
+    window.CSS.registerProperty({ name: "--zia-unroll", syntax: "<number>", inherits: false, initialValue: "1" });
   }
 
   // In the sidebar (Zen's single toolbar) the bar opens as the button's let go, but the press
@@ -7315,8 +7315,14 @@
 
   // The pop-up's bottom edge. Its background is scaled up from 0.8 (from the
   // top) as the pop-up opens, so measured mid-way its bottom read short and
-  // the fit came out wrong: its top and unscaled height don't move.
+  // the fit came out wrong: its top and unscaled height don't move. (Unrolling from the
+  // bar in the sidebar it does grow: there it's where it will end, the pop-up's own
+  // bottom and what it reaches past that.)
   function popUpBottom(background) {
+    if (background.getAnimations().some((animation) => animation.animationName === "zia-urlbar-unroll")) {
+      const urlbar = background.parentElement;
+      return urlbar.getBoundingClientRect().bottom + (parseFloat(urlbar.style.getPropertyValue("--zia-pop-reach-bottom")) || 0);
+    }
     return background.getBoundingClientRect().top + background.offsetHeight;
   }
 
@@ -28901,7 +28907,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
     safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
-    safely("registerUnrollRadius", registerUnrollRadius);
+    safely("registerUnroll", registerUnroll);
     safely("keepTitleInSlot", () => keepTitleInSlot(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);

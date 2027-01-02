@@ -225,8 +225,14 @@
 
   // The pop-up's bottom edge. Its background is scaled up from 0.8 (from the
   // top) as the pop-up opens, so measured mid-way its bottom read short and
-  // the fit came out wrong: its top and unscaled height don't move.
+  // the fit came out wrong: its top and unscaled height don't move. (Unrolling from the
+  // bar in the sidebar it does grow: there it's where it will end, the pop-up's own
+  // bottom and what it reaches past that.)
   function popUpBottom(background) {
+    if (background.getAnimations().some((animation) => animation.animationName === "zia-urlbar-unroll")) {
+      const urlbar = background.parentElement;
+      return urlbar.getBoundingClientRect().bottom + (parseFloat(urlbar.style.getPropertyValue("--zia-pop-reach-bottom")) || 0);
+    }
     return background.getBoundingClientRect().top + background.offsetHeight;
   }
 

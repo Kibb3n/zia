@@ -542,7 +542,7 @@
 
     safely("keepWholeUrlSelected", () => keepWholeUrlSelected(urlbar));
     safely("keepTitleWhilePressed", () => keepTitleWhilePressed(urlbar));
-    safely("registerUnrollRadius", registerUnrollRadius);
+    safely("registerUnroll", registerUnroll);
     safely("keepTitleInSlot", () => keepTitleInSlot(urlbar));
     safely("addCopyLinkButton", addCopyLinkButton);
     safely("moveReaderViewUp", moveReaderViewUp);

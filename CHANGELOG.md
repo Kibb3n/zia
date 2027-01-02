@@ -143,6 +143,8 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- With the address bar in the sidebar and Glass on, the list's corners open smoothly when you click the bar. They jumped
+  from small to large, and the glass's edge was missing from three of them until the end.
 - With Glass on, the messages that wait for an answer (like Zen's before it quits) have their edge and shadow again.
 - Several tabs dragged up where there are no essentials yet all become essentials. Only the one in hand did.
 - Several tabs dragged at once land where you let go. The gap for them opened rows away from the pointer, and they went

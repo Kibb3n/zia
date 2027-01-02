@@ -784,26 +784,26 @@
 
   /* In the sidebar (Zen's single toolbar) the pop-up unrolls out of the bar that was clicked,
      its rows with it. Scaled and faded in as above, its rows were there at once over a
-     see-through background, with the sidebar's own tabs showing between them. Cut to shape
-     rather than scaled, as its rows are measured while it opens (zia.uc.js); its corners go
-     from the bar's to its own on the way (--zia-unroll-radius, registered in zia.uc.js), as
-     cut from the bar with the pop-up's large corner it began lopsided */
+     see-through background, with the sidebar's own tabs showing between them. The card itself
+     grows, from the bar's size and corners to its own (--zia-unroll, 0 to 1, registered in
+     zia.uc.js), so the glass's edge goes round it all the way: a full-size card cut to shape
+     had its edge only where the cut had got to, and its corners jumped */
   :root[zen-single-toolbar="true"]:not([zia-split="true"], [zia-urlbar-position="bottom"]) #urlbar[breakout-extend]:not([zia-classic]):not([zen-floating-urlbar="true"]) {
-    --zia-unroll-start: 0px;
-    --zia-unroll-end: calc(100% - var(--zia-url-width, 240px));
-
-    :root[zen-right-side="true"] & {
-      --zia-unroll-start: calc(100% - var(--zia-url-width, 240px));
-      --zia-unroll-end: 0px;
-    }
-
     & > .urlbar-background {
-      --zia-unroll-radius: calc(var(--zia-pop-radius) * var(--zia-squircle-grow));
-      border-radius: var(--zia-unroll-radius) !important;
-      animation: zia-urlbar-unroll 0.26s !important;
+      --zia-unroll-left: calc(1 - var(--zia-unroll, 1));
+      --zia-unroll-side: calc((100% - var(--zia-url-width, 240px)) * var(--zia-unroll-left));
+      right: var(--zia-unroll-side) !important;
+      bottom: calc((100% - var(--zia-tab-height)) * var(--zia-unroll-left) - var(--zia-pop-reach-bottom, 0px) * var(--zia-unroll, 1)) !important;
+      border-radius: calc((var(--zia-tab-radius) * var(--zia-unroll-left) + var(--zia-pop-radius) * var(--zia-unroll, 1)) * var(--zia-squircle-grow)) !important;
+      animation: zia-urlbar-unroll 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+
+      :root[zen-right-side="true"] & {
+        right: 0 !important;
+        left: var(--zia-unroll-side) !important;
+      }
     }
 
-    /* (once there's a card behind them: cut to shape as well, their edge lagged the card's) */
+    /* (once there's a card behind them) */
     & > .urlbarView {
       animation: zia-urlbar-unroll-rows 0.26s ease-out;
     }
@@ -839,15 +839,18 @@
   }
 
   :root[zen-single-toolbar="true"]:not([zia-split="true"], [zia-urlbar-position="bottom"]):has(#urlbar[breakout-extend]:not([zia-classic], [zen-floating-urlbar="true"])) #zen-urlbar-underlay {
-    --zia-unroll-start: 0px;
-    --zia-unroll-end: calc(100% - var(--zia-url-width, 240px));
-    --zia-unroll-radius: calc(var(--zia-pop-radius) * var(--zia-squircle-grow));
-    border-radius: var(--zia-unroll-radius) !important;
-    animation: zia-urlbar-unroll 0.26s;
+    /* (cut to the card's shape as that grows, as its size is Zen's, set on it: the pixel in
+       from the card's edge on the cut's sides too, and its own corners grow with the card's) */
+    --zia-unroll-left: calc(1 - var(--zia-unroll, 1));
+    --zia-unroll-side: calc((100% - var(--zia-url-width, 240px)) * var(--zia-unroll-left) + 1px);
+    --zia-unroll-foot: calc((100% - var(--zia-tab-height)) * var(--zia-unroll-left) + 1px);
+    --zia-unroll-corner: calc(var(--zia-tab-radius) * var(--zia-unroll-left) + var(--zia-pop-radius) * var(--zia-unroll, 1));
+    border-radius: calc(var(--zia-unroll-corner) * var(--zia-squircle-grow)) !important;
+    clip-path: inset(1px var(--zia-unroll-side) var(--zia-unroll-foot) 1px round calc(var(--zia-unroll-corner) - 1px));
+    animation: zia-urlbar-unroll 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
 
     :root[zen-right-side="true"] & {
-      --zia-unroll-start: calc(100% - var(--zia-url-width, 240px));
-      --zia-unroll-end: 0px;
+      clip-path: inset(1px 1px var(--zia-unroll-foot) var(--zia-unroll-side) round calc(var(--zia-unroll-corner) - 1px));
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -855,21 +858,9 @@
     }
   }
 
-  /* (to its own edges, all four corners round, then out past them for its shadow: straight
-     to the shadow's, the edges it grew by were square) */
   @keyframes zia-urlbar-unroll {
-    from {
-      --zia-unroll-radius: var(--zia-tab-radius);
-      clip-path: inset(0 var(--zia-unroll-end) calc(100% - var(--zia-tab-height)) var(--zia-unroll-start) round var(--zia-tab-radius));
-      animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
-    }
-    75% {
-      clip-path: inset(0 0 0 0 round var(--zia-pop-radius));
-      animation-timing-function: ease-in;
-    }
-    to {
-      clip-path: inset(-60px -60px -60px -60px round calc(var(--zia-pop-radius) + 60px));
-    }
+    from { --zia-unroll: 0; }
+    to { --zia-unroll: 1; }
   }
 
   @keyframes zia-urlbar-unroll-rows {
