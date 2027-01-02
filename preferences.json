@@ -49,28 +49,6 @@
   },
   {
     "type": "checkbox",
-    "label": "Glass address bar, when it's in the sidebar (off: a plain fill)",
-    "property": "zia.glass.address-bar",
-    "since": "2.134.0",
-    "defaultValue": true,
-    "operator": "AND",
-    "conditions": [
-      {
-        "if": {
-          "property": "zia.glass",
-          "value": true
-        }
-      },
-      {
-        "if": {
-          "property": "zia.urlbar.zia-look",
-          "value": true
-        }
-      }
-    ]
-  },
-  {
-    "type": "checkbox",
     "label": "See-through surfaces keep blurring a video behind them (it comes out duller, and HDR video loses its HDR; off: see-through without the blur over a video)",
     "property": "zia.glass.blur-over-video",
     "since": "2.118.0",

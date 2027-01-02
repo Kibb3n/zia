@@ -8,10 +8,6 @@
       // (not on a tab's own buttons, the cross and the speaker: it's they that are pressed)
       [".tabbrowser-tab :is(.tab-close-button, .tab-reset-button, .tab-reset-pin-button, .tab-icon-overlay, .tab-audio-button, .zia-tab-sound)", () => null, () => null],
       [".tabbrowser-tab", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
-      // (the address bar in the sidebar, which opens under the light: it carries on into the
-      // pop-up as that comes in. Not the opened one, nor the bar's own buttons)
-      ["#urlbar :is(#identity-box, #page-action-buttons, .urlbar-page-action, .urlbar-icon, button, toolbarbutton)", () => null, () => null],
-      [":root[zen-single-toolbar='true'] #urlbar:not([breakout-extend], [zen-floating-urlbar='true'])", (hit) => (Services.prefs.getBoolPref("zia.glass.address-bar", true) ? hit : null), (owner) => owner.querySelector(":scope > .urlbar-background")],
       // (the chosen Library section lights the tile that slides behind it,
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)

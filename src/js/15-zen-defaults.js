@@ -107,7 +107,6 @@
     set("zia.folders.center-name", false);
     set("zia.split.pane-bars", true);
     set("zia.glass", false);
-    set("zia.glass.address-bar", true);
     // 2.95.11's "Zen's own address bar" is now "Zia's address bar", the other
     // way round, as the other options are: anyone who'd turned Zen's on
     // keeps it

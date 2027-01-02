@@ -8200,7 +8200,6 @@
     set("zia.folders.center-name", false);
     set("zia.split.pane-bars", true);
     set("zia.glass", false);
-    set("zia.glass.address-bar", true);
     // 2.95.11's "Zen's own address bar" is now "Zia's address bar", the other
     // way round, as the other options are: anyone who'd turned Zen's on
     // keeps it
@@ -21550,10 +21549,6 @@
       // (not on a tab's own buttons, the cross and the speaker: it's they that are pressed)
       [".tabbrowser-tab :is(.tab-close-button, .tab-reset-button, .tab-reset-pin-button, .tab-icon-overlay, .tab-audio-button, .zia-tab-sound)", () => null, () => null],
       [".tabbrowser-tab", (hit) => hit, (owner) => owner.querySelector(":scope > .tab-stack > .tab-background")],
-      // (the address bar in the sidebar, which opens under the light: it carries on into the
-      // pop-up as that comes in. Not the opened one, nor the bar's own buttons)
-      ["#urlbar :is(#identity-box, #page-action-buttons, .urlbar-page-action, .urlbar-icon, button, toolbarbutton)", () => null, () => null],
-      [":root[zen-single-toolbar='true'] #urlbar:not([breakout-extend], [zen-floating-urlbar='true'])", (hit) => (Services.prefs.getBoolPref("zia.glass.address-bar", true) ? hit : null), (owner) => owner.querySelector(":scope > .urlbar-background")],
       // (the chosen Library section lights the tile that slides behind it,
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)
@@ -25814,7 +25809,6 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.tabs.dim-asleep": ["Dim asleep tabs", "Also essentials and folders."],
     "zia.tabs.no-pin-slash": ["Hide pinned-tab slash", "In a pinned tab that's moved off its page. Its icon still takes it back."],
     "zia.glass": ["Glass", "Essentials, the open tab, cards and buttons edged like macOS 27's glass, lighting up where pressed, and Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges. Off: Zia's fine shine."],
-    "zia.glass.address-bar": ["Glass address bar", "When it's in the sidebar. Off: a plain fill."],
     "zia.glass.blur-over-video": ["Blur over video", "See-through surfaces keep blurring a video behind them. The video comes out duller, and HDR video loses its HDR."],
     "zia.page.rounding": ["Zia page corners", "Off: Zen's."],
     "zia.page.edge-to-edge": ["Edge-to-edge page", "No gap or rounded corners around the page."],

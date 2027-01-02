@@ -1,4 +1,4 @@
-/* Zia's glass, as macOS 27's: its edge on essentials, the open tab, the address bar in the sidebar,
+/* Zia's glass, as macOS 27's: its edge on essentials, the open tab,
    the hover cards, the split cards, the address pop-up, the sidebar flying out in compact mode, the
    Library's chosen section and the buttons beside its search, and the AI sidebar's message box and
    menus (each in its own part, with var(--zia-glass-edge)); and a light where they're pressed
@@ -101,7 +101,6 @@
 /* The press light (on a Library section not yet chosen, its hover tile) */
 :root:not(#zia-none):not(#zia-none-2):not(#zia-none-3) :is(
   .tabbrowser-tab:not([zia-into-empty])[zia-glass-press] > .tab-stack > .tab-background,
-  #urlbar[zia-glass-press] > .urlbar-background,
   zen-library :is(.zia-library-rail, .zen-library-filter-button:not(.zia-library-clear))[zia-glass-press],
   :is(#zia-ai-dock, .zia-ai-full) [zia-glass-press]
 ),
