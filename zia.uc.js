@@ -7429,21 +7429,30 @@
 
     const results = document.getElementById("urlbar-results");
     if (results) {
+      // (measured once a frame, before it's drawn, however many times the rows change in it:
+      // a letter typed brings several, and each was measured at once and again in the next
+      // frame, laying the window out every time)
+      let fitFrame = 0;
+      const fitSoon = () => {
+        fitFrame ||= requestAnimationFrame(() => {
+          fitFrame = 0;
+          if (!urlbar.hasAttribute("zia-classic")) {
+            alignTypedTextWithRows(results);
+          }
+          fitPopoverBottom();
+        });
+      };
       new MutationObserver(() => {
         if (urlbar.hasAttribute("zia-classic")) {
           return;
         }
         shortenEngineActions(results);
         fillRowIcons(results);
-        alignTypedTextWithRows(results);
-        fitPopoverBottom();
-        requestAnimationFrame(() => {
-          alignTypedTextWithRows(results);
-          fitPopoverBottom();
-        });
+        fitSoon();
       }).observe(results, { childList: true, subtree: true, characterData: true });
 
-      new MutationObserver(() => fitPopoverBottom()).observe(urlbar, {
+      // (closed, it's only tidied up after, with nothing to measure)
+      new MutationObserver(() => (urlbar.hasAttribute("breakout-extend") ? fitSoon() : fitPopoverBottom())).observe(urlbar, {
         attributes: true,
         attributeFilter: ["breakout-extend"],
       });
@@ -21424,8 +21433,13 @@
     if (!sizes) {
       return;
     }
-    root.style.setProperty("--zia-lib-row-pad", sizes["--zia-row-pad"]);
-    root.style.setProperty("--zia-lib-icon-gap", sizes["--zia-row-icon-gap"]);
+    // (written only when they've changed: on the root, a write has the whole window's styles
+    // looked over again, and this runs as the Library starts to slide in)
+    for (const [name, value] of [["--zia-lib-row-pad", sizes["--zia-row-pad"]], ["--zia-lib-icon-gap", sizes["--zia-row-icon-gap"]]]) {
+      if (root.style.getPropertyValue(name) !== value) {
+        root.style.setProperty(name, value);
+      }
+    }
   }
 
   // ---------- Media's tiles catch the light
@@ -21517,10 +21531,15 @@
   // How far the page beside the open Library covers its edge, measured as it is (24-library.css
   // keeps the Library clear of it by that much): Zen moves the page aside by its own reckoning
   // of the gaps round it, not Zia's, so it fell short or over by a few pixels, more or less
-  // with the sidebar pinned or hidden (#476, #512)
-  function fitLibraryToPage(library) {
-    const measure = () => {
-      if (!library.hasAttribute("open")) {
+  // with the sidebar pinned or hidden (#476, #512). Measured once it's all at rest, and kept for
+  // the next time it opens: measured as it slid, it was wrong, then put right, and each had the
+  // whole Library laid out again.
+  let libraryFit = 0;
+  function fitLibraryToPage(library, again = true) {
+    clearTimeout(libraryFit);
+    libraryFit = setTimeout(() => {
+      // (still moving: this is called again as each of these goes)
+      if (!library.hasAttribute("open") || library.hasAttribute("transitioning") || library.hasAttribute("sizing")) {
         return;
       }
       const page = document.getElementById("zen-appcontent-wrapper")?.getBoundingClientRect();
@@ -21530,12 +21549,15 @@
       }
       const onRight = root.getAttribute("zen-right-side") === "true";
       const overlap = Math.max(0, Math.ceil(onRight ? page.right - box.left : box.right - page.left));
-      setStyle(library, "--zia-lib-page-overlap", overlap ? `${overlap}px` : null);
-    };
-    // (once Zen's opening slide has settled, the page with it)
-    for (const ms of [0, 350, 700]) {
-      setTimeout(measure, ms);
-    }
+      const now = overlap ? `${overlap}px` : "";
+      if (library.style.getPropertyValue("--zia-lib-page-overlap") !== now) {
+        setStyle(library, "--zia-lib-page-overlap", now || null);
+      }
+      // (and once more: the page can settle a few pixels on, a moment after)
+      if (again) {
+        fitLibraryToPage(library, false);
+      }
+    }, again ? 60 : 500);
   }
 
   function railLibrarySections(library) {
@@ -21882,18 +21904,29 @@
     // the Library is only made the first time it's opened
     let watched = null;
     const sectionWatcher = new MutationObserver((records) => {
+      if (records.some((record) => record.target === watched && record.type === "attributes")) {
+        safely("library: page overlap", () => fitLibraryToPage(watched));
+      }
+      // (the marks Zen puts on it as it slides, and Zia's own tile, change nothing in it)
+      const news = records.filter((record) => !["transitioning", "sizing"].includes(record.attributeName) && !record.target.classList?.contains("zia-library-rail"));
+      if (!news.length) {
+        return;
+      }
       addButtons(watched);
       safely("library: space inks", () => inkLibrarySpaces(watched));
       safely("library: group icons", () => iconLibraryGroups(watched));
       safely("library: fold days", () => foldLibraryDays(watched));
       safely("library: boosts", () => nameLibraryBoosts(watched));
       safely("library: pick", () => pickInLibrary(watched));
-      if (!records.every((record) => record.target.classList?.contains("zia-library-rail"))) {
+      // (placing the tile lays the Library out, so only when the sections or the chosen one have
+      // changed: it was for everything that came or went in it, in the middle of its slide.
+      // Shown or resized, the tile follows by itself, in railLibrarySections.)
+      const column = watched.querySelector("#zen-library-sidebar-tabs");
+      if (news.some((record) => record.attributeName === "active" || record.target === column) || !column?.querySelector(":scope > .zia-library-rail")) {
         safely("library: rail", () => railLibrarySections(watched));
       }
-      if (records.some((record) => record.target === watched && record.attributeName === "open") && watched.hasAttribute("open")) {
+      if (news.some((record) => record.target === watched && record.attributeName === "open") && watched.hasAttribute("open")) {
         safely("library: rows", matchLibraryRowsToTabs);
-        safely("library: page overlap", () => fitLibraryToPage(watched));
       }
     });
     const watchLibrary = () => {
@@ -21903,7 +21936,9 @@
       }
       watched = library;
       sectionWatcher.disconnect();
-      sectionWatcher.observe(library, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "active"] });
+      sectionWatcher.observe(library, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "active", "transitioning", "sizing"] });
+      // (its width changes with the section)
+      library.addEventListener("transitionend", (event) => event.target === library && safely("library: page overlap", () => fitLibraryToPage(library)));
       addButtons(library);
       safely("library: lift media", () => liftMediaUnderCursor(library));
       library.addEventListener("mouseover", tipLibraryRow);

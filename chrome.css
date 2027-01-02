@@ -10942,7 +10942,8 @@ zen-folder .tab-reset-button {
        it leaves */
     & .zen-library-media-item {
       position: relative;
-      transform: perspective(500px) rotateX(var(--zia-lift-rx, 0deg)) rotateY(var(--zia-lift-ry, 0deg));
+      /* (the lean only under the cursor: on every tile, even unleant, each was drawn on a
+         surface of its own, in every frame as the Library slid in) */
       transition: transform 0.45s var(--zia-spring), background-color 0.12s ease !important;
 
       &::before,
@@ -10987,17 +10988,29 @@ zen-folder .tab-reset-button {
       }
     }
 
+    /* while the Library slides, the edge is a plain hairline: its masks, drawn afresh on every
+       tile in every frame, were half of all the drawing. At rest it has its shine again. */
+    &[transitioning] .zen-library-media-item:not([zia-lifting])::after {
+      background: none;
+      mask: none;
+      box-shadow: inset 0 0 0 var(--zia-shine-width) var(--zia-shine-row-ink);
+    }
+
     & .zen-library-media-item:hover {
       scale: 1 !important;
     }
 
     & .zen-library-media-frame {
-      transform: scale(calc(1 + var(--zia-lift, 0) * 0.04));
       transition: transform 0.45s var(--zia-spring);
     }
 
     & .zen-library-media-item[zia-lifting] {
+      transform: perspective(500px) rotateX(var(--zia-lift-rx, 0deg)) rotateY(var(--zia-lift-ry, 0deg));
       transition: transform 0.08s linear, background-color 0.12s ease !important;
+
+      & .zen-library-media-frame {
+        transform: scale(calc(1 + var(--zia-lift, 0) * 0.04));
+      }
 
       & .zen-library-media-thumb:not(.zen-library-media-file) {
         /* lifted: the same soft layers reaching further, falling away from
@@ -11539,14 +11552,24 @@ zen-folder .tab-reset-button {
    measured once it's open (--zia-lib-page-overlap, 28k-library.js): Zen moves the page aside
    by its own reckoning of the gaps, which isn't Zia's, and a guess at the difference cut the
    spaces short with the sidebar pinned or let them run under the page with it hidden
-   (#476, #512) */
-zen-library {
-  padding-right: var(--zia-lib-page-overlap, 0px) !important;
+   (#476, #512). What's in it is set in by that much, and the Library stays as wide as it was:
+   padding made it wider instead, still under the page, and Zen moved the page along with it the
+   next time it opened, so the two never agreed. (Not handed down past there, or a change would
+   have everything in it restyled.) */
+@property --zia-lib-page-overlap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-:root[zen-right-side="true"] zen-library {
-  padding-right: 0 !important;
-  padding-left: var(--zia-lib-page-overlap, 0px) !important;
+zen-library #zen-library-panel {
+  --zia-lib-page-overlap: inherit;
+  right: var(--zia-lib-page-overlap) !important;
+}
+
+:root[zen-right-side="true"] zen-library #zen-library-panel {
+  right: 0 !important;
+  left: var(--zia-lib-page-overlap) !important;
 }
 
 /* Each space's card in the Library in its own light or dark, as that space makes the window

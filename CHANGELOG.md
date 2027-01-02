@@ -154,6 +154,9 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- The Library opens more smoothly, above all on Media, where every picture's tile was drawn the slow way in each frame as
+  it slid in. What's in it no longer runs a few pixels under the page in compact mode, either.
+- Typing in the address bar is lighter: its list was measured several times over for each letter.
 - Library: Space Routing's search says "Search Routes", with a capital as the other sections' do.
 - The open tab has its glow when it's the first in the list, too. It had none there, or with "Site-tinted glow" on, one
   cut off flat along its top. In a list long enough to scroll, a pinned tab at the very top has it at its sides and

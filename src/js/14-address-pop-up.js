@@ -319,21 +319,30 @@
 
     const results = document.getElementById("urlbar-results");
     if (results) {
+      // (measured once a frame, before it's drawn, however many times the rows change in it:
+      // a letter typed brings several, and each was measured at once and again in the next
+      // frame, laying the window out every time)
+      let fitFrame = 0;
+      const fitSoon = () => {
+        fitFrame ||= requestAnimationFrame(() => {
+          fitFrame = 0;
+          if (!urlbar.hasAttribute("zia-classic")) {
+            alignTypedTextWithRows(results);
+          }
+          fitPopoverBottom();
+        });
+      };
       new MutationObserver(() => {
         if (urlbar.hasAttribute("zia-classic")) {
           return;
         }
         shortenEngineActions(results);
         fillRowIcons(results);
-        alignTypedTextWithRows(results);
-        fitPopoverBottom();
-        requestAnimationFrame(() => {
-          alignTypedTextWithRows(results);
-          fitPopoverBottom();
-        });
+        fitSoon();
       }).observe(results, { childList: true, subtree: true, characterData: true });
 
-      new MutationObserver(() => fitPopoverBottom()).observe(urlbar, {
+      // (closed, it's only tidied up after, with nothing to measure)
+      new MutationObserver(() => (urlbar.hasAttribute("breakout-extend") ? fitSoon() : fitPopoverBottom())).observe(urlbar, {
         attributes: true,
         attributeFilter: ["breakout-extend"],
       });
