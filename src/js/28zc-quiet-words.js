@@ -45,6 +45,9 @@
       .join("\n");
   }
 
+  // "Search routes", the one search in the Library Zen's English has in lower case, as the others
+  const capitalRoutes = (source) => source.replace(/^(\s+\.placeholder = Search )routes\b/m, "$1Routes");
+
   async function quietZensWords() {
     const registry = L10nRegistry.getInstance();
     // (once for every window)
@@ -57,7 +60,7 @@
         QUIET_FILES.map(async (file) => {
           try {
             const source = await (await fetch(`resource://app/localization/${locale}/${file}`)).text();
-            const quiet = quietWords(source);
+            const quiet = capitalRoutes(quietWords(source));
             return quiet === source ? null : { path: `resource://${QUIET_WORDS}/${locale}/${file}`, source: quiet };
           } catch (err) {
             return null; // (not every language has every file)

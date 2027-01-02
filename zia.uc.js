@@ -20538,6 +20538,10 @@
     setStyle(doc.documentElement, "--zia-panel-inset", root.hasAttribute("zia-panels-beside") ? "0px" : null);
     // light in a light space, as the tabs are (its text and menus were white and dark there, #631)
     doc.documentElement.toggleAttribute("zia-light", root.hasAttribute("zia-light"));
+    // with Glass on, the search field is glass, as the Library's (27e-glass-search-fields.css)
+    const glass = Services.prefs.getBoolPref("zia.glass", false);
+    doc.documentElement.toggleAttribute("zia-glass", glass);
+    setStyle(doc.documentElement, "--zia-field-edge", glass ? getComputedStyle(root).getPropertyValue("--zia-glass-edge").trim() : null);
     // the highlights' shape: the space name's own pill
     const label = document.getElementById("zia-space-label");
     if (label) {
@@ -20611,9 +20615,9 @@
   const SEARCH_FIELD_RULES = `
     #input {
       appearance: none !important;
-      border: 1px solid transparent !important;
+      border: var(--zia-field-border, 1px solid transparent) !important;
       outline: none !important;
-      box-shadow: none !important;
+      box-shadow: var(--zia-field-edge, none) !important;
     }
     #input:focus,
     #input:focus-visible {
@@ -20765,6 +20769,7 @@
     };
     markPlain();
     watchPrefs(SIDEBAR_PANELS_PREF, markPlain);
+    watchPrefs("zia.glass", style);
     // each panel's page loads into the same #sidebar browser
     document.getElementById("sidebar")?.addEventListener("load", style, true);
     // (and again as a space turns light or dark)
@@ -21910,6 +21915,8 @@
       [".zen-workspace-scroll-to-tab", (hit) => hit, (owner) => owner],
       // (New, Filter and Clear, beside the Library's search)
       ["zen-library .zen-library-filter-button", (hit) => hit, (owner) => owner],
+      // (and the search itself)
+      ["zen-library .zen-library-search-box", (hit) => (libraryZenLook() ? null : hit), (owner) => owner],
       // (the AI sidebar's send button, in a chat in a tab too)
       [":is(#zia-ai-dock, .zia-ai-full) .zia-ai-send:not([disabled])", (hit) => hit, (owner) => owner],
       // (and the buttons of its setup guide and model forms)
@@ -26163,7 +26170,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
     "zia.tabs.favicon-glow": ["Site-tinted glow", "The selected tab's glow and sound bars take the site's colours."],
     "zia.tabs.dim-asleep": ["Dim asleep tabs", "Also essentials and folders."],
     "zia.tabs.no-pin-slash": ["Hide pinned-tab slash", "In a pinned tab that's moved off its page. Its icon still takes it back."],
-    "zia.glass": ["Glass", "Essentials, the open tab, cards and buttons edged like macOS 27's glass, lighting up where pressed, and Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges. Off: Zia's fine shine."],
+    "zia.glass": ["Glass", "Essentials, the open tab, cards, buttons and search fields edged like macOS 27's glass, lighting up where pressed, and Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges. Off: Zia's fine shine."],
     "zia.glass.blur-over-video": ["Blur over video", "See-through surfaces keep blurring a video behind them. The video comes out duller, and HDR video loses its HDR."],
     "zia.page.rounding": ["Zia page corners", "Off: Zen's."],
     "zia.page.edge-to-edge": ["Edge-to-edge page", "No gap or rounded corners around the page."],
@@ -28102,6 +28109,9 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
       .join("\n");
   }
 
+  // "Search routes", the one search in the Library Zen's English has in lower case, as the others
+  const capitalRoutes = (source) => source.replace(/^(\s+\.placeholder = Search )routes\b/m, "$1Routes");
+
   async function quietZensWords() {
     const registry = L10nRegistry.getInstance();
     // (once for every window)
@@ -28114,7 +28124,7 @@ function ziaGlow(container, { dark = true, cornerShape = "" } = {}) {
         QUIET_FILES.map(async (file) => {
           try {
             const source = await (await fetch(`resource://app/localization/${locale}/${file}`)).text();
-            const quiet = quietWords(source);
+            const quiet = capitalRoutes(quietWords(source));
             return quiet === source ? null : { path: `resource://${QUIET_WORDS}/${locale}/${file}`, source: quiet };
           } catch (err) {
             return null; // (not every language has every file)

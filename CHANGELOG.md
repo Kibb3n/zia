@@ -42,6 +42,8 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- With Glass on, the fields you search in are glass, round-ended and as tall as the buttons beside them: the Library's, the
+  icon picker's, the AI sidebar's for chats and memory, and Bookmarks' and History's. Those on a glass card stay flat.
 - With Glass on, a long list of tabs blurs and fades away at its top and foot where there's more to scroll to, in place
   of the line across the sidebar. The Library's lists and spaces do the same.
 - Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull request tab) look like the rest
@@ -147,6 +149,7 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Library: Space Routing's search says "Search Routes", with a capital as the other sections' do.
 - With "Site-tinted glow" on, the glow round the open tab was cut off flat along its top when it was the first in the
   list. The first tab goes without it, as it does with the plain glow.
 - "Scroll to tab", on the button that takes you back to the open tab, isn't cut off as the button opens.

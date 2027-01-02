@@ -1,0 +1,50 @@
+/* With Glass on (zia.glass), a field you search in is glass, as the round buttons beside it
+   are: the same fill and rim, round-ended, and as tall as they are. The Library's (every
+   section's) and the icon picker's. (The sidebar panels' is in their own page, zia-sidebar.css,
+   and the AI sidebar's in its own styles.) Glass is never on glass, so what's in the field stays
+   flat, a glass button goes beside it, and the fields on a glass card or menu (Zia Settings', the
+   AI sidebar's list of tabs, a closed folder's tabs) keep their plain fill. */
+@media -moz-pref("zia.glass") and (not -moz-pref("zia.library.zen-look")) {
+  /* (its row stays as tall as it was, so the list under it doesn't move; the magnifying glass
+     stays over the rows' icons) */
+  :root:not(#zia-none) zen-library .zen-library-search-box {
+    height: 34px !important;
+    margin-block: 2px !important;
+    padding-inline: var(--zia-lib-row-pad, 10px) 14px !important;
+    border-radius: var(--zia-glass-button-radius) !important;
+    corner-shape: round !important;
+    background-color: var(--zia-lib-tile) !important;
+    box-shadow: var(--zia-glass-edge) !important;
+
+    &:hover {
+      background-color: var(--zia-lib-tile-hover) !important;
+    }
+
+    &[zia-glass-press] {
+      background-image: radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;
+    }
+  }
+}
+
+@media -moz-pref("zia.glass") {
+  /* (on a pop-up that's light or dark with macOS, not with the space) */
+  :root:not(#zia-none) :is(#zia-icons-search, #PanelUI-zen-emojis-picker-search) {
+    --zia-search-edge: var(--zia-glass-edge-dark);
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 12px !important;
+    border: 0 !important;
+    border-radius: var(--zia-pill) !important;
+    corner-shape: round !important;
+    background: color-mix(in srgb, currentColor 9%, transparent) !important;
+    box-shadow: var(--zia-search-edge) !important;
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 13%, transparent) !important;
+    }
+
+    @media (prefers-color-scheme: light) {
+      --zia-search-edge: var(--zia-glass-edge-light);
+    }
+  }
+}

@@ -146,6 +146,10 @@
     setStyle(doc.documentElement, "--zia-panel-inset", root.hasAttribute("zia-panels-beside") ? "0px" : null);
     // light in a light space, as the tabs are (its text and menus were white and dark there, #631)
     doc.documentElement.toggleAttribute("zia-light", root.hasAttribute("zia-light"));
+    // with Glass on, the search field is glass, as the Library's (27e-glass-search-fields.css)
+    const glass = Services.prefs.getBoolPref("zia.glass", false);
+    doc.documentElement.toggleAttribute("zia-glass", glass);
+    setStyle(doc.documentElement, "--zia-field-edge", glass ? getComputedStyle(root).getPropertyValue("--zia-glass-edge").trim() : null);
     // the highlights' shape: the space name's own pill
     const label = document.getElementById("zia-space-label");
     if (label) {
@@ -219,9 +223,9 @@
   const SEARCH_FIELD_RULES = `
     #input {
       appearance: none !important;
-      border: 1px solid transparent !important;
+      border: var(--zia-field-border, 1px solid transparent) !important;
       outline: none !important;
-      box-shadow: none !important;
+      box-shadow: var(--zia-field-edge, none) !important;
     }
     #input:focus,
     #input:focus-visible {
@@ -373,6 +377,7 @@
     };
     markPlain();
     watchPrefs(SIDEBAR_PANELS_PREF, markPlain);
+    watchPrefs("zia.glass", style);
     // each panel's page loads into the same #sidebar browser
     document.getElementById("sidebar")?.addEventListener("load", style, true);
     // (and again as a space turns light or dark)

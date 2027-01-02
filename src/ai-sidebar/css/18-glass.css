@@ -58,3 +58,19 @@
     }
   }
 }
+/* ---------- The fields you search chats and memory in: glass too, as the Library's is (src/css/27e-glass-search-fields.css). Not the one in
+   the list of tabs, which is on a glass menu ---------- */
+@media -moz-pref("zia.glass") {
+  :is(#zia-ai-dock, .zia-ai-full) {
+    .zia-ai-sheet > .zia-ai-search {
+      /* (no border, as for the menus: its pixel goes to the padding) */
+      border: 0;
+      padding: 8px 15px;
+      background: color-mix(in srgb, var(--fg) 9%, transparent);
+      box-shadow: var(--zia-glass-edge);
+    }
+    .zia-ai-sheet > .zia-ai-search:hover {
+      background: color-mix(in srgb, var(--fg) 13%, transparent);
+    }
+  }
+}

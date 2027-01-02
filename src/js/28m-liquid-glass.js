@@ -16,6 +16,8 @@
       [".zen-workspace-scroll-to-tab", (hit) => hit, (owner) => owner],
       // (New, Filter and Clear, beside the Library's search)
       ["zen-library .zen-library-filter-button", (hit) => hit, (owner) => owner],
+      // (and the search itself)
+      ["zen-library .zen-library-search-box", (hit) => (libraryZenLook() ? null : hit), (owner) => owner],
       // (the AI sidebar's send button, in a chat in a tab too)
       [":is(#zia-ai-dock, .zia-ai-full) .zia-ai-send:not([disabled])", (hit) => hit, (owner) => owner],
       // (and the buttons of its setup guide and model forms)
