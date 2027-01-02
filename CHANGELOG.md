@@ -45,6 +45,10 @@ Every release of Zia, newest first. The format follows
 - Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull request tab) look like the rest
   of Zia: its edge, rows that light up as tabs do with no lines between them, and round buttons that match. With Glass on
   they're the address bar's grey or white, and the buttons are glass. The last email isn't stuck under the buttons any more.
+- The list of a closed folder's tabs (hover it with "Hover cards for tabs and folders" off) looks like the rest of Zia
+  too: its edge, each tab one row by its name, as tall and round as in the sidebar, and a plain line to search them in
+  the same size. With Glass on it's the address bar's grey or white. When each was last open and the folder's name
+  aren't under them any more.
 - Switching Zia off in Sine Mods leaves Zen looking right. The window keeps Zia's look, and Zia offers to restart Zen,
   which then comes back as it was without Zia: its sidebar button in its own place, its own settings, and the icons
   you've given folders and spaces still there. Zia's settings are kept, and switching it back on puts everything back.

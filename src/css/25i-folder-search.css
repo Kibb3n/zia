@@ -1,0 +1,120 @@
+/* Zen's list of a closed folder's tabs (hover the folder with Zia's own hover cards off), with a
+   line to search them, drawn as Zia draws the rest. As the previews (25g-tab-previews.css) its
+   colours are Zen's own: a pop-up window of its own, it's on the system's see-through material,
+   light or dark with macOS, and everything on it is mixed from its ink. The line to type in is the
+   Library's: no field round it and no line under it, its glass over the rows' icons. Each tab is
+   one row as tall as a tab, by its name alone, as in the address bar's list, and lights up as one. */
+#zen-folder-tabs-popup {
+  --panel-border-color: transparent !important;
+  /* (round, as the previews': the box Firefox draws the panel with can't be given Zia's squircle) */
+  --panel-border-radius: calc(var(--zia-tab-card-radius) + 1px) !important;
+  --arrowpanel-border-color: transparent !important;
+  --arrowpanel-border-radius: calc(var(--zia-tab-card-radius) + 1px) !important;
+  /* (light or dark as the panel is, not as the space is) */
+  --zia-folder-search-edge: var(--zia-glass-edge-lit-dark);
+  --zia-folder-search-line: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: var(--zia-text-size);
+
+  @media (prefers-color-scheme: light) {
+    --zia-folder-search-edge: var(--zia-glass-edge-soft-light);
+  }
+
+  /* the edge, over the rows: a hairline all the way round, and the glass's lights */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: var(--zia-tab-card-radius);
+    corner-shape: round !important;
+    box-shadow: inset 0 0 0 0.5px var(--zia-folder-search-line), var(--zia-folder-search-edge);
+    pointer-events: none;
+  }
+
+  /* (in from the side as far as a row's icon: the list's padding and the row's. Its least height,
+     as Firefox has it share the panel's, whatever height it's given) */
+  & .tabs-list-header {
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 14px 0 !important;
+    border-bottom: none !important;
+  }
+
+  & .zen-folder-tabs-list-search-icon {
+    flex: none;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    opacity: 0.6 !important;
+  }
+
+  & #zen-folder-tabs-list-search {
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: inherit !important;
+    font-size: inherit !important;
+
+    &::placeholder {
+      color: color-mix(in srgb, currentColor 45%, transparent);
+      opacity: 1;
+    }
+  }
+
+  & #zen-folder-tabs-list {
+    padding: 0 5px 5px !important;
+    scrollbar-width: none;
+  }
+
+  & .folders-tabs-list-item {
+    margin-top: var(--zia-tab-gap);
+    border-radius: 0 !important;
+  }
+
+  & .folders-tabs-list-item-content {
+    height: var(--zia-tab-height) !important;
+    margin: 0 !important;
+    padding: 0 9px !important;
+    border-radius: calc(var(--zia-tab-radius) * var(--zia-squircle-row-grow)) !important;
+    corner-shape: var(--zia-squircle-row) !important;
+  }
+
+  /* (the one pointed at, or reached with the arrows) */
+  & .folders-tabs-list-item[selected] .folders-tabs-list-item-content {
+    background-color: color-mix(in srgb, currentColor 12%, transparent) !important;
+  }
+
+  & .folders-tabs-list-item:active .folders-tabs-list-item-content {
+    background-color: color-mix(in srgb, currentColor 17%, transparent) !important;
+  }
+
+  & .folders-tabs-list-item-icon {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 8px 0 0 !important;
+  }
+
+  & :is(.folders-tabs-list-item-labels, .folders-tabs-list-item-label) {
+    color: inherit !important;
+    font-weight: var(--zia-tab-weight);
+  }
+
+  /* when it was last open, and the folder's name again */
+  & .tab-list-item-secondary-label {
+    display: none !important;
+  }
+
+  & #zen-folder-tabs-search-no-results {
+    padding: 10px 0 22px !important;
+    color: color-mix(in srgb, currentColor 55%, transparent);
+  }
+}
+
+@media -moz-pref("zia.glass") {
+  /* (as the previews: over the system's material, the address pop-up's own grey or white) */
+  #zen-folder-tabs-popup {
+    --zen-panel-translucent-background: light-dark(rgba(248, 249, 250, 0.68), rgba(44, 44, 44, 0.68)) !important;
+    --zia-folder-search-line: light-dark(rgba(0, 0, 0, 0.1), transparent);
+  }
+}
