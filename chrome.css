@@ -11724,8 +11724,10 @@ zen-workspace-creation {
    as its rows have (28b-toast-close.js); round-ended, as the buttons in its foot; and what can be done about it as one
    of the outlined buttons in its foot. They came in the space's accent, with a
    raised black button. (Zen's own rules win over Zia's unless Zia's are
-   !important: without it here, the accent and the black button stayed.) */
-:root:not(#zia-none) #zen-toast-container .zen-toast {
+   !important: without it here, the accent and the black button stayed.) The notes as a page
+   goes full screen or takes the pointer are the same: what's only theirs is in
+   25f-full-screen-notes. */
+:root:not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
   --zia-toast-bg: var(--zia-urlbar-open-bg);
   --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
 
@@ -11775,8 +11777,9 @@ zen-workspace-creation {
     fill-opacity: 0.6 !important;
   }
 
-  /* Zen's own button (Go to tab, on one opened in the background) and Zia's Undo (tidy-downloads.js) */
-  & > :is(toolbarbutton, .zia-rc-toast-undo) {
+  /* Zen's own button (Go to tab, on one opened in the background), Zia's Undo (tidy-downloads.js)
+     and Exit Full Screen (in :where, so its id doesn't outweigh the rules for Undo below) */
+  & > :is(toolbarbutton, .zia-rc-toast-undo, :where(#fullscreen-exit-button)) {
     appearance: none !important;
     box-sizing: border-box !important;
     display: flex !important;
@@ -11855,14 +11858,14 @@ zen-workspace-creation {
     }
   }
 
-  & > :is(.zia-toast-close, .zia-rc-toast-undo):focus-visible {
+  & > :is(.zia-toast-close, .zia-rc-toast-undo, #fullscreen-exit-button):focus-visible {
     outline: 2px solid var(--zia-loading-color) !important;
     outline-offset: -2px !important;
   }
 }
 
 /* light in a light space, as the pop-up is (which stays dark in a private window) */
-:root[zia-light]:not([privatebrowsingmode="temporary"]):not(#zia-none) #zen-toast-container .zen-toast {
+:root[zia-light]:not([privatebrowsingmode="temporary"]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
   --zia-toast-bg: rgb(248, 249, 250);
   --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
   color: rgb(28, 28, 30) !important;
@@ -11871,17 +11874,17 @@ zen-workspace-creation {
 
 /* in the toolbar's colour where the pop-up is ("Address bar pop-up takes the toolbar's colour") */
 @media -moz-pref("zia.urlbar.site-color") {
-  :root:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+  :root:not([zia-theme-toolbar]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-bg: var(--zia-site-bg, var(--zia-urlbar-open-bg));
   }
 
-  :root[zia-site-light="true"]:not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+  :root[zia-site-light="true"]:not([zia-theme-toolbar], #zia-none, #zia-none-2) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
     color: rgb(28, 28, 30) !important;
     color-scheme: light !important;
   }
 
-  :root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+  :root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar], #zia-none, #zia-none-2) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
     color: rgb(251, 251, 254) !important;
     color-scheme: dark !important;
@@ -11892,12 +11895,12 @@ zen-workspace-creation {
    video; the page under one a layer Firefox composites itself, so the blur sees it, only
    while it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
 @media -moz-pref("zia.urlbar.pop-up-blur") {
-  :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
+  :root:not([zia-video]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     background: color-mix(in srgb, var(--zia-toast-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
     backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
-  :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {
+  :root:not([zia-video]):has(#zen-toast-container > .zen-toast, .pointerlockfswarning:popover-open) #tabbrowser-tabpanels .browserSidebarContainer {
     will-change: transform !important;
     backface-visibility: hidden !important;
   }
@@ -11952,6 +11955,52 @@ button[part~="dialog-button"][default]::after {
 
 :root:not(#zia-none) panel moz-button:not([type~="menuitem"]) {
   --button-border-radius: var(--zia-pill) !important;
+}
+/* The notes as a site goes full screen ("youtube.com is now full screen") or takes the pointer:
+   one of the notes in the corner (25d-toasts has their colours, shape and button), at the top
+   in the middle. They were Firefox's, a big slate box with a white outline and a square button.
+   Whose site it is stays the strongest thing in them, as that's what they're there to say. (The
+   second :not only outweighs 25d-toasts.) */
+:root:not(#zia-none):not(#zia-none-2) .pointerlockfswarning {
+  border: none !important;
+  padding-inline: 16px 9px !important;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+
+  /* (with no button at its end) */
+  &:not(:has(> #fullscreen-exit-button)) {
+    padding-inline-end: 18px !important;
+  }
+
+  /* the lock, as the other notes' icons; the broken one, a warning, keeps its red */
+  &:is([data-identity="verifiedDomain"], [data-identity="unknownIdentity"])::before {
+    flex: none !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin-inline-end: 10px !important;
+  }
+
+  &[data-identity="verifiedDomain"]::before {
+    opacity: 0.6 !important;
+  }
+
+  & > :is(.pointerlockfswarning-domain-text, .pointerlockfswarning-generic-text) {
+    margin: 0 !important;
+  }
+
+  & .pointerlockfswarning-domain {
+    font-weight: 600 !important;
+  }
+
+  & > #fullscreen-exit-button {
+    padding-inline: 12px !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Brought back with the pointer at the top of the screen, it hung off the edge, to hide its top
+   corners. (Not in a Mac's own full screen, where Firefox keeps it clear of the menu bar.) */
+:root:not(#zia-none):not(#zia-none-2):not([macOSNativeFullscreen]) .pointerlockfswarning[ontop] {
+  translate: 0 12px !important;
 }
 /* The rename card (tidy-downloads/tidy-downloads.js; Tidy Downloads, by
    Bxthesda and Zylaah, with their permission): a small copy of Zia's glass
@@ -12495,13 +12544,15 @@ button[part~="dialog-button"][default]::after {
      smudge.) */
   :root:not(#zia-none):not(#zia-none-2) {
     & .zia-pop-foot :is(.zia-pop-chip, .zia-pop-go),
-    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
+    & #fullscreen-exit-button {
       border-color: transparent !important;
       box-shadow: var(--zia-bead-edge, var(--zia-glass-edge)) !important;
     }
 
     & .zia-pop-foot .zia-pop-chip,
-    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
+    & #fullscreen-exit-button {
       background-color: color-mix(in srgb, currentColor 9%, transparent) !important;
 
       &:hover {

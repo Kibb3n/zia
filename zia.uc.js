@@ -21267,6 +21267,7 @@
     "#zia-folder-card",
     "#zia-swipe",
     "#zen-toast-container .zen-toast",
+    ".pointerlockfswarning",
     "#urlbar > .urlbar-background",
     "findbar",
     ":is(#navigator-toolbox, #zen-appcontent-navbar-wrapper) .zen-toolbar-background",

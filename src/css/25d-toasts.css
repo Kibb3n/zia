@@ -4,8 +4,10 @@
    as its rows have (28b-toast-close.js); round-ended, as the buttons in its foot; and what can be done about it as one
    of the outlined buttons in its foot. They came in the space's accent, with a
    raised black button. (Zen's own rules win over Zia's unless Zia's are
-   !important: without it here, the accent and the black button stayed.) */
-:root:not(#zia-none) #zen-toast-container .zen-toast {
+   !important: without it here, the accent and the black button stayed.) The notes as a page
+   goes full screen or takes the pointer are the same: what's only theirs is in
+   25f-full-screen-notes. */
+:root:not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
   --zia-toast-bg: var(--zia-urlbar-open-bg);
   --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
 
@@ -55,8 +57,9 @@
     fill-opacity: 0.6 !important;
   }
 
-  /* Zen's own button (Go to tab, on one opened in the background) and Zia's Undo (tidy-downloads.js) */
-  & > :is(toolbarbutton, .zia-rc-toast-undo) {
+  /* Zen's own button (Go to tab, on one opened in the background), Zia's Undo (tidy-downloads.js)
+     and Exit Full Screen (in :where, so its id doesn't outweigh the rules for Undo below) */
+  & > :is(toolbarbutton, .zia-rc-toast-undo, :where(#fullscreen-exit-button)) {
     appearance: none !important;
     box-sizing: border-box !important;
     display: flex !important;
@@ -135,14 +138,14 @@
     }
   }
 
-  & > :is(.zia-toast-close, .zia-rc-toast-undo):focus-visible {
+  & > :is(.zia-toast-close, .zia-rc-toast-undo, #fullscreen-exit-button):focus-visible {
     outline: 2px solid var(--zia-loading-color) !important;
     outline-offset: -2px !important;
   }
 }
 
 /* light in a light space, as the pop-up is (which stays dark in a private window) */
-:root[zia-light]:not([privatebrowsingmode="temporary"]):not(#zia-none) #zen-toast-container .zen-toast {
+:root[zia-light]:not([privatebrowsingmode="temporary"]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
   --zia-toast-bg: rgb(248, 249, 250);
   --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
   color: rgb(28, 28, 30) !important;
@@ -151,17 +154,17 @@
 
 /* in the toolbar's colour where the pop-up is ("Address bar pop-up takes the toolbar's colour") */
 @media -moz-pref("zia.urlbar.site-color") {
-  :root:not([zia-theme-toolbar]):not(#zia-none) #zen-toast-container .zen-toast {
+  :root:not([zia-theme-toolbar]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-bg: var(--zia-site-bg, var(--zia-urlbar-open-bg));
   }
 
-  :root[zia-site-light="true"]:not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+  :root[zia-site-light="true"]:not([zia-theme-toolbar], #zia-none, #zia-none-2) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-shadow: var(--zia-glass-edge-light), 0 12px 36px rgba(0, 0, 0, 0.18);
     color: rgb(28, 28, 30) !important;
     color-scheme: light !important;
   }
 
-  :root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar], #zia-none, #zia-none-2) #zen-toast-container .zen-toast {
+  :root:is([zia-site-dark="true"], [zia-site-mid="true"]):not([zia-theme-toolbar], #zia-none, #zia-none-2) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     --zia-toast-shadow: var(--zia-glass-edge-dark), 0 12px 36px rgba(0, 0, 0, 0.45);
     color: rgb(251, 251, 254) !important;
     color-scheme: dark !important;
@@ -172,12 +175,12 @@
    video; the page under one a layer Firefox composites itself, so the blur sees it, only
    while it's up (as the pop-up's, 18-light-pop-up-and-late-overrides) */
 @media -moz-pref("zia.urlbar.pop-up-blur") {
-  :root:not([zia-video]):not(#zia-none) #zen-toast-container .zen-toast {
+  :root:not([zia-video]):not(#zia-none) :is(#zen-toast-container .zen-toast, .pointerlockfswarning) {
     background: color-mix(in srgb, var(--zia-toast-bg) calc(78% - var(--zia-lens-clear, 0) * 1%), transparent) !important;
     backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6)) !important;
   }
 
-  :root:not([zia-video]):has(#zen-toast-container > .zen-toast) #tabbrowser-tabpanels .browserSidebarContainer {
+  :root:not([zia-video]):has(#zen-toast-container > .zen-toast, .pointerlockfswarning:popover-open) #tabbrowser-tabpanels .browserSidebarContainer {
     will-change: transform !important;
     backface-visibility: hidden !important;
   }

@@ -101,13 +101,15 @@
      smudge.) */
   :root:not(#zia-none):not(#zia-none-2) {
     & .zia-pop-foot :is(.zia-pop-chip, .zia-pop-go),
-    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
+    & #fullscreen-exit-button {
       border-color: transparent !important;
       box-shadow: var(--zia-bead-edge, var(--zia-glass-edge)) !important;
     }
 
     & .zia-pop-foot .zia-pop-chip,
-    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo) {
+    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
+    & #fullscreen-exit-button {
       background-color: color-mix(in srgb, currentColor 9%, transparent) !important;
 
       &:hover {

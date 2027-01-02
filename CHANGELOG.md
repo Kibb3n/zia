@@ -34,6 +34,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- The notes as a site goes full screen ("youtube.com is now full screen") or takes your pointer look like Zia's other
+  notes: a small round-ended one in your space's light or dark, with an outlined Exit Full Screen. They were big slate
+  boxes with a white outline and a square button.
 - The settings button beside Zia in Sine Mods opens Zia Settings, the same panel as in the ⋯ menu, not Sine's plainer list.
 - The AI sidebar asks before it deletes a chat, a skill or a model, or clears all your chat history, as the Library does.
 - Taking a tab to another space is easier. Drag it down to the spaces' icons: the nearest one lights up, and letting go
