@@ -7050,10 +7050,10 @@ findbar {
   cursor: grab;
 }
 
-/* The sidebar's button is on the pane beside it. The others have one that takes their tab out of
-   the split there instead */
-.zia-pane-bar:not([first]) > .zia-pane-sidebar,
-.zia-pane-bar[first] > .zia-pane-separate {
+/* The sidebar's button is at its own top when the address bar is there. With that over the page,
+   it's in the toolbar a split hides, so the pane beside the sidebar has it */
+:root[zen-single-toolbar="true"][zen-sidebar-expanded="true"] .zia-pane-sidebar,
+.zia-pane-bar:not([first]) > .zia-pane-sidebar {
   display: none;
 }
 

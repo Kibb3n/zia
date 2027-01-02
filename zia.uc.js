@@ -6203,7 +6203,6 @@
     // (Zen's own sidebar button sits in the toolbar a split hides, and a
     // hidden button's doCommand does nothing: this goes to Zen's command)
     bar.appendChild(paneButton("sidebar", "Toggle sidebar", () => document.getElementById("cmd_zenCompactModeToggle")?.doCommand()));
-    // (in its place on the panes that aren't beside the sidebar)
     bar.appendChild(paneButton("separate", "Take out of the split", () => separatePane(container), `${ICONS}ui/arrows-diagonal-minimize-2.svg`));
     bar.appendChild(paneButton("back", "Back", () => paneBrowser(container)?.goBack()));
     bar.appendChild(paneButton("forward", "Forward", () => paneBrowser(container)?.goForward()));
@@ -6580,6 +6579,18 @@
       }
     });
     window.addEventListener("resize", schedulePanes);
+    // (panes moved about or turned: another's beside the sidebar, or in the window's corner. Once
+    // they've stopped, as a divider being dragged lays them out on every move)
+    const splitter = window.gZenViewSplitter;
+    const layOut = splitter?.applyGridLayout;
+    let moved = 0;
+    if (layOut) {
+      splitter.applyGridLayout = function (...args) {
+        clearTimeout(moved);
+        moved = setTimeout(schedulePanes, 200);
+        return layOut.apply(this, args);
+      };
+    }
     watchPrefs([PANE_BARS_PREF], schedulePanes);
 
     const { STATE_START, STATE_STOP, STATE_IS_WINDOW } = Ci.nsIWebProgressListener;
