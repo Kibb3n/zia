@@ -122,7 +122,7 @@ Every release of Zia, newest first. The format follows
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
   "Thinking" and "Searching the web". With Ultra off the icons stay as they were.
-- AI sidebar and chats in a tab: every button's icon has a small movement as the pointer comes onto it. The
+- AI sidebar and chats in a tab: every button's icon but the x has a small movement as the pointer comes onto it. The
   camera's lens closes and opens, the arrow flies off and comes back, and the + is a cross while its menu is open.
 - AI sidebar and chats in a tab: icons are drawn with finer lines, like the ones in the rest of Zia.
 - AI sidebar and chats in a tab: the message box gives off a soft glow while there are words in it. It fades as
