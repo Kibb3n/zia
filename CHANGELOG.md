@@ -106,6 +106,11 @@ Every release of Zia, newest first. The format follows
   in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat
   against the edge rather than a card, and narrower; "Manage" shows along its foot once a page is ticked.
 - Picture-in-picture goes further for the same two-finger drag, so it takes one swipe to cross the screen, not several.
+- Split view: a button takes a pane's tab out of the split, into a tab of its own in the sidebar, and leaves you with the
+  rest. It's at the start of each pane's toolbar, in place of the sidebar's button, which only the pane beside the
+  sidebar has now.
+- Drag a tab across as many spaces as you like in one go. Hold it at the sidebar's edge and the next space opens, then
+  the one after, until you move away. It went one space at a time, and had to be taken off the edge and back for another.
 - Dragging a tab onto the page to split it, the cards come up once you're nearly a third of the way across. They used to
   come up as soon as the tab left the sidebar.
 - Dragging the tab you're on onto the page no longer offers a split. It put the tab beside a new, empty one.

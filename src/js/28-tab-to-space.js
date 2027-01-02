@@ -4,6 +4,9 @@
   // the tab and lights up: let go and it's moved there, wait a moment and that space opens with
   // the tab still in hand, to be put where it's wanted.
   const SPACE_HOLD_MS = 300;
+  const EDGE_HOLD_MS = 450; // held at the sidebar's edge, the next space opens...
+  const EDGE_NEXT_MS = 500; // ...and the one after it, if it's still held there this long after that has
+  const EDGE_STILL = 24; // px a held hand may stray
   const SPACE_BELOW = 70; // let go this far under the window still counts as on the icons
 
   // (`lit`: the one lit now, which keeps the tab till another is clearly nearer, or a hand that
@@ -141,8 +144,6 @@
     }
     let target = null;
     let timer = 0;
-    let space = null;
-    let edgeSpent = false;
     const leave = () => {
       clearTimeout(timer);
       timer = 0;
@@ -150,22 +151,55 @@
       target = null;
     };
 
-    // Held at either side of the sidebar, Zen goes on to the next space, and went on through
-    // them all until the pointer left: the tab could be put down in one with another showing.
-    // One each time it's taken to the edge, and none if that's where it was picked up (a tab
-    // held by its icon is that near).
-    const oneSpaceAtTheEdge = (point) => {
+    // Held at either side of the sidebar, the space on that side opens, then the one after it, and
+    // so on for as long as it's held still there: across any number of spaces in one go, with time
+    // to stop at each. (Zen's own wait, in place of which this is, ran on while the tab was being
+    // put down.) Not where it was picked up, or where the icons opened a space: a tab held by its
+    // icon is that near the side.
+    const edge = { way: 0, timer: 0, from: null, spent: true };
+    const leaveEdge = () => {
+      clearTimeout(edge.timer);
+      edge.way = 0;
+      edge.timer = 0;
+    };
+    const edgeAt = (event, point) => {
+      if (root.getAttribute("zen-sidebar-expanded") !== "true" || event.target?.closest?.(".zen-essentials-container")) {
+        return 0;
+      }
       const box = boundsOf(document.getElementById("navigator-toolbox"));
       const near = Services.prefs.getIntPref("zen.workspaces.dnd-switch-padding", 20);
-      // (twice as far to have left it, so a hand that wavers on the line hasn't)
-      const atEdge = Math.min(Math.abs(point.x - box.left), Math.abs(point.x - box.right)) <= near * 2;
-      if (space !== spaces.activeWorkspace) {
-        space = spaces.activeWorkspace;
-        edgeSpent = true;
+      // (further out over the page, where a hand waiting at the edge strays, and further in to have
+      // left it, so one that wavers on the line hasn't)
+      const out = (way) => (edge.way === way ? EDGE_WAVER * 1.5 : EDGE_WAVER);
+      const within = (way) => (edge.way === way || edge.spent ? near * 2 : near);
+      if (point.x >= box.left - out(-1) && point.x <= box.left + within(-1)) {
+        return -1;
       }
-      edgeSpent &&= atEdge;
-      if (edgeSpent) {
-        gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+      return point.x >= box.right - within(1) && point.x <= box.right + out(1) ? 1 : 0;
+    };
+    const waitAtEdge = (ms) => {
+      clearTimeout(edge.timer);
+      edge.timer = setTimeout(async () => {
+        const { way } = edge;
+        const before = spaces.activeWorkspace;
+        await spaces.changeWorkspaceShortcut(way);
+        // (none further that way, or it's been moved off or put down meanwhile)
+        if (edge.way === way && spaces.activeWorkspace !== before) {
+          waitAtEdge(EDGE_NEXT_MS);
+        }
+      }, ms);
+    };
+    const holdAtEdge = (event, point) => {
+      const way = edgeAt(event, point);
+      if (!way || edge.spent) {
+        edge.spent &&= !!way;
+        leaveEdge();
+        return;
+      }
+      if (way !== edge.way || Math.hypot(point.x - edge.from.x, point.y - edge.from.y) > EDGE_STILL) {
+        edge.way = way;
+        edge.from = point;
+        waitAtEdge(EDGE_HOLD_MS);
       }
     };
 
@@ -173,19 +207,24 @@
       openBeforePress = gBrowser.selectedTab;
     }, true);
     window.addEventListener("dragstart", () => {
-      space = null;
+      leaveEdge();
+      edge.spent = true;
     }, true);
     window.addEventListener("dragover", (event) => {
       if (!featureOn("dia-tab-drag") || !draggedToSpace(event)) {
         return;
       }
       const point = { x: event.clientX, y: event.clientY };
-      oneSpaceAtTheEdge(point);
+      // (Zen's own wait at the edge, which it begins once it's heard of this too)
+      setTimeout(() => gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.(), 0);
       const icon = spaceIconNear(point, target);
       if (!icon) {
         leave();
+        holdAtEdge(event, point);
         return;
       }
+      leaveEdge();
+      edge.spent = true;
       // (Zen's own, which would open it at once)
       event.preventDefault();
       event.stopPropagation();
@@ -203,6 +242,9 @@
       }
     }, true);
     window.addEventListener("dragleave", (event) => {
+      if (!event.relatedTarget) {
+        leaveEdge();
+      }
       // (out under the icons, it's still held over the one that's lit)
       if (!event.relatedTarget && !(target && letGoBelow(event))) {
         leave();
@@ -219,6 +261,7 @@
     // second later the sidebar went on to the next space without it)
     const over = () => {
       leave();
+      leaveEdge();
       gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
     };
     window.addEventListener("drop", over, true);

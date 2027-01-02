@@ -7026,8 +7026,15 @@ findbar {
   cursor: grab;
 }
 
+/* The sidebar's button is on the pane beside it. The others have one that takes their tab out of
+   the split there instead */
+.zia-pane-bar:not([first]) > .zia-pane-sidebar,
+.zia-pane-bar[first] > .zia-pane-separate {
+  display: none;
+}
+
 /* A narrow pane keeps its room for the address: first go forward and copy link, which have
-   shortcuts, and the sidebar's button on all but the first pane; then move, add and expand, which
+   shortcuts; then move, add and expand, which
    are on a right-click of its toolbar too; and at the last all but back and close */
 .browserContainer:has(> .zia-pane-bar) {
   container: zia-pane / inline-size;
@@ -7039,8 +7046,7 @@ findbar {
 }
 
 @container zia-pane (max-width: 440px) {
-  .zia-pane-bar > :is(.zia-pane-forward, .zia-pane-copy-link),
-  .zia-pane-bar:not([first]) > .zia-pane-sidebar {
+  .zia-pane-bar > :is(.zia-pane-forward, .zia-pane-copy-link) {
     display: none;
   }
 }

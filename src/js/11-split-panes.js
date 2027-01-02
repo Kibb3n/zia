@@ -57,6 +57,21 @@
     ];
   }
 
+  // Takes the pane's tab out of the split, into a tab of its own in the sidebar, and leaves you
+  // with the rest of it (expand takes you to the tab instead)
+  function separatePane(container) {
+    const splitter = window.gZenViewSplitter;
+    const tab = gBrowser.getTabForBrowser(paneBrowser(container));
+    const rest = splitter?._data.find((group) => group.tabs.includes(tab))?.tabs.filter((other) => other !== tab) || [];
+    if (!rest.length) {
+      return;
+    }
+    if (gBrowser.selectedTab === tab) {
+      gBrowser.selectedTab = rest[0];
+    }
+    splitter.removeTabFromGroup(tab, undefined, { forUnsplit: true });
+  }
+
   function createPaneBar(container) {
     const bar = document.createElementNS(XHTML_NS, "div");
     bar.className = "zia-pane-bar";
@@ -72,6 +87,8 @@
     // (Zen's own sidebar button sits in the toolbar a split hides, and a
     // hidden button's doCommand does nothing: this goes to Zen's command)
     bar.appendChild(paneButton("sidebar", "Toggle sidebar", () => document.getElementById("cmd_zenCompactModeToggle")?.doCommand()));
+    // (in its place on the panes that aren't beside the sidebar)
+    bar.appendChild(paneButton("separate", "Take out of the split", () => separatePane(container), `${ICONS}ui/arrows-diagonal-minimize-2.svg`));
     bar.appendChild(paneButton("back", "Back", () => paneBrowser(container)?.goBack()));
     bar.appendChild(paneButton("forward", "Forward", () => paneBrowser(container)?.goForward()));
     bar.appendChild(
@@ -314,20 +331,23 @@
       return;
     }
 
-    let leftmost = null;
+    // (the pane beside the sidebar: the top one, if there are two)
+    const onRight = root.getAttribute("zen-right-side") === "true";
+    let beside = null;
     for (const container of containers) {
       if (!container.querySelector(".zia-pane-bar")) {
         createPaneBar(container);
         colorPaneSoon(container, 0);
       }
       const rect = container.getBoundingClientRect();
-      if (!leftmost || rect.left < leftmost.rect.left - 1 || (Math.abs(rect.left - leftmost.rect.left) <= 1 && rect.top < leftmost.rect.top)) {
-        leftmost = { container, rect };
+      const nearer = beside ? (onRight ? rect.right - beside.rect.right : beside.rect.left - rect.left) : Infinity;
+      if (nearer > 1 || (nearer >= -1 && rect.top < beside.rect.top)) {
+        beside = { container, rect };
       }
       updatePaneBar(container);
     }
     for (const container of containers) {
-      container.querySelector(".zia-pane-bar")?.toggleAttribute("first", container === leftmost?.container);
+      container.querySelector(".zia-pane-bar")?.toggleAttribute("first", container === beside?.container);
     }
     placeWindowButtons(containers);
     placeOpenedAddressBar(containers);
