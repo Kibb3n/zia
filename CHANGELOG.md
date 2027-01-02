@@ -143,6 +143,8 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- With "Site-tinted glow" on, the glow round the open tab was cut off flat along its top when it was the first in the
+  list. The first tab goes without it, as it does with the plain glow.
 - With the address bar in the sidebar and Glass on, the list's corners open smoothly when you click the bar. They jumped
   from small to large, and the glass's edge was missing from three of them until the end.
 - With Glass on, the messages that wait for an answer (like Zen's before it quits) have their edge and shadow again.

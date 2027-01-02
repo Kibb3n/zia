@@ -2754,6 +2754,8 @@ zen-essentials-promo {
 tab-group[split-view-group][zia-no-glow],
 tab-group[split-view-group][zia-no-glow] > .tab-group-container {
   --zia-active-glow-color: transparent !important;
+  /* (and the glow in the site's colours, 04: the top row kept it, cut off flat along its top) */
+  --zia-glow-strength: 0% !important;
 }
 
 .pinned-tabs-container-separator[zia-sep-open] {
