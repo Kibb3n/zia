@@ -3647,6 +3647,13 @@ zen-split-fake-tab {
 /* With Glass on (zia.glass), it's a bead of glass: round ends, the glass's rim, and the tabs that
    pass under it bent at its edges (28ma-glass-lens) */
 @media -moz-pref("zia.glass") {
+  /* (Firefox keeps the tabs' strip as a see-through layer of its own, in which the button couldn't
+     blur the names under it) */
+  :root:not(#zia-none) #TabsToolbar {
+    will-change: auto !important;
+    isolation: isolate;
+  }
+
   :root:not(#zia-none) .zen-workspace-scroll-to-tab {
     --zia-scroll-glass: rgba(255, 255, 255, 0.1);
     --zia-scroll-glass-hover: rgba(255, 255, 255, 0.17);
@@ -13151,88 +13158,6 @@ button[part~="dialog-button"][default]::after {
     --button-background-color-hover: color-mix(in srgb, currentColor 14%, transparent) !important;
     --button-background-color-active: color-mix(in srgb, currentColor 22%, transparent) !important;
     border-color: transparent !important;
-  }
-}
-/* With Glass on (zia.glass), the Library's lists and spaces go out of focus and fade away at a
-   top or foot with more past it, in place of a line. The fade is a mask on what scrolls, so it's
-   right over any colour behind, and the blur is a strip over that end, outside the mask: inside
-   one, or in a see-through layer, the names showed sharp as well as blurred. The sidebar's tab
-   list keeps Zen's line. (--zia-list-fade, the foot's, is from 09) */
-@property --zia-list-fade-head {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@media -moz-pref("zia.glass") {
-  :root:not(#zia-none) {
-    --zia-list-edge: 26px;
-    --zia-list-blur: blur(3px);
-
-    /* (Firefox keeps the tabs' strip as a see-through layer of its own, in which the glass button
-       back to the open tab, 06, couldn't blur the names under it) */
-    & #TabsToolbar {
-      will-change: auto !important;
-      isolation: isolate;
-    }
-
-    & :is(.zen-library-space-body, .zen-library-search-results) {
-      --zia-list-mask:
-        linear-gradient(to bottom, transparent, #000 var(--zia-list-fade-head)),
-        linear-gradient(to top, transparent, #000 var(--zia-list-fade));
-      transition: --zia-list-fade-head 0.15s, --zia-list-fade 0.15s;
-    }
-
-    & :is(.zen-library-space-body[scrolled-top], .zen-library-search-results[scrolled]) {
-      --zia-list-fade-head: var(--zia-list-edge);
-    }
-
-    & .zen-library-space-body[scrolled-bottom] {
-      --zia-list-fade: var(--zia-list-edge);
-    }
-
-    /* (each scrolls itself, so its strips are beside it, held to its ends) */
-    & :is(.zen-library-space-body, .zen-library-search-results) {
-      anchor-name: --zia-list;
-      border-block-color: transparent !important;
-      mask-image: var(--zia-list-mask);
-      mask-composite: intersect;
-    }
-
-    /* (the list still slides down for the search's filters, and comes and goes with them) */
-    & .zen-library-search-results {
-      transition: transform 0.3s ease, opacity 0.25s ease, --zia-list-fade-head 0.15s !important;
-    }
-
-    & :is(.zen-library-space, .zen-library-section) {
-      anchor-scope: --zia-list;
-    }
-
-    & .zen-library-space:has(> .zen-library-space-body[scrolled-top])::before,
-    & .zen-library-space:has(> .zen-library-space-body[scrolled-bottom])::after,
-    & .zen-library-section:has(> .zen-library-search-results[scrolled]):not(:has(> .zen-library-search-top[open]))::before {
-      content: "" !important;
-      position: absolute !important;
-      position-anchor: --zia-list;
-      inset: auto !important;
-      left: anchor(left) !important;
-      right: anchor(right) !important;
-      height: var(--zia-list-edge) !important;
-      z-index: 2 !important;
-      background: none !important;
-      backdrop-filter: var(--zia-list-blur);
-      pointer-events: none;
-    }
-
-    & :is(.zen-library-space, .zen-library-section)::before {
-      top: anchor(top) !important;
-      mask-image: linear-gradient(to bottom, #000 40%, transparent);
-    }
-
-    & .zen-library-space::after {
-      bottom: anchor(bottom) !important;
-      mask-image: linear-gradient(to top, #000 40%, transparent);
-    }
   }
 }
 /* With Glass on (zia.glass), a field you search in is glass, as the round buttons beside it

@@ -512,6 +512,13 @@
 /* With Glass on (zia.glass), it's a bead of glass: round ends, the glass's rim, and the tabs that
    pass under it bent at its edges (28ma-glass-lens) */
 @media -moz-pref("zia.glass") {
+  /* (Firefox keeps the tabs' strip as a see-through layer of its own, in which the button couldn't
+     blur the names under it) */
+  :root:not(#zia-none) #TabsToolbar {
+    will-change: auto !important;
+    isolation: isolate;
+  }
+
   :root:not(#zia-none) .zen-workspace-scroll-to-tab {
     --zia-scroll-glass: rgba(255, 255, 255, 0.1);
     --zia-scroll-glass-hover: rgba(255, 255, 255, 0.17);
