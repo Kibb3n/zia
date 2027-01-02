@@ -1634,8 +1634,8 @@
 
 .urlbarView-dynamic-ziaColour-swatch {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -8734,6 +8734,29 @@ zen-folder .tab-reset-button {
       }
     }
 
+    /* a row's number, in its icon's place while ⌃⌘ (Alt elsewhere) is held (14b-pop-up-foot.js) */
+    & .urlbarView-row > .urlbarView-row-inner[zia-row-key] {
+      position: relative;
+
+      & :is(.urlbarView-favicon, .urlbarView-dynamic-ziaColour-swatch) {
+        visibility: hidden !important;
+      }
+
+      &::before {
+        content: attr(zia-row-key);
+        position: absolute;
+        inset-inline-start: 14px;
+        top: 50%;
+        translate: 0 -50%;
+        width: 16px;
+        font-size: var(--zia-text-size);
+        font-weight: 600;
+        line-height: 16px;
+        text-align: center;
+        color: color-mix(in srgb, currentColor 72%, transparent);
+      }
+    }
+
     /* the Chat row: what's typed, where it goes, and its keys at the end */
     & .urlbarView-row[dynamicType="ziaChat"] {
       & .urlbarView-row-inner {
@@ -8836,6 +8859,27 @@ zen-folder .tab-reset-button {
       -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;
       fill: currentColor;
       stroke: currentColor;
+    }
+
+    /* a button's keys, when there's room for them all, and its letter alone, which has the
+       icon's place while they're held when there isn't (14b-pop-up-foot.js) */
+    & .zia-pop-chip-keys {
+      flex: none;
+      color: var(--zia-pop-keys);
+      white-space: nowrap;
+    }
+
+    & .zia-pop-chip-letter {
+      flex: none;
+      width: 16px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    &:not([zia-foot-keys]) .zia-pop-chip-keys,
+    &:is([zia-foot-keys], :not([zia-keys-held])) .zia-pop-chip-letter,
+    &[zia-keys-held]:not([zia-foot-keys]) .zia-pop-chip-icon {
+      display: none;
     }
 
     & .zia-pop-chip:hover {

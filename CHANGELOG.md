@@ -8,6 +8,11 @@ Every release of Zia, newest first. The format follows
 
 ### Added
 
+- The buttons under the address bar's list have keys: ⌃⌘ and a letter on a Mac (⌃⌘R reopens what you closed last), Alt
+  and a letter on Windows and Linux. They're on the buttons when there's room, and in their tips. When there isn't,
+  hold ⌃⌘ (Alt) and each icon turns into its letter. ⌃⌘⏎ (Ctrl+Alt+Enter) starts a chat with nothing typed, too.
+- ⌃⌘1 to ⌃⌘6 (Alt+1 to Alt+6) open what's in the address bar's list, counted from the top. Hold ⌃⌘ (Alt) and each
+  row's icon turns into its number.
 - Drag several selected tabs and you see them all: the others fly in behind the one in hand as a small stack, trail after
   it as it moves, and fly out to their places when you let go. They come along over the essentials and out over the page
   too. Only the top one showed before.

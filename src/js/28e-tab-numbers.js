@@ -134,7 +134,8 @@
           if (digit === "0" && modHeld(event) && !(typed && startsANumber(`${typed}0`))) {
             return;
           }
-          if (digit !== undefined && modHeld(event)) {
+          // (with Alt for both, the address bar's list has the numbers while it's open: 14b-pop-up-foot.js)
+          if (digit !== undefined && modHeld(event) && !popUpRowFor(event)) {
             event.preventDefault();
             event.stopPropagation();
             const stamp = `${event.timeStamp}:${event.code}`;
