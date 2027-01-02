@@ -37,6 +37,15 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- With Glass on, glass edges look as macOS 27's do again, as in 2.125.0: a brighter rim along the top and bottom, its light
+  falling further in, and a thin dark line around.
+- With Glass on, the open tab, the address bar in the sidebar and the AI sidebar's message box have that edge, and tabs and
+  the address bar light up under the pointer as they're pressed, as in 2.124.0. The open tab keeps its glow. "Glass address
+  bar" in Zia Settings turns the address bar's off.
+- With Glass on, the buttons under the address bar's list, in the notes in the corner and in messages are flat. They sit on
+  glass, and had a glass edge of their own inside it.
+- Library: New, Filter and Clear, beside the search, are plain icons with a wash under the pointer, and the filters and
+  Space Routing's buttons are flat, as in 2.125.0.
 - The notes as a site goes full screen ("youtube.com is now full screen") or takes your pointer look like Zia's other
   notes: a small round-ended one in your space's light or dark, with an outlined Exit Full Screen. They were big slate
   boxes with a white outline and a square button.

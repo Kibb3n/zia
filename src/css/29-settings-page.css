@@ -196,7 +196,6 @@
     /* the section in view, as the selected tab */
     &.cur {
       background: var(--zia-active-tab-bg);
-      box-shadow: var(--zia-glass-edge);
     }
 
     /* a section with a setting that's new: a small blue dot after its name */

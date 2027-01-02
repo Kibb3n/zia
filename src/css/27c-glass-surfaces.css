@@ -96,20 +96,13 @@
   }
 
   /* The round buttons (under the address bar's list, in the notes in the corner and in the
-     messages): the glass's rim in place of an outline, a little lighter all over when pressed.
-     (Not the light under the pointer that essentials have: on something this small it was a
-     smudge.) */
+     messages) sit on glass, so they're flat, a faint fill of its own ink: glass on glass was one rim
+     inside another. A little stronger under the pointer, and again when pressed. */
   :root:not(#zia-none):not(#zia-none-2) {
-    & .zia-pop-foot :is(.zia-pop-chip, .zia-pop-go),
-    & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
-    & #fullscreen-exit-button {
-      border-color: transparent !important;
-      box-shadow: var(--zia-bead-edge, var(--zia-glass-edge)) !important;
-    }
-
     & .zia-pop-foot .zia-pop-chip,
     & #zen-toast-container .zen-toast > :is(toolbarbutton, .zia-rc-toast-undo),
     & #fullscreen-exit-button {
+      border-color: transparent !important;
       background-color: color-mix(in srgb, currentColor 9%, transparent) !important;
 
       &:hover {
@@ -120,19 +113,6 @@
         background-color: color-mix(in srgb, currentColor 22%, transparent) !important;
       }
     }
-
-    & .zia-pop-foot .zia-pop-go {
-      box-shadow: var(--zia-glass-edge-light) !important;
-    }
-
-    /* (the pop-up can be light over a dark space, or the other way about) */
-    & #urlbar[zia-pop-site="light"] {
-      --zia-bead-edge: var(--zia-glass-edge-light);
-    }
-
-    & #urlbar[zia-pop-site="dark"] {
-      --zia-bead-edge: var(--zia-glass-edge-dark);
-    }
   }
 
   button[part~="dialog-button"] {
@@ -140,14 +120,5 @@
     --button-background-color-hover: color-mix(in srgb, currentColor 14%, transparent) !important;
     --button-background-color-active: color-mix(in srgb, currentColor 22%, transparent) !important;
     border-color: transparent !important;
-    box-shadow: var(--zia-glass-edge-dark) !important;
-
-    @media (prefers-color-scheme: light) {
-      box-shadow: var(--zia-glass-edge-light) !important;
-    }
-  }
-
-  button[part~="dialog-button"][default] {
-    box-shadow: var(--zia-glass-edge-light) !important;
   }
 }

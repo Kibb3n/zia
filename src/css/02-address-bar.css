@@ -58,6 +58,24 @@
     background: color-mix(in srgb, currentColor 11%, transparent) !important;
   }
 
+  /* ...with Zia's glass on, a pane of it, as the essentials under it are: their fill and their
+     edge, and the light under the pointer as it's pressed (27-liquid-glass.css). The place it
+     leaves while it floats over the page looks the same. ("Glass address bar" off, it keeps the
+     plain fill) */
+  @media -moz-pref("zia.glass") {
+    @media -moz-pref("zia.glass.address-bar") {
+      :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background,
+      :root[zen-single-toolbar="true"]:not([zia-split="true"], #zia-none) #urlbar-container:has(> #urlbar[zen-floating-urlbar="true"]) {
+        background-color: var(--zia-essential-bg) !important;
+        box-shadow: var(--zia-glass-edge) !important;
+      }
+
+      :root[zen-single-toolbar="true"]:not(#zia-none) #urlbar:is(:hover, [focused]:not([zen-newtab])):not([breakout-extend], [zen-floating-urlbar="true"]) > .urlbar-background {
+        background-color: color-mix(in srgb, currentColor 5%, var(--zia-essential-bg)) !important;
+      }
+    }
+  }
+
   /* ...as tall as a tab, and as round (its own corner was tighter than the tabs
      under it) */
   :root[zen-single-toolbar="true"]:not([zia-split="true"]) #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {

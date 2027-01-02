@@ -4343,7 +4343,7 @@
     inset: 12px;
   }
 }
-/* ---------- With Glass on (zia.glass), the menus are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
+/* ---------- With Glass on (zia.glass), the menus and the message box are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
    menus, the tab and link picker, and the two at the top. Each is its own colour let through a little, with the chat behind it
    blurred, and the glass's rim in place of an outline. The rim and its light and dark come from src/css/27-liquid-glass.css. (No need
    to go solid over a video, as the cards over a page do: what's behind these is the chat) ---------- */
@@ -4379,7 +4379,12 @@
       border-radius: inherit;
       background: color-mix(in srgb, color-mix(in srgb, var(--fg) 5%, var(--pop)) calc(72% - var(--zia-lens-clear, 0) * 1%), transparent);
       backdrop-filter: var(--zia-lens, blur(14px));
+      box-shadow: var(--zia-glass-edge);
       pointer-events: none;
+    }
+    .zia-ai-composer,
+    .zia-ai-composer:focus-within {
+      border-color: transparent;
     }
   }
 }

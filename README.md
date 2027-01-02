@@ -234,6 +234,7 @@ Open **Zia Settings** from the **⋯** menu, or with the settings button beside 
 | Dim asleep tabs | Off |
 | Hide pinned-tab slash | Off |
 | Glass | Off |
+| Glass address bar | On |
 | Blur over video | Off |
 | Zia page corners | On |
 | Edge-to-edge page | Off |

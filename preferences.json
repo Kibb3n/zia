@@ -43,9 +43,31 @@
   },
   {
     "type": "checkbox",
-    "label": "Glass: essentials, cards and buttons edged as macOS Tahoe's glass; Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges (off: Zia's fine shine)",
+    "label": "Glass: essentials, the open tab, cards and buttons edged as macOS 27's glass, lighting up where pressed; Settings, messages, split cards, glance buttons, easel tools and AI chat menus see-through, bending what's behind them at the edges (off: Zia's fine shine)",
     "property": "zia.glass",
     "defaultValue": false
+  },
+  {
+    "type": "checkbox",
+    "label": "Glass address bar, when it's in the sidebar (off: a plain fill)",
+    "property": "zia.glass.address-bar",
+    "since": "2.134.0",
+    "defaultValue": true,
+    "operator": "AND",
+    "conditions": [
+      {
+        "if": {
+          "property": "zia.glass",
+          "value": true
+        }
+      },
+      {
+        "if": {
+          "property": "zia.urlbar.zia-look",
+          "value": true
+        }
+      }
+    ]
   },
   {
     "type": "checkbox",
