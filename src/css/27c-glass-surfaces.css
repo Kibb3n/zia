@@ -28,13 +28,14 @@
       backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
     }
 
-    /* (darker than the others: big, over a page that may be white, with quiet words on it) */
+    /* (darker than the others: big, over a page that may be white, with quiet words on it. Plain
+       frosted glass, no lens: they're never still, and it took most of their frames) */
     & .zia-split-zone {
-      background: rgba(31, 31, 31, calc(0.76 - var(--zia-lens-clear, 0) * 0.01));
-      backdrop-filter: var(--zia-lens, blur(24px) saturate(1.6));
+      background: rgba(31, 31, 31, 0.76);
+      backdrop-filter: blur(24px) saturate(1.6);
 
       &[active] {
-        background: rgba(23, 44, 52, calc(0.8 - var(--zia-lens-clear, 0) * 0.01));
+        background: rgba(23, 44, 52, 0.8);
       }
 
       &:not([active]) .zia-split-zone-label {

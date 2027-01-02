@@ -17,7 +17,6 @@
     "#zia-settings .zia-set-card",
     ".zen-glance-sidebar-container",
     "#zia-color-pick .zia-color-pick-bar",
-    ".zia-split-zone",
     ":is(#window-modal-dialog, .content-prompt-dialog) .dialogBox",
     "#zia-tab-card",
     "#zia-folder-card",

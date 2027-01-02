@@ -1,5 +1,12 @@
   const TAB_DROP_TYPE = "application/x-moz-tabbrowser-tab";
   const MAGNET_SHARE = 0.32;
+  // How far onto the page, from the sidebar's side, a tab's taken before the cards come up (they
+  // came as it left the sidebar, and cut short its wait at the edge for the next space). Up, they
+  // stay till it's nearly back, and the card on that side reaches further in, being come to first.
+  const CARDS_FROM = 0.3;
+  const CARDS_UNTIL = 0.12;
+  const NEAR_SHARE = 0.5;
+  const EDGE_WAVER = 40; // px past the sidebar's edge a hand waiting there may stray
   const MAGNET_PULL_X = 0.55;
   const MAGNET_PULL_Y = 0.35;
 
@@ -13,11 +20,13 @@
     tab: null,
     target: null,
     lastSelect: null,
+    pressedAt: 0,
     dragStartedAt: 0,
     side: null,
     thumb: null,
     dragImageSet: false,
     pageBox: null, // the page's box, measured once a drag
+    picture: null, // the dragged tab's, and the tab it's of
   };
 
   function draggedTabOf(event) {
@@ -32,15 +41,16 @@
     }
   }
 
-  const PRESS_SELECT_MS = 1500;
-
+  // The tab it'd be split with: the one open before the press that began the drag, as that opens
+  // the tab it's on. (None if that's the tab itself: dragging the one you're on put it beside a
+  // new tab.)
   function splitTargetFor(tab) {
     const last = splitDrop.lastSelect;
     const selectedByThisDrag =
       last &&
       last.tab === tab &&
       gBrowser.selectedTab === tab &&
-      splitDrop.dragStartedAt - last.time < PRESS_SELECT_MS &&
+      last.time >= splitDrop.pressedAt &&
       splitDrop.dragStartedAt >= last.time;
     const previous = last?.previous;
     if (selectedByThisDrag && previous && !previous.closing && previous.isConnected && !previous.hidden) {
@@ -67,7 +77,7 @@
     if (tab.splitView || tab.group?.hasAttribute?.("split-view-group") || tab.ziaSplit?.id || tab.hasAttribute("zia-split-tile")) {
       return false;
     }
-    if (tab === current && current.splitView) {
+    if (tab === current) {
       return false;
     }
     if (tab !== current && tab.splitView && current.splitView && tab.group && tab.group === current.group) {
@@ -88,7 +98,10 @@
     const label = document.createElementNS(XHTML_NS, "div");
     label.className = "zia-split-zone-label";
     label.textContent = side === "left" ? "Add left split" : "Add right split";
-    inner.append(icon, label);
+    const words = document.createElementNS(XHTML_NS, "div");
+    words.className = "zia-split-zone-words";
+    words.append(icon, label);
+    inner.append(words);
     zone.appendChild(inner);
     return zone;
   }
@@ -216,6 +229,14 @@
     return canvas;
   }
 
+  // (drawn once a drag, as it comes onto the page, so it's ready by the time the cards come up)
+  function dragPictureOf(tab) {
+    if (splitDrop.picture?.tab !== tab) {
+      splitDrop.picture = { tab, drawn: makeDragPicture(tab) };
+    }
+    return splitDrop.picture.drawn;
+  }
+
   function showSplitDrop(tab, event) {
     const overlay = ensureSplitOverlay();
     const box = gBrowser.tabbox.getBoundingClientRect();
@@ -227,7 +248,7 @@
     splitDrop.side = null;
     splitDrop.dragImageSet = false;
 
-    const picture = makeDragPicture(tab);
+    const picture = dragPictureOf(tab);
     const target = splitDrop.target;
     let switched = false;
     const showTarget = () => {
@@ -235,19 +256,24 @@
         return;
       }
       switched = true;
-      if (target && splitDrop.tab === tab && overlay.hasAttribute("open") && gBrowser.selectedTab !== target) {
+      if (splitDrop.tab !== tab || !overlay.hasAttribute("open")) {
+        return;
+      }
+      if (target && gBrowser.selectedTab !== target) {
         gBrowser.selectedTab = target;
       }
+      // (once the page has changed over: fading in meanwhile, the cards stuttered)
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (splitDrop.tab === tab && overlay.hasAttribute("open")) {
+            overlay.setAttribute("shown", "true");
+          }
+        });
+      });
     };
     picture.finally(showTarget);
-    setTimeout(showTarget, 450);
+    setTimeout(showTarget, 250);
     overlay.setAttribute("open", "true");
-
-    requestAnimationFrame(() => {
-      if (overlay.hasAttribute("open")) {
-        overlay.setAttribute("shown", "true");
-      }
-    });
 
     const dt = event.dataTransfer;
     picture.then((canvas) => {
@@ -299,7 +325,7 @@
         zone.style.setProperty("--zia-zone-ty", "0px");
         continue;
       }
-      const box = overlay.getBoundingClientRect();
+      const box = splitDrop.pageBox || overlay.getBoundingClientRect();
       const w = Math.min(ZONE_ACTIVE_W, box.width * 0.45);
       const h = Math.min(ZONE_ACTIVE_H, box.height * 0.86);
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -318,16 +344,21 @@
     }
   }
 
+  const sidebarOnRight = () => root.getAttribute("zen-right-side") === "true";
+  // (0 at the page's edge by the sidebar, 1 at the far one)
+  const acrossPage = (box, event) => (sidebarOnRight() ? box.right - event.clientX : event.clientX - box.left) / (box.width || 1);
+
   function sideAt(event) {
-    const box = gBrowser.tabbox.getBoundingClientRect();
+    const box = splitDrop.pageBox || gBrowser.tabbox.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
       return null;
     }
     const x = event.clientX - box.left;
-    if (x < box.width * MAGNET_SHARE) {
+    const far = sidebarOnRight();
+    if (x < box.width * (far ? MAGNET_SHARE : NEAR_SHARE)) {
       return "left";
     }
-    if (x > box.width * (1 - MAGNET_SHARE)) {
+    if (x > box.width * (1 - (far ? NEAR_SHARE : MAGNET_SHARE))) {
       return "right";
     }
     return null;
@@ -381,12 +412,6 @@
     let dragged = glance?.getTabOrGlanceParent?.(tab) ?? tab;
 
     if (dragged === target) {
-      // the new tab page as it is (the search page, an extension's, Zen's)
-      const url = searchHomeUrl && newTabSearchEnabled() ? searchHomeUrl : currentNewTabUrl();
-      const newTab = gBrowser.addTrustedTab(url, { inBackground: true });
-      const left = side === "left";
-      splitter.splitTabs(left ? [target, newTab] : [newTab, target], "vsep", left ? 1 : 0);
-      gBrowser.selectedTab = newTab;
       return;
     }
 
@@ -417,19 +442,50 @@
         // sidebar out again mid-drag, slow on Windows, #566)
         splitDrop.pageBox ||= gBrowser.tabbox.getBoundingClientRect();
         const overPage = pointIn(splitDrop.pageBox, event) && !isOverCollapsedSidebar(event);
-        if (open) {
-          if (overPage) {
-            gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
-          }
+        const across = overPage ? acrossPage(splitDrop.pageBox, event) : 0;
+        const wasEarly = splitDrop.early;
+        splitDrop.early = false;
+        if (open && across >= CARDS_UNTIL) {
+          gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
           followDrag(event);
           return;
+        }
+        if (open) {
+          hideSplitDrop(event);
         }
         if (!overPage) {
           return;
         }
         const tab = draggedTabOf(event);
         const target = tab && splitTargetFor(tab);
+        if (tab && tab === target && !tab.splitView && gBrowser.isTab?.(tab)) {
+          // (the one you're on: let go here, it goes back)
+          splitDrop.early = true;
+          if (across * splitDrop.pageBox.width > EDGE_WAVER) {
+            gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = "move";
+          return;
+        }
         if (tab && canSplitWith(tab, target)) {
+          if (across < CARDS_FROM) {
+            // Not yet: nor Zen's own split preview, or a window of its own if it's let go here (it
+            // goes back). Just past the sidebar's edge it's still waiting for the next space.
+            if (!wasEarly) {
+              dragPictureOf(tab);
+              gBrowser.warmupTab?.(target);
+            }
+            splitDrop.early = true;
+            if (across * splitDrop.pageBox.width > EDGE_WAVER) {
+              gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = "move";
+            return;
+          }
           splitDrop.target = target;
           gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
           showSplitDrop(tab, event);
@@ -441,23 +497,33 @@
       true
     );
     window.addEventListener("dragend", hideSplitDrop, true);
-    window.addEventListener("dragend", () => (splitDrop.pageBox = null), true);
+    window.addEventListener("dragend", () => {
+      splitDrop.pageBox = null;
+      splitDrop.early = false;
+    }, true);
     window.addEventListener("drop", () => (splitDrop.pageBox = null), true);
 
     gBrowser.tabContainer.addEventListener("TabSelect", (event) => {
       splitDrop.lastSelect = { tab: event.target, previous: event.detail?.previousTab || null, time: Date.now() };
     });
+    window.addEventListener("mousedown", () => (splitDrop.pressedAt = Date.now()), true);
     window.addEventListener(
       "dragstart",
       () => {
         splitDrop.dragStartedAt = Date.now();
         splitDrop.pageBox = null;
+        splitDrop.picture = null;
       },
       true
     );
     window.addEventListener(
       "drop",
       (event) => {
+        if (splitDrop.early) {
+          splitDrop.early = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }
         if (!event.target?.closest?.("#zia-split-drop")) {
           hideSplitDrop(event);
         }

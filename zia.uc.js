@@ -5456,6 +5456,13 @@
   }
   const TAB_DROP_TYPE = "application/x-moz-tabbrowser-tab";
   const MAGNET_SHARE = 0.32;
+  // How far onto the page, from the sidebar's side, a tab's taken before the cards come up (they
+  // came as it left the sidebar, and cut short its wait at the edge for the next space). Up, they
+  // stay till it's nearly back, and the card on that side reaches further in, being come to first.
+  const CARDS_FROM = 0.3;
+  const CARDS_UNTIL = 0.12;
+  const NEAR_SHARE = 0.5;
+  const EDGE_WAVER = 40; // px past the sidebar's edge a hand waiting there may stray
   const MAGNET_PULL_X = 0.55;
   const MAGNET_PULL_Y = 0.35;
 
@@ -5469,11 +5476,13 @@
     tab: null,
     target: null,
     lastSelect: null,
+    pressedAt: 0,
     dragStartedAt: 0,
     side: null,
     thumb: null,
     dragImageSet: false,
     pageBox: null, // the page's box, measured once a drag
+    picture: null, // the dragged tab's, and the tab it's of
   };
 
   function draggedTabOf(event) {
@@ -5488,15 +5497,16 @@
     }
   }
 
-  const PRESS_SELECT_MS = 1500;
-
+  // The tab it'd be split with: the one open before the press that began the drag, as that opens
+  // the tab it's on. (None if that's the tab itself: dragging the one you're on put it beside a
+  // new tab.)
   function splitTargetFor(tab) {
     const last = splitDrop.lastSelect;
     const selectedByThisDrag =
       last &&
       last.tab === tab &&
       gBrowser.selectedTab === tab &&
-      splitDrop.dragStartedAt - last.time < PRESS_SELECT_MS &&
+      last.time >= splitDrop.pressedAt &&
       splitDrop.dragStartedAt >= last.time;
     const previous = last?.previous;
     if (selectedByThisDrag && previous && !previous.closing && previous.isConnected && !previous.hidden) {
@@ -5523,7 +5533,7 @@
     if (tab.splitView || tab.group?.hasAttribute?.("split-view-group") || tab.ziaSplit?.id || tab.hasAttribute("zia-split-tile")) {
       return false;
     }
-    if (tab === current && current.splitView) {
+    if (tab === current) {
       return false;
     }
     if (tab !== current && tab.splitView && current.splitView && tab.group && tab.group === current.group) {
@@ -5544,7 +5554,10 @@
     const label = document.createElementNS(XHTML_NS, "div");
     label.className = "zia-split-zone-label";
     label.textContent = side === "left" ? "Add left split" : "Add right split";
-    inner.append(icon, label);
+    const words = document.createElementNS(XHTML_NS, "div");
+    words.className = "zia-split-zone-words";
+    words.append(icon, label);
+    inner.append(words);
     zone.appendChild(inner);
     return zone;
   }
@@ -5672,6 +5685,14 @@
     return canvas;
   }
 
+  // (drawn once a drag, as it comes onto the page, so it's ready by the time the cards come up)
+  function dragPictureOf(tab) {
+    if (splitDrop.picture?.tab !== tab) {
+      splitDrop.picture = { tab, drawn: makeDragPicture(tab) };
+    }
+    return splitDrop.picture.drawn;
+  }
+
   function showSplitDrop(tab, event) {
     const overlay = ensureSplitOverlay();
     const box = gBrowser.tabbox.getBoundingClientRect();
@@ -5683,7 +5704,7 @@
     splitDrop.side = null;
     splitDrop.dragImageSet = false;
 
-    const picture = makeDragPicture(tab);
+    const picture = dragPictureOf(tab);
     const target = splitDrop.target;
     let switched = false;
     const showTarget = () => {
@@ -5691,19 +5712,24 @@
         return;
       }
       switched = true;
-      if (target && splitDrop.tab === tab && overlay.hasAttribute("open") && gBrowser.selectedTab !== target) {
+      if (splitDrop.tab !== tab || !overlay.hasAttribute("open")) {
+        return;
+      }
+      if (target && gBrowser.selectedTab !== target) {
         gBrowser.selectedTab = target;
       }
+      // (once the page has changed over: fading in meanwhile, the cards stuttered)
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (splitDrop.tab === tab && overlay.hasAttribute("open")) {
+            overlay.setAttribute("shown", "true");
+          }
+        });
+      });
     };
     picture.finally(showTarget);
-    setTimeout(showTarget, 450);
+    setTimeout(showTarget, 250);
     overlay.setAttribute("open", "true");
-
-    requestAnimationFrame(() => {
-      if (overlay.hasAttribute("open")) {
-        overlay.setAttribute("shown", "true");
-      }
-    });
 
     const dt = event.dataTransfer;
     picture.then((canvas) => {
@@ -5755,7 +5781,7 @@
         zone.style.setProperty("--zia-zone-ty", "0px");
         continue;
       }
-      const box = overlay.getBoundingClientRect();
+      const box = splitDrop.pageBox || overlay.getBoundingClientRect();
       const w = Math.min(ZONE_ACTIVE_W, box.width * 0.45);
       const h = Math.min(ZONE_ACTIVE_H, box.height * 0.86);
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -5774,16 +5800,21 @@
     }
   }
 
+  const sidebarOnRight = () => root.getAttribute("zen-right-side") === "true";
+  // (0 at the page's edge by the sidebar, 1 at the far one)
+  const acrossPage = (box, event) => (sidebarOnRight() ? box.right - event.clientX : event.clientX - box.left) / (box.width || 1);
+
   function sideAt(event) {
-    const box = gBrowser.tabbox.getBoundingClientRect();
+    const box = splitDrop.pageBox || gBrowser.tabbox.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
       return null;
     }
     const x = event.clientX - box.left;
-    if (x < box.width * MAGNET_SHARE) {
+    const far = sidebarOnRight();
+    if (x < box.width * (far ? MAGNET_SHARE : NEAR_SHARE)) {
       return "left";
     }
-    if (x > box.width * (1 - MAGNET_SHARE)) {
+    if (x > box.width * (1 - (far ? NEAR_SHARE : MAGNET_SHARE))) {
       return "right";
     }
     return null;
@@ -5837,12 +5868,6 @@
     let dragged = glance?.getTabOrGlanceParent?.(tab) ?? tab;
 
     if (dragged === target) {
-      // the new tab page as it is (the search page, an extension's, Zen's)
-      const url = searchHomeUrl && newTabSearchEnabled() ? searchHomeUrl : currentNewTabUrl();
-      const newTab = gBrowser.addTrustedTab(url, { inBackground: true });
-      const left = side === "left";
-      splitter.splitTabs(left ? [target, newTab] : [newTab, target], "vsep", left ? 1 : 0);
-      gBrowser.selectedTab = newTab;
       return;
     }
 
@@ -5873,19 +5898,50 @@
         // sidebar out again mid-drag, slow on Windows, #566)
         splitDrop.pageBox ||= gBrowser.tabbox.getBoundingClientRect();
         const overPage = pointIn(splitDrop.pageBox, event) && !isOverCollapsedSidebar(event);
-        if (open) {
-          if (overPage) {
-            gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
-          }
+        const across = overPage ? acrossPage(splitDrop.pageBox, event) : 0;
+        const wasEarly = splitDrop.early;
+        splitDrop.early = false;
+        if (open && across >= CARDS_UNTIL) {
+          gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
           followDrag(event);
           return;
+        }
+        if (open) {
+          hideSplitDrop(event);
         }
         if (!overPage) {
           return;
         }
         const tab = draggedTabOf(event);
         const target = tab && splitTargetFor(tab);
+        if (tab && tab === target && !tab.splitView && gBrowser.isTab?.(tab)) {
+          // (the one you're on: let go here, it goes back)
+          splitDrop.early = true;
+          if (across * splitDrop.pageBox.width > EDGE_WAVER) {
+            gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = "move";
+          return;
+        }
         if (tab && canSplitWith(tab, target)) {
+          if (across < CARDS_FROM) {
+            // Not yet: nor Zen's own split preview, or a window of its own if it's let go here (it
+            // goes back). Just past the sidebar's edge it's still waiting for the next space.
+            if (!wasEarly) {
+              dragPictureOf(tab);
+              gBrowser.warmupTab?.(target);
+            }
+            splitDrop.early = true;
+            if (across * splitDrop.pageBox.width > EDGE_WAVER) {
+              gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = "move";
+            return;
+          }
           splitDrop.target = target;
           gBrowser.tabContainer.tabDragAndDrop?.clearSpaceSwitchTimer?.();
           showSplitDrop(tab, event);
@@ -5897,23 +5953,33 @@
       true
     );
     window.addEventListener("dragend", hideSplitDrop, true);
-    window.addEventListener("dragend", () => (splitDrop.pageBox = null), true);
+    window.addEventListener("dragend", () => {
+      splitDrop.pageBox = null;
+      splitDrop.early = false;
+    }, true);
     window.addEventListener("drop", () => (splitDrop.pageBox = null), true);
 
     gBrowser.tabContainer.addEventListener("TabSelect", (event) => {
       splitDrop.lastSelect = { tab: event.target, previous: event.detail?.previousTab || null, time: Date.now() };
     });
+    window.addEventListener("mousedown", () => (splitDrop.pressedAt = Date.now()), true);
     window.addEventListener(
       "dragstart",
       () => {
         splitDrop.dragStartedAt = Date.now();
         splitDrop.pageBox = null;
+        splitDrop.picture = null;
       },
       true
     );
     window.addEventListener(
       "drop",
       (event) => {
+        if (splitDrop.early) {
+          splitDrop.early = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }
         if (!event.target?.closest?.("#zia-split-drop")) {
           hideSplitDrop(event);
         }
@@ -14772,6 +14838,15 @@
       }
       return { left: box.left + inset.left, right: box.right - inset.right };
     };
+    // (how far the space showing still is from its place, sliding in with the drag, holdSteady)
+    const slideLeft = (node = drag?.sliding ? drag.moving : null) => {
+      const space = node?.closest("zen-workspace");
+      return space ? space.getBoundingClientRect().left - space.parentElement.getBoundingClientRect().left : 0;
+    };
+    const settledBox = (box) => {
+      const off = box ? slideLeft() : 0;
+      return off ? { left: box.left - off, right: box.right - off } : box;
+    };
     const sampleTab = (inside) =>
       [...(inside?.tabs || gBrowser.visibleTabs)].find(
         (tab) => tab !== drag?.tab && !tab.hasAttribute("zen-essential") && !tab.hasAttribute("zen-empty-tab") && showing(tab) &&
@@ -14817,7 +14892,7 @@
       if (!drag.folderBase) {
         const style = getComputedStyle(moving);
         drag.folderBase = {
-          box: folderBox(moving),
+          box: settledBox(folderBox(moving)),
           start: parseFloat(style.marginInlineStart) || 0,
           end: parseFloat(style.marginInlineEnd) || 0,
         };
@@ -14825,7 +14900,7 @@
       const base = drag.folderBase;
       // (back among the rows it started in, it's its own width again)
       const startedIn = moving.parentElement?.closest?.(FOLDER_SELECTOR) || null;
-      const want = into || startedIn ? widthFor(into) : null;
+      const want = into || startedIn ? settledBox(widthFor(into)) : null;
       let start = want ? want.left - base.box.left : 0;
       let end = want ? base.box.right - want.right : 0;
       if (Math.abs(start) > 60 || Math.abs(end) > 60) {
@@ -14898,7 +14973,7 @@
         return;
       }
       drag.widthKey = key;
-      const want = widthFor(folder);
+      const want = settledBox(widthFor(folder));
       let start = want ? want.left - drag.bgBox.left : 0;
       let end = want ? drag.bgBox.right - want.right : 0;
       if (Math.abs(start) > 40 || Math.abs(end) > 40) {
@@ -15345,10 +15420,11 @@
     };
 
     // The tabs going with the one in hand, itself included, in their order (null if it's alone)
+    // (as the drag began: opening another space forgets what was selected)
     const selectedWith = (tab) =>
-      tab.multiselected
-        ? gBrowser.selectedTabs.filter((t) => t.isConnected && !t.hasAttribute("zen-essential") && !t.group?.hasAttribute?.("split-view-group"))
-        : null;
+      (drag?.party || (tab.multiselected ? gBrowser.selectedTabs : null))?.filter(
+        (t) => t.isConnected && !t.hasAttribute("zen-essential") && !t.group?.hasAttribute?.("split-view-group")
+      ) || null;
 
     const placeDropped = (tab, target) => {
       if (!tab?.isConnected) {
@@ -16248,6 +16324,9 @@
       if (!drag?.tab?.isConnected) {
         return null;
       }
+      if (drag.copy?.isConnected) {
+        return { node: bgOf(drag.copy) || drag.copy, shape: "row" };
+      }
       if (proxy) {
         return { node: bgOf(proxy) || proxy, shape: proxy.hasAttribute("zen-essential") ? "tile" : "row" };
       }
@@ -16257,7 +16336,7 @@
       return { node: bgOf(drag.tab) || drag.tab, shape: "row" };
     };
 
-    const begin = (target, event) => {
+    const begin = (target, event, party = null) => {
       if (!target || target.hasAttribute?.("zen-essential")) {
         return;
       }
@@ -16284,9 +16363,13 @@
       // measure how far it rose, #396)
       let foldedFrom = null;
       let closeUp = null;
-      if (!folder && !split && target.multiselected) {
+      const carried = !!party;
+      if (!folder && !split && !party && target.multiselected) {
+        party = gBrowser.selectedTabs.filter((tab) => !tab.hasAttribute("zen-essential") && tab.isConnected);
+      }
+      if (party) {
         const startTop = target.getBoundingClientRect().top;
-        const others = gBrowser.selectedTabs.filter((tab) => tab !== target && !tab.hasAttribute("zen-essential") && tab.isConnected);
+        const others = party.filter((tab) => tab !== target);
         // (the rows round them close up smoothly as they fold away, rather than at once)
         const before = new Map();
         if (others.length) {
@@ -16300,9 +16383,12 @@
         // (the list let out of its box before they fold: the rows closing up overflow it a
         // moment, it looked scrollable, stayed clipped, and cut the dragged tab off, #396)
         unclipAround(target);
-        stack?.drop();
-        stack = null;
-        if (others.length) {
+        // (taken into another space, they keep the one they have)
+        if (!carried) {
+          stack?.drop();
+          stack = null;
+        }
+        if (others.length && !stack) {
           const all = gBrowser.tabs;
           const at = all.indexOf(target);
           const away = (tab) => Math.abs(all.indexOf(tab) - at);
@@ -16330,14 +16416,18 @@
           };
         }
       }
+      // The separator shown for the drag, if it's hidden (an empty space has it so), before the
+      // list is measured: it moves all of that down, and what's in hand hung below the pointer
+      const sep = currentSeparator();
+      let lowered = 0;
+      if (sep && !folder && (sep.hidden || sep.closest?.("[hide-separator]") || !sep.getBoundingClientRect().height)) {
+        const top = moving.getBoundingClientRect().top;
+        sep.setAttribute("zia-sep-open", "true");
+        lowered = moving.getBoundingClientRect().top - top;
+      }
       const rows = measureRows(folder ? null : target);
       const mine = rows.find((row) => row.item === target || row.node === moving || (folder && folder.contains(row.node)));
       const box = layoutTop(moving);
-      const sep = currentSeparator();
-
-      if (sep && !folder && (sep.hidden || sep.closest?.("[hide-separator]") || !sep.getBoundingClientRect().height)) {
-        sep.setAttribute("zia-sep-open", "true");
-      }
       const sepTop = sep ? sep.getBoundingClientRect().top : null;
       const side = (top) => (sepTop == null ? 0 : top > sepTop ? 1 : -1);
       let pitch = box.height;
@@ -16406,9 +16496,11 @@
         shifted: new Set(),
         sepTop,
         sepDelta: 0,
-        clientY: event.clientY || pending?.clientY || 0,
-        screenY: event.screenY || pending?.screenY || 0,
+        clientY: (event.clientY || pending?.clientY || 0) + lowered,
+        screenY: (event.screenY || pending?.screenY || 0) + lowered,
         companions,
+        // (all of them, in their order: opening another space forgets what was selected)
+        party: companions ? party : null,
         foldedFrom,
         space: window.gZenWorkspaces?.activeWorkspace,
       };
@@ -16593,11 +16685,14 @@
       if (dy === null) {
         return;
       }
-      // (it stops at the foot of the list, which cuts off anything under it: on the way to the
-      // spaces' icons the tab in hand vanished)
+      // (it stops at the head and foot of the list, which cuts off anything past them: on the way
+      // to the spaces' icons the tab in hand vanished. A short list fills the sidebar meanwhile,
+      // 05-tab-dragging.css.)
       drag.list ??= drag.moving.closest("arrowscrollbox") || false;
       if (drag.list) {
-        dy = Math.min(dy, Math.max(0, boundsOf(drag.list).bottom - drag.height - drag.origin));
+        const list = boundsOf(drag.list);
+        dy = Math.min(dy, Math.max(0, list.bottom - drag.height - drag.origin));
+        dy = Math.max(dy, Math.min(0, list.top - drag.origin));
       }
       lastDy = dy;
       try {
@@ -17569,11 +17664,23 @@
           onOver(event);
         }
         const tab = drag?.tab;
+        // (let go as the space was still sliding in: in its place now, or it'd glide from beside it)
+        if (drag?.sliding) {
+          window.gZenWorkspaces.finishSwitchAnimations?.();
+          drag.sliding();
+        }
         // (away: it doesn't glide to a place in this list, 28-tab-to-space.js)
         if (drag && dropOnSpaceIcon(event, drag)) {
           crossed = null;
           drag.away = true;
           return;
+        }
+        // Let go off the list itself, on the spaces' icons or beside them, where Zen has no drop:
+        // it goes where it's shown (at the foot of the list, and it went back or to the top). In
+        // another space too: Zen goes by the rows under the pointer, and let go as they were
+        // still making way, it went a place or two off.
+        if (drag?.target && (crossed || !gBrowser.tabContainer.contains(event.target))) {
+          drag.target.hand = true;
         }
         if (tab && drag.splitEssential) {
           event.preventDefault();
@@ -17931,15 +18038,41 @@
       isRealDrop = false;
       crossed = null;
     }, true);
-    // Held over a space's icon, Zen switches to that space mid-drag, and the rest of the drag
-    // is Zen's: Zia's moved rows were the space it left, hidden now, and it went on steering the
-    // drop by them (fixDrop), so the tab landed back in that space, pinned there (#488). Zen
-    // announces no switch (ZenWorkspacesUIUpdate only comes at start-up), so it's seen as the
-    // drag goes on, and Zia lets go: its rows put back and its steering stopped, Zen's drop
-    // left as it is. (Not settle(): that turns Zen's drop off, and in 2.113.0 the tab went
-    // back where it was.)
+    // The drag's marks on the space it's leaving taken off, and the drag itself ended
+    const letRowsGo = () => {
+      const { tab, split, folder } = drag;
+      drag.sliding?.();
+      clearTimeout(drag.widthTimer);
+      hideThumb(true);
+      setDropSlot(null);
+      clearMoved();
+      clearFolderPaint();
+      if (folder) {
+        unmorphFolder(folder);
+      }
+      for (const node of folder ? [] : morphNodes(split || tab)) {
+        node?.removeAttribute?.("zia-morph");
+        for (const name of MORPH_PROPS) {
+          node?.style?.removeProperty(name);
+        }
+      }
+      makeRoom(null);
+      holdSplitSlot(false);
+      dropProxy();
+      setFlag("zia-drag-over-essentials", false);
+      reclip();
+      for (const name of ["zia-sep-open", "zia-left"]) {
+        document.querySelectorAll(`[${name}]`).forEach((node) => node.removeAttribute(name));
+      }
+      drag = null;
+      pending = null;
+    };
+    // Held over a space's icon, or at the sidebar's side, another space opens mid-drag. An
+    // Advanced Tab Groups group can't be taken along: the rest of its drag is Zen's. Zia's moved
+    // rows were the space it left, hidden now, and it went on steering the drop by them (fixDrop),
+    // so it landed back in that space (#488): its rows are put back and its steering stopped.
+    // (Not settle(): that turns Zen's drop off.)
     const releaseToZen = (event) => {
-      const tab = drag.split || drag.tab;
       zenDragImage = true;
       try {
         const image = gBrowser.tabContainer.tabDragAndDrop?.originalDragImageArgs;
@@ -17949,55 +18082,172 @@
       } catch (err) {
         noteError("tab dragging: Zen's picture back", err);
       }
-      hideThumb(true);
-      clearMoved();
-      if (drag.folder) {
-        unmorphFolder(drag.folder);
-      }
-      easeOutWidth(tab);
-      makeRoom(null);
-      dropProxy();
+      letRowsGo();
       stack?.drop();
       stack = null;
-      drag = null;
-      pending = null;
       document.documentElement.removeAttribute("zia-dragging-tab");
     };
-    // A tab (or a split) goes with the drag instead: moved into the space now showing, and
-    // dragged on there as before, under the pointer and inside the sidebar until pulled out to
-    // the page. Handed to Zen, its loose picture went anywhere, over the split's panes too.
-    // (A folder, a tab in one, or several at once: still handed to Zen.)
+
+    // As the space it's taken into slides in, a tab stays in hand: a copy of it does, over the
+    // sidebar, its row sliding in with the others unseen. And that space's list can still move up
+    // or down (its essentials fewer or more), after its rows were measured: they're moved with it.
+    const STEADY_MS = 900;
+    const copyInHand = (tab) => {
+      const row = tab.getBoundingClientRect();
+      if (!row.width || !row.height) {
+        return null;
+      }
+      const copy = cloneCopy(tab);
+      copy.setAttribute("zia-hand", "true");
+      for (const name of ["selected", "visuallyselected"]) {
+        copy.removeAttribute(name);
+      }
+      sizeCopy(copy, row.width, row.height);
+      // (spaced as the row is: out of the sidebar's list, its rules don't reach the copy)
+      const icon = tab.querySelector(".tab-icon-stack")?.getBoundingClientRect();
+      const image = tab.querySelector(".tab-icon-image")?.getBoundingClientRect();
+      if (icon && image) {
+        copy.style.setProperty("--zia-hand-icon", `${icon.width}px`);
+        copy.style.setProperty("--zia-hand-image", `${image.left - icon.left}px`);
+      }
+      const card = bgOf(tab);
+      if (card) {
+        const { width, height } = card.getBoundingClientRect();
+        copy.style.setProperty("--zia-hand-edge", getComputedStyle(card).margin);
+        copy.style.setProperty("--zia-hand-width", `${width}px`);
+        copy.style.setProperty("--zia-hand-height", `${height}px`);
+      }
+      // (the space it was in is on its way out already, and the tab with it)
+      copy.style.setProperty("left", `${Math.round(row.left - slideLeft(tab) + row.width / 2)}px`, "important");
+      copy.style.setProperty("top", `${Math.round(row.top + row.height / 2)}px`, "important");
+      return copy;
+    };
+    // (the rows measured again where they are now, the pointer keeping its hold)
+    const remeasure = () => {
+      const strip = document.getElementById("tabbrowser-tabs");
+      const was = drag.origin;
+      strip?.setAttribute("zia-measuring", "true");
+      clearMoved();
+      drag.moving.getBoundingClientRect();
+      drag.rows = measureRows(drag.folder ? null : drag.tab);
+      drag.origin = layoutTop(drag.moving).top;
+      drag.index = drag.rows.find((row) => row.node === drag.moving || drag.moving.contains(row.node))?.index ?? drag.index;
+      drag.shifted = new Set();
+      drag.sepTop = currentSeparator()?.getBoundingClientRect().top ?? null;
+      drag.sepDelta = 0;
+      drag.sepShownY = 0;
+      drag.newTabTop = null;
+      drag.newTabShift = 0;
+      strip?.removeAttribute("zia-measuring");
+      drag.clientY += drag.origin - was;
+      lastDy -= drag.origin - was;
+      apply(lastDy);
+    };
+    const holdSteady = (copy) => {
+      const mine = drag;
+      const { moving } = drag;
+      const until = performance.now() + STEADY_MS;
+      let held = copy;
+      const putDown = () => {
+        held?.remove();
+        held = null;
+        moving.removeAttribute("zia-in-hand");
+      };
+      if (held) {
+        mine.copy = held;
+        root.appendChild(held);
+        moving.setAttribute("zia-in-hand", "true");
+      }
+      mine.sliding = () => {
+        putDown();
+        mine.sliding = null;
+      };
+      const step = () => {
+        if (drag !== mine || !mine.sliding || !moving.isConnected) {
+          putDown();
+          return;
+        }
+        if (mine.away || mine.essentials || mine.splitEssential) {
+          putDown();
+        } else {
+          let row = moving.getBoundingClientRect();
+          const shown = parseFloat(moving.style.getPropertyValue("--zia-drag-y")) || 0;
+          if (Math.abs(row.top - shown - mine.origin) > 1) {
+            remeasure();
+            row = moving.getBoundingClientRect();
+          }
+          if (Math.abs(slideLeft()) < 0.5) {
+            putDown();
+          }
+          held?.style.setProperty("top", `${Math.round(row.top + row.height / 2)}px`, "important");
+        }
+        if (performance.now() < until) {
+          requestAnimationFrame(step);
+        } else {
+          mine.sliding();
+        }
+      };
+      requestAnimationFrame(step);
+    };
+
+    // What's dragged goes with the drag: moved into the space now showing, and dragged on there
+    // as before, under the pointer, its gap opening where it'll land. (A folder, a tab in one or
+    // several tabs used to be handed to Zen: nothing showed where they'd go, and a folder let go
+    // among the tabs was left in the space it came from but marked as the other's, in neither.)
     const followIntoSpace = (event) => {
-      const { tab, folder, companions } = drag;
-      const space = window.gZenWorkspaces?.activeWorkspace;
-      const group = tab?.group;
-      if (folder || companions || !tab?.isConnected || (group && !group.hasAttribute?.("split-view-group")) || !space) {
+      const spaces = window.gZenWorkspaces;
+      const space = spaces?.activeWorkspace;
+      const { tab, folder, split, moving, party, space: from } = drag;
+      if (!space || drag.group || !moving?.isConnected || !tab?.isConnected) {
         releaseToZen(event);
         return;
       }
-      const { lastSelectedWorkspaceTabs: open } = window.gZenWorkspaces;
-      crossed ??= { tab, space: drag.space, next: (drag.split || tab).nextElementSibling, open: open?.[drag.space] };
-      hideThumb(true);
-      clearMoved();
-      easeOutWidth(drag.split || tab);
-      makeRoom(null);
-      dropProxy();
-      drag = null;
-      pending = null;
+      const tabs = folder ? [...folder.tabs] : party || (split ? [...split.tabs] : [tab]);
+      const nodes = folder ? [folder] : [...new Set(tabs.map(nodeToMove))];
+      crossed ??= {
+        tab,
+        space: from,
+        open: spaces.lastSelectedWorkspaceTabs?.[from],
+        places: nodes.map((node) => ({ node, parent: node.parentNode, next: node.nextSibling })),
+      };
+      // (held by the same spot of it, if that was on it)
+      const grip = Math.min(Math.max(drag.clientY - drag.origin, 4), drag.height - 4);
+      const copy = folder || split || drag.away || drag.essentials ? null : copyInHand(tab);
+      // (the rows it leaves close up at once: easing back, they slid out one on another)
+      const strip = document.getElementById("tabbrowser-tabs");
+      strip?.setAttribute("zia-measuring", "true");
+      letRowsGo();
       try {
-        window.gZenWorkspaces.moveTabsToWorkspace([tab], space);
+        // (first: Zen forgets which tab was open there as it goes)
+        leaveOpenTab(from, tabs);
+        if (folder) {
+          folderToSpace(folder, space);
+        } else {
+          spaces.moveTabsToWorkspace([...tabs], space);
+        }
       } catch (err) {
+        strip?.removeAttribute("zia-measuring");
         noteError("tab dragging: follow into space", err);
+        stack?.drop();
+        stack = null;
         document.documentElement.removeAttribute("zia-dragging-tab");
         return;
       }
-      begin(tab, event);
-      if (drag) {
-        // (measured from the tab's new place, at the end of the list: under the pointer now)
-        const box = (drag.moving || tab).getBoundingClientRect();
-        drag.clientY = box.top + box.height / 2;
-        drag.screenY = 0;
+      // (laid out in its new place, as what follows is measured without asking for that)
+      moving.getBoundingClientRect();
+      strip?.removeAttribute("zia-measuring");
+      begin(folder || tab, event, party);
+      if (!drag) {
+        return;
       }
+      drag.clientY = drag.origin + grip;
+      drag.screenY = 0;
+      drag.foldedFrom = null;
+      holdSteady(copy);
+      if (drag.bgBox) {
+        drag.bgBox = settledBox(drag.bgBox);
+      }
+      onOver(event);
     };
     window.addEventListener(
       "dragover",
@@ -18010,37 +18260,71 @@
     );
 
     // Let go in another space, the tab's opened there, as Zen does (it isn't in the space's own
-    // record, so that showed an empty page). Esc takes it back where it came from.
+    // record, so that showed an empty page). Esc takes it back where it came from, whatever it
+    // was: a folder, or several tabs, each to its own place.
     const endCrossing = (event) => {
-      const { tab, space, next, open } = crossed || {};
+      const { tab, space, open, places } = crossed || {};
       crossed = null;
       if (!tab?.isConnected) {
         return;
       }
       const spaces = window.gZenWorkspaces;
-      if (isRealDrop) {
+      if (event.dataTransfer?.mozUserCancelled && !isRealDrop) {
+        setTimeout(() => {
+          try {
+            // (from the last: each goes before the one that followed it)
+            for (const { node, parent, next } of [...places].reverse()) {
+              if (!node.isConnected) {
+                continue;
+              }
+              if (node.isZenFolder) {
+                folderToSpace(node, space);
+              } else {
+                spaces.moveTabsToWorkspace(gBrowser.isTab(node) ? [node] : [node.tabs[0]], space);
+              }
+              if (parent?.isConnected && next !== node && (!next || next.parentNode === parent)) {
+                gBrowser.zenHandleTabMove(node, () => parent.insertBefore(node, next));
+              }
+            }
+            gBrowser.tabContainer._invalidateCachedTabs();
+            if (open?.isConnected) {
+              spaces.lastSelectedWorkspaceTabs[space] = open;
+            }
+          } catch (err) {
+            noteError("tab dragging: back from another space", err);
+          }
+          spaces.changeWorkspaceWithID(space);
+        }, 0);
+      } else if (isRealDrop && gBrowser.isTab(tab)) {
         setTimeout(() => {
           if (tab.isConnected && !tab.closing) {
             gBrowser.selectedTab = tab;
           }
         }, 0);
-      } else if (event.dataTransfer?.mozUserCancelled) {
-        setTimeout(() => {
-          spaces.moveTabsToWorkspace([tab], space);
-          const node = nodeToMove(tab);
-          if (next?.isConnected && next.parentElement === node.parentElement) {
-            gBrowser.zenHandleTabMove(tab, () => next.before(node));
-          }
-          if (open?.isConnected) {
-            spaces.lastSelectedWorkspaceTabs[space] = open;
-          }
-          spaces.changeWorkspaceWithID(space);
-        }, 0);
       }
     };
+    window.addEventListener("dragend", (event) => {
+      if (isRealDrop || !drag || drag.group || event.dataTransfer?.mozUserCancelled || !letGoBelow(event)) {
+        return;
+      }
+      // (anything but "none", and Firefox leaves it in this window)
+      event.dataTransfer.dropEffect = "move";
+      if (drag.space !== window.gZenWorkspaces?.activeWorkspace) {
+        followIntoSpace(event);
+      }
+      if (drag && dropOnSpaceIcon(event, drag)) {
+        crossed = null;
+        drag.away = true;
+      } else if (drag?.target) {
+        const { tab, folder, target, party } = drag;
+        setTimeout(() => (folder ? finishFolderDrop(folder, target) : finishDrop(tab, target, party)), 0);
+      }
+      isRealDrop = true;
+    }, true);
     window.addEventListener("dragend", endCrossing, true);
 
     const settle = () => {
+      drag?.sliding?.();
       const droppedTab = drag?.tab || essentialDropped || null;
       // (let go away from the sidebar, in a split or a window of its own, it goes from there)
       const flying = drag?.away ? null : stack;
@@ -18321,21 +18605,28 @@
   // way to another opened first, and between two nothing happened. Here the nearest icon takes
   // the tab and lights up: let go and it's moved there, wait a moment and that space opens with
   // the tab still in hand, to be put where it's wanted.
-  const SPACE_HOLD_MS = 450;
+  const SPACE_HOLD_MS = 300;
+  const SPACE_BELOW = 70; // let go this far under the window still counts as on the icons
 
-  function spaceIconNear(point) {
+  // (`lit`: the one lit now, which keeps the tab till another is clearly nearer, or a hand that
+  // wavers between two never held either)
+
+  function spaceIconNear(point, lit = null) {
     const strip = document.querySelector("zen-workspace-icons");
     const box = strip && !strip.hasAttribute("dont-show") ? boundsOf(strip) : null;
     if (!box?.width || !box.height) {
       return null;
     }
-    // (in a row, or one above another when the sidebar's only icons; a row's reach goes down to
-    // the window's edge)
+    // (in a row, or one above another when the sidebar's only icons; a row reaches right across
+    // the sidebar, and down past the window's edge)
     const upright = root.getAttribute("zen-sidebar-expanded") !== "true";
-    const reach = upright ? { x: 12, top: 4, bottom: 4 } : { x: 12, top: 8, bottom: Math.max(8, window.innerHeight - box.bottom) };
+    const sidebar = upright ? box : boundsOf(document.getElementById("navigator-toolbox"));
+    const aside = upright ? 12 : 0;
+    const above = (upright ? 4 : 8) + (lit ? 12 : 0);
+    const bottom = upright ? box.bottom + 4 : Math.max(box.bottom, window.innerHeight) + SPACE_BELOW;
     if (
-      point.x < box.left - reach.x || point.x > box.right + reach.x ||
-      point.y < box.top - reach.top || point.y > box.bottom + reach.bottom
+      point.x < Math.min(box.left, sidebar.left) - aside || point.x > Math.max(box.right, sidebar.right) + aside ||
+      point.y < box.top - above || point.y > bottom
     ) {
       return null;
     }
@@ -18343,7 +18634,8 @@
     let least = Infinity;
     for (const icon of strip.querySelectorAll("toolbarbutton[zen-workspace-id]")) {
       const own = boundsOf(icon);
-      const away = upright ? Math.abs(point.y - own.top - own.height / 2) : Math.abs(point.x - own.left - own.width / 2);
+      const away =
+        (upright ? Math.abs(point.y - own.top - own.height / 2) : Math.abs(point.x - own.left - own.width / 2)) - (icon === lit ? 8 : 0);
       if (own.width && away < least) {
         least = away;
         nearest = icon;
@@ -18351,6 +18643,15 @@
     }
     return nearest;
   }
+
+  // (a drag's end says where it was on the screen, not always where in the window)
+  const screenPointOf = (event) => ({ x: event.screenX - window.mozInnerScreenX, y: event.screenY - window.mozInnerScreenY });
+  // Let go under the window, just below the spaces' icons: Firefox took it for a tab torn off,
+  // into a window of its own.
+  const letGoBelow = (event) => {
+    const point = screenPointOf(event);
+    return root.getAttribute("zen-sidebar-expanded") === "true" && point.y >= window.innerHeight - 1 && !!spaceIconNear(point);
+  };
 
   // What's being dragged, if it can go to another space: a tab, a split or a folder of this
   // window's. (An essential is in every space of its container, and a tab group stays put.)
@@ -18363,33 +18664,68 @@
     if (item?.ownerDocument !== document) {
       return null;
     }
+    // (a split comes as its group's own label, which doesn't show)
     if (gBrowser.isTabGroupLabel?.(item)) {
-      return item.group?.isZenFolder ? item : null;
+      const { group } = item;
+      return group?.isZenFolder || (group?.hasAttribute("split-view-group") && !group.hasAttribute("zen-essential")) ? item : null;
     }
     return item.hasAttribute("zen-essential") || item.group?.hasAttribute?.("zen-essential") ? null : item;
   }
 
+  // The tab open before the press that began a drag: that opens the tab it's on, so the space a
+  // tab was taken out of had none open, and came up empty the next time. It goes back to this one.
+  let openBeforePress = null;
+  function leaveOpenTab(space, gone) {
+    const open = window.gZenWorkspaces.lastSelectedWorkspaceTabs;
+    if (!gone.includes(open[space])) {
+      return;
+    }
+    const before = openBeforePress;
+    const stays =
+      before?.isConnected && !before.closing && !gone.includes(before) &&
+      (before.hasAttribute("zen-essential") || before.getAttribute("zen-workspace-id") === space);
+    if (stays) {
+      open[space] = before;
+    } else {
+      delete open[space];
+    }
+  }
+
+  // A folder moved into another space, at the top of its pinned tabs as a tab is. (Zen's own way
+  // opens that space too, and moves the folder again once it has.)
+  function folderToSpace(folder, id) {
+    const pinned = window.gZenWorkspaces.workspaceElement(id)?.pinnedTabsContainer;
+    if (!pinned) {
+      return;
+    }
+    window.gZenFolders.changeFolderToSpace(folder, id, { hasDndSwitch: true });
+    gBrowser.zenHandleTabMove(folder, () => pinned.insertBefore(folder, pinned.firstChild));
+    gBrowser.tabContainer._invalidateCachedTabs();
+  }
+
   // Dropped on another space's icon: moved there, and that space opened on it. True if it was.
-  function dropOnSpaceIcon(event, { tab, folder }) {
+  function dropOnSpaceIcon(event, { tab, folder, split, party, space }) {
     const spaces = window.gZenWorkspaces;
-    const id = draggedToSpace(event) && spaceIconNear({ x: event.clientX, y: event.clientY })?.getAttribute("zen-workspace-id");
+    const lit = document.querySelector("zen-workspace-icons [zia-drop-space]");
+    const id = draggedToSpace(event) && spaceIconNear(screenPointOf(event), lit)?.getAttribute("zen-workspace-id");
     if (!id || id === spaces.activeWorkspace) {
       return false;
     }
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = "move";
-    const tabs = tab?.multiselected ? gBrowser.selectedTabs.filter((each) => !each.hasAttribute("zen-essential")) : [tab];
+    const tabs = folder ? [...folder.tabs] : party || (split ? [...split.tabs] : [tab]);
     setTimeout(() => {
       try {
         if (folder) {
-          window.gZenFolders.changeFolderToSpace(folder, id);
-          return;
+          folderToSpace(folder, id);
+        } else {
+          spaces.moveTabsToWorkspace([...tabs], id);
+          spaces.lastSelectedWorkspaceTabs[id] = tab;
         }
-        spaces.moveTabsToWorkspace([...tabs], id);
-        spaces.lastSelectedWorkspaceTabs[id] = tab;
         spaces.changeWorkspaceWithID(id).then(() => {
-          if (tab.isConnected && spaces.activeWorkspace === id) {
+          leaveOpenTab(space, tabs);
+          if (!folder && tab.isConnected && spaces.activeWorkspace === id) {
             gBrowser.selectedTab = tab;
           }
         });
@@ -18435,6 +18771,9 @@
       }
     };
 
+    window.addEventListener("mousedown", () => {
+      openBeforePress = gBrowser.selectedTab;
+    }, true);
     window.addEventListener("dragstart", () => {
       space = null;
     }, true);
@@ -18444,7 +18783,7 @@
       }
       const point = { x: event.clientX, y: event.clientY };
       oneSpaceAtTheEdge(point);
-      const icon = spaceIconNear(point);
+      const icon = spaceIconNear(point, target);
       if (!icon) {
         leave();
         return;
@@ -18466,7 +18805,15 @@
       }
     }, true);
     window.addEventListener("dragleave", (event) => {
-      if (!event.relatedTarget) {
+      // (out under the icons, it's still held over the one that's lit)
+      if (!event.relatedTarget && !(target && letGoBelow(event))) {
+        leave();
+      }
+    }, true);
+    // (taken right away from the window, through there: no longer held. Only the tab itself
+    // hears of it by then.)
+    window.addEventListener("drag", (event) => {
+      if (target && (event.screenX || event.screenY) && !spaceIconNear(screenPointOf(event), target)) {
         leave();
       }
     }, true);
@@ -21697,7 +22044,6 @@
     "#zia-settings .zia-set-card",
     ".zen-glance-sidebar-container",
     "#zia-color-pick .zia-color-pick-bar",
-    ".zia-split-zone",
     ":is(#window-modal-dialog, .content-prompt-dialog) .dialogBox",
     "#zia-tab-card",
     "#zia-folder-card",

@@ -862,12 +862,13 @@
   sliver.addEventListener("pointerup", endDrag);
   sliver.addEventListener("pointercancel", endDrag);
 
-  // Two fingers on a trackpad move the window, as in Arc and Dia: it goes with them, no
-  // click needed, and floats on a little as they lift. They drag it as the pointer does the
+  // Two fingers on a trackpad move the window, as in Arc and Dia: it goes with them, and
+  // further than they do, no click needed, and floats on a little as they lift. They drag it as the pointer does the
   // strip, so all of that holds: taken far enough past a side, or flicked at one, it tucks, and
   // tucked it comes out or goes along the side. A mouse's wheel, which counts in lines, does
   // nothing.
   const TWO_FINGER_PREF = "zia.pip.two-finger-drag";
+  const WHEEL_GAIN = 1.75; // px moved for each the fingers scroll (at 1, a screen took several swipes)
   const WHEEL_END_MS = 200; // this long without a scroll, it's over
   const WHEEL_HELD_MS = 700; // or this long, with the fingers known to be resting there
   const WHEEL_SLACK = 12; // a brush over the strip doesn't pull it out
@@ -1180,7 +1181,7 @@
       if (wheelSpent) {
         return;
       }
-      const way = !mac || mac.natural ? -1 : 1;
+      const way = (!mac || mac.natural ? -1 : 1) * WHEEL_GAIN;
       wheelAt.screenX += way * event.deltaX;
       wheelAt.screenY += way * event.deltaY;
       if (dragMode === "free") {

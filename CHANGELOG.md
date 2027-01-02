@@ -97,6 +97,10 @@ Every release of Zia, newest first. The format follows
   as easels and a chat in a tab do: its gradient and grain, a little lighter in light mode and a little darker
   in dark. Its buttons are round, and Firefox's "New" notes are gone from it. Its sidebar is flat
   against the edge rather than a card, and narrower; "Manage" shows along its foot once a page is ticked.
+- Picture-in-picture goes further for the same two-finger drag, so it takes one swipe to cross the screen, not several.
+- Dragging a tab onto the page to split it, the cards come up once you're nearly a third of the way across. They used to
+  come up as soon as the tab left the sidebar.
+- Dragging the tab you're on onto the page no longer offers a split. It put the tab beside a new, empty one.
 - Picture-in-picture floats on a little as you let go of it with two fingers, rather than stopping dead.
   Swipe again to catch it, or rest your fingers before lifting them to leave it right there.
   With your system's reduced motion on, it stops as before.
@@ -117,7 +121,7 @@ Every release of Zia, newest first. The format follows
   them: the +, / and @ menus, the tab and link picker, the model menu and the one with your chat history.
 - With Glass on, glass bends what's behind it at its edges, as Apple's does, and it's frosted little by little from there
   to the middle. That's the address bar's list, the AI sidebar's message box and menus, Zia Settings, messages, the find
-  bar, tab and folder cards, the compact sidebar, notes in the corner, split cards and an easel's tools. Where Firefox
+  bar, tab and folder cards, the compact sidebar, notes in the corner and an easel's tools. Where Firefox
   draws without the graphics card it stays plain frosted glass, and so does the glass of a tab you drag.
 - AI sidebar and chats in a tab: while web search is on, the web button's globe is the dotted one a loading tab
   has, turning, in place of the word "Web" and the line above the message box. The same dots show beside
@@ -163,7 +167,17 @@ Every release of Zia, newest first. The format follows
 - Change Icon's menu and the hover card's Copy Link are capitalised as the items beside them are.
 - Dropping a tab near the sidebar's edge no longer sends you on to another space half a second later, without the tab.
   Held there, it goes on one space rather than through them all, and not at all if that's where you picked it up.
-- A tab dragged below the last one stays in view at the foot of the list. It vanished there.
+- A tab dragged below the last one stays under the pointer, down to the spaces' icons. It vanished there, or with only a
+  few tabs open stopped at the last of them.
+- Dragging tabs to another space:
+  - Let go just below the window, under the spaces' icons, a tab goes to that space. It was torn off into a new window.
+  - Waiting over a space's icon opens it sooner, anywhere along the foot of the sidebar, and a hand that isn't quite still
+    no longer starts the wait again.
+  - What you drag stays in your hand as the space opens, and lands where its gap is: folders, tabs in folders, splits
+    and several tabs too. A folder let go among the tabs could go missing from both spaces.
+  - Esc puts everything back exactly where it was, and takes you back to that space.
+  - The space a tab was taken from opens on the tab you had open there, not an empty page.
+- The cards you drop a tab on to split move smoothly. With Glass on they ran at a few frames a second.
 - A tab dropped in another space opens there, instead of leaving an empty page.
 - Folders with an icon of their own show it again. In newer versions of Zen it was black, or missing.
 - The sidebar's player: the progress round the picture shows for sites with a black icon, and in light mode so does the
