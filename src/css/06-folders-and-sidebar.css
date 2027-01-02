@@ -491,10 +491,49 @@
     opacity: 0.6;
   }
 
+  /* (its words wait till it has opened wide enough for all of them: Zen's came in as it opened, cut off) */
+  & .zen-workspace-scroll-to-tab-label {
+    opacity: 0 !important;
+    transition: opacity 0.07s ease;
+  }
+
+  &[expanded] .zen-workspace-scroll-to-tab-label {
+    opacity: 1 !important;
+    transition: opacity 0.14s ease 0.15s;
+  }
+
   /* (the open tab isn't lost while it's in your hand, or once it's an essential) */
   &[zia-away],
   :root[zia-dragging-tab] & {
     visibility: hidden !important;
+  }
+}
+
+/* With Glass on (zia.glass), it's a bead of glass: round ends, the glass's rim, and the tabs that
+   pass under it bent at its edges (28ma-glass-lens) */
+@media -moz-pref("zia.glass") {
+  :root:not(#zia-none) .zen-workspace-scroll-to-tab {
+    --zia-scroll-glass: rgba(255, 255, 255, 0.1);
+    --zia-scroll-glass-hover: rgba(255, 255, 255, 0.17);
+    background: var(--zia-scroll-glass) !important;
+    backdrop-filter: var(--zia-lens, blur(9px) saturate(1.6)) !important;
+    border-radius: 99px !important;
+    padding-inline: 11px !important;
+    box-shadow: var(--zia-glass-edge), 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+
+    &:hover:not(:active) {
+      background-color: var(--zia-scroll-glass-hover) !important;
+    }
+
+    & .zen-workspace-scroll-to-tab-arrow {
+      opacity: 0.8;
+    }
+  }
+
+  :root[zia-light]:not(#zia-none) .zen-workspace-scroll-to-tab {
+    --zia-scroll-glass: rgba(255, 255, 255, 0.45);
+    --zia-scroll-glass-hover: rgba(255, 255, 255, 0.65);
+    box-shadow: var(--zia-glass-edge), 0 4px 14px rgba(0, 0, 0, 0.12) !important;
   }
 }
 

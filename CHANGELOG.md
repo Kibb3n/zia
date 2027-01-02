@@ -123,6 +123,8 @@ Every release of Zia, newest first. The format follows
   in the corner and in messages have the glass's rim. "Glass edges" in Settings is now "Glass".
 - With Glass on, a tab you drag is glass as well: the tabs it passes over are blurred behind it, where their
   names ran into its own. The same goes for a split's tabs.
+- With Glass on, the button that takes you back to the open tab, once it's scrolled out of sight, is glass: round ends,
+  the glass's rim, the tabs under it bent at its edges, and a light where you press it.
 - With Glass on, the menus in the AI sidebar and in a chat in a tab are glass too, with the chat blurred behind
   them: the +, / and @ menus, the tab and link picker, the model menu and the one with your chat history.
 - With Glass on, glass bends what's behind it at its edges, as Apple's does, and it's frosted little by little from there
@@ -147,6 +149,7 @@ Every release of Zia, newest first. The format follows
 
 - With "Site-tinted glow" on, the glow round the open tab was cut off flat along its top when it was the first in the
   list. The first tab goes without it, as it does with the plain glow.
+- "Scroll to tab", on the button that takes you back to the open tab, isn't cut off as the button opens.
 - With the address bar in the sidebar and Glass on, the list's corners open smoothly when you click the bar. They jumped
   from small to large, and the glass's edge was missing from three of them until the end.
 - With Glass on, the messages that wait for an answer (like Zen's before it quits) have their edge and shadow again.

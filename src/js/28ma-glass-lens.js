@@ -21,6 +21,7 @@
     "#zia-tab-card",
     "#zia-folder-card",
     "#zia-swipe",
+    ".zen-workspace-scroll-to-tab",
     "#zen-toast-container .zen-toast",
     ".pointerlockfswarning",
     "#urlbar > .urlbar-background",
