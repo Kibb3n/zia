@@ -17,6 +17,9 @@ Every release of Zia, newest first. The format follows
   can scroll away with it. It's all in a panel of Zia's beside the page: shuffle for a new look, and hold the eye to see the
   site as it was. Zen's tint, fonts, size, zap and code are in there too, and boosts you already have still work. "Better
   boosts" in Settings turns it off, which brings back Zen's boosts.
+- The site panel's boosts button opens the boost a site already has. It made another one each time. "New Boost", in the boost
+  panel's menu and the address bar, still makes one. And you can delete a boost without opening it: each in the site
+  panel's list has a bin as you hover it, with an Undo for as long as the panel's open.
 - The buttons under the address bar's list have keys: ⌃⌘ and a letter on a Mac (⌃⌘R reopens what you closed last), Alt
   and a letter on Windows and Linux. They're on the buttons when there's room, and in their tips. When there isn't,
   hold ⌃⌘ (Alt) and each icon turns into its letter. ⌃⌘⏎ (Ctrl+Alt+Enter) starts a chat with nothing typed, too.

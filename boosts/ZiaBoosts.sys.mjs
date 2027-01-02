@@ -202,6 +202,44 @@ class Boosts {
     this.#extra.delete(browser);
   }
 
+  // The one to edit on a site that has some: what's on, or else the last made
+  toEdit(domain) {
+    const made = (lazy.gZenBoostsManager.loadBoostsFromStore(domain) ?? []).filter((one) => one.boostEntry.boostData.changeWasMade);
+    const active = lazy.gZenBoostsManager.getActiveBoostId(domain);
+    return made.find((one) => one.id === active) ?? made.at(-1) ?? null;
+  }
+
+  // Deletes a boost; what's handed back puts it where it was, and on again if it was on
+  remove(domain, id) {
+    const manager = lazy.gZenBoostsManager;
+    if (!manager.registeredDomains.get(domain)?.boostEntries.has(id)) {
+      return null;
+    }
+    // (one that's open in a panel is closed first, which saves it)
+    Services.obs.notifyObservers(null, "zen-boosts-kill-editor");
+    const { boostEntries, activeBoostId } = manager.registeredDomains.get(domain);
+    const order = [...boostEntries.keys()];
+    const boost = { id, domain, boostEntry: boostEntries.get(id) };
+    manager.deleteBoost(boost);
+    return () => {
+      // (the site's own entry went with its last boost: Zen makes another with a new one)
+      const fresh = manager.createNewBoost(domain);
+      const entry = manager.registeredDomains.get(domain);
+      entry.boostEntries.delete(fresh.id);
+      entry.boostEntries.set(id, boost.boostEntry);
+      const place = (one) => (order.includes(one) ? order.indexOf(one) : order.length);
+      const sorted = [...entry.boostEntries].sort(([a], [b]) => place(a) - place(b));
+      entry.boostEntries.clear();
+      for (const [key, value] of sorted) {
+        entry.boostEntries.set(key, value);
+      }
+      if (activeBoostId === id && !entry.activeBoostId) {
+        manager.makeBoostActiveForDomain(domain, id);
+      }
+      manager.saveBoostToStore(boost);
+    };
+  }
+
   hold(domain, held) {
     this.#held[held ? "add" : "delete"](domain);
     this.refresh();

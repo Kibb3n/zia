@@ -650,3 +650,52 @@
     }
   }
 }
+
+/* The site panel's boosts: a bin by each, before Zen's way in to edit it, and an Undo in the
+   row's place once it's been pressed */
+.zia-boost-bin {
+  list-style-image: url("chrome://sine/content/zia/icons/ui/trash.svg") !important;
+  margin-inline-end: -4px !important;
+}
+
+.permission-popup-boost-item[zia-deleted] {
+  &:hover {
+    background-color: transparent !important;
+  }
+
+  & > :not(.zia-boost-gone) {
+    display: none !important;
+  }
+}
+
+.zia-boost-gone {
+  min-width: 0;
+  min-height: 34px;
+  padding-inline: 5px;
+
+  & label {
+    min-width: 0;
+    margin: 0;
+    opacity: 0.6;
+  }
+
+  & button {
+    appearance: none;
+    flex: none;
+    min-width: 0;
+    min-height: 0;
+    height: 26px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--zia-pill);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 17%, transparent);
+    }
+  }
+}

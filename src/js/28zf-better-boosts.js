@@ -4,7 +4,7 @@
   // is kept, and what opens this, is in boosts/ZiaBoosts.sys.mjs. Fonts, tint, zap, size and
   // code are Zen's, set here.
   const BETTER_BOOSTS_PREF = "zia.boosts.better";
-  const boostsShared = () => ChromeUtils.importESModule("chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=1").ZiaBoosts;
+  const boostsShared = () => ChromeUtils.importESModule("chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=2").ZiaBoosts;
   const BOOST_ICONS = {
     close: "M6 6l12 12M18 6L6 18",
     eye: "M2 12s3.5-7 10-7s10 7 10 7s-3.5 7-10 7s-10-7-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
@@ -34,6 +34,144 @@
       return boostPanel;
     };
     watchPrefs(BETTER_BOOSTS_PREF, () => boostsShared().on || boostPanel?.close());
+    safely("better boosts: site panel", betterBoostRows);
+  }
+
+  // The site panel's boosts. Its button made another boost each time it was pressed: on a site
+  // that has one it opens that (a new one's in the panel's menu, and the address bar's "New
+  // Boost"). And each in the list has a bin beside Zen's way in to edit it, with an Undo in its
+  // place for as long as the panel's open.
+  function betterBoostRows() {
+    const list = document.getElementById("zen-site-data-boost-list");
+    const button = document.getElementById("zen-site-data-header-boost");
+    if (!list || !button) {
+      return;
+    }
+    const shared = boostsShared();
+    const site = () => {
+      try {
+        return gBrowser.currentURI.host;
+      } catch (err) {
+        return "";
+      }
+    };
+    const existing = () => (!switchedOff && shared.on && site() ? shared.toEdit(site()) : null);
+    button.addEventListener(
+      "command",
+      (event) => {
+        const boost = existing();
+        if (boost) {
+          event.stopImmediatePropagation();
+          shared.manager.openBoostWindow(window, boost, gBrowser.currentURI);
+        }
+      },
+      true
+    );
+    // the rows of those deleted since the panel opened, each by where it was in the list
+    const gones = new Map();
+    const panel = button.closest("panel");
+    panel?.addEventListener("popupshowing", (event) => {
+      if (event.target === panel) {
+        button.setAttribute("tooltiptext", existing() ? "Edit Boost" : "Create a Boost");
+      }
+    });
+    panel?.addEventListener("popuphidden", (event) => {
+      if (event.target === panel) {
+        gones.clear();
+      }
+    });
+
+    const addBin = (row) => {
+      const edit = row.querySelector(".zen-permission-popup-boost-editor-button");
+      const id = row.getAttribute("data-boost-id");
+      if (!edit || !id || row.querySelector(".zia-boost-bin") || switchedOff || !shared.on) {
+        return;
+      }
+      edit.setAttribute("tooltiptext", "Edit Boost");
+      const bin = document.createXULElement("toolbarbutton");
+      bin.className = "zen-permission-popup-boost-editor-button zia-boost-bin";
+      bin.setAttribute("closemenu", "none");
+      bin.setAttribute("tooltiptext", "Delete Boost");
+      bin.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (event.button === 0) {
+          binBoost(row, id);
+        }
+      });
+      edit.before(bin);
+      // (a click on a row switches its boost on or off: there's none to switch once it's deleted)
+      row.addEventListener(
+        "click",
+        (event) => {
+          if (row.hasAttribute("zia-deleted") && !event.target.closest("button")) {
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    };
+    const showState = (row, on) => {
+      row.setAttribute("state", on ? "enabled" : "disabled");
+      const words = row.querySelector(".zen-permission-popup-boost-state-label");
+      document.l10n.formatValue(`zen-site-data-protections-${on ? "enabled" : "disabled"}`).then((text) => {
+        if (words && text) {
+          words.textContent = text;
+        }
+      });
+    };
+    const binBoost = (row, id) => {
+      const domain = site();
+      const browser = gBrowser.selectedBrowser;
+      const size = shared.manager.getActiveBoostId(domain) === id
+        ? Number(shared.manager.registeredDomains.get(domain)?.boostEntries.get(id)?.boostData.sizeOverride) || 1 : 1;
+      const putBack = shared.remove(domain, id);
+      if (!putBack) {
+        return;
+      }
+      if (size !== 1) {
+        shared.manager.updateBoostSizeOverride(browser, 1, true);
+      }
+      const gone = document.createXULElement("hbox");
+      gone.className = "zia-boost-gone";
+      gone.setAttribute("align", "center");
+      gone.setAttribute("flex", "1");
+      const words = document.createXULElement("label");
+      words.setAttribute("flex", "1");
+      words.setAttribute("crop", "end");
+      words.setAttribute("value", `${row.querySelector(".permission-popup-boost-label")?.textContent || "Boost"} deleted`);
+      const undo = document.createElementNS(XHTML_NS, "button");
+      undo.textContent = "Undo";
+      gone.append(words, undo);
+      undo.addEventListener("click", (event) => {
+        event.stopPropagation();
+        putBack();
+        const on = shared.manager.getActiveBoostId(domain) === id;
+        if (on && size !== 1) {
+          shared.manager.updateBoostSizeOverride(browser, size, true);
+        }
+        gones.delete(row);
+        row.removeAttribute("zia-deleted");
+        gone.remove();
+        showState(row, on);
+      });
+      gones.set(row, [...list.children].indexOf(row));
+      row.append(gone);
+      row.setAttribute("zia-deleted", "true");
+    };
+    const addBins = () => {
+      // (Zen draws the list again as one's switched on or off, without those deleted)
+      for (const [row, place] of [...gones].sort((a, b) => a[1] - b[1])) {
+        if (!row.isConnected) {
+          list.insertBefore(row, list.children[place] ?? null);
+          list.closest(".zen-site-data-section").hidden = false;
+        }
+      }
+      for (const row of list.querySelectorAll(".permission-popup-boost-item")) {
+        addBin(row);
+      }
+    };
+    new MutationObserver(addBins).observe(list, { childList: true });
+    addBins();
   }
 
   // hue (0-360), saturation and value (0-1), as the picker's square has them
