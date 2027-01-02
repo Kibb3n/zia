@@ -16,6 +16,8 @@
       // so it shines too; another lights its own hover tile, as the sliding
       // one's still behind the old section until the press is let go)
       ["zen-library .zen-library-tab", (hit) => (hit.hasAttribute("active") ? hit.parentNode.querySelector(":scope > .zia-library-rail") : hit), (owner, hit) => hit],
+      // (New, Filter and Clear, beside the Library's search)
+      ["zen-library .zen-library-filter-button", (hit) => hit, (owner) => owner],
       // (the AI sidebar's send button, in a chat in a tab too)
       [":is(#zia-ai-dock, .zia-ai-full) .zia-ai-send:not([disabled])", (hit) => hit, (owner) => owner],
     ];

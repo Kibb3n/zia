@@ -10467,8 +10467,7 @@ zen-folder .tab-reset-button {
     }
 
     /* the buttons beside the search (New, Filter, Clear): only an icon each, so plain icon
-       buttons, as at the top of the sidebar. As glass tiles they stood out more than the field
-       they belong to */
+       buttons, as at the top of the sidebar (with Glass on, glass: below) */
     & .zen-library-filter-button {
       position: relative;
       height: 34px !important;
@@ -10491,6 +10490,19 @@ zen-folder .tab-reset-button {
 
       &:active img {
         scale: 0.9;
+      }
+
+      @media -moz-pref("zia.glass") {
+        box-shadow: var(--zia-glass-edge) !important;
+        background-color: var(--zia-lib-tile) !important;
+
+        & img {
+          opacity: 0.85 !important;
+        }
+
+        &:hover {
+          background-color: var(--zia-lib-tile-hover) !important;
+        }
       }
     }
 
@@ -11068,6 +11080,16 @@ zen-folder .tab-reset-button {
     -moz-context-properties: fill, fill-opacity;
     fill: currentColor;
     fill-opacity: 0.8;
+  }
+
+  /* (its icon is its background, so the light where it's pressed goes under that,
+     27-liquid-glass.css) */
+  zen-library .zia-library-clear[zia-glass-press] {
+    background-image:
+      url("chrome://sine/content/zia/icons/ui/eraser.svg"),
+      radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;
+    background-position: center, 0 0 !important;
+    background-size: 16px, 100% 100% !important;
   }
 
   /* no Donate in the Library's footer, as Zia drops Zen's donate button
@@ -12286,9 +12308,10 @@ button[part~="dialog-button"][default]::after {
 /* (in compact mode it's one of Zen's toasts instead, with an Undo: 25d-toasts) */
 /* Zia's glass, as macOS 27's: its edge on essentials, the open tab, the address bar in the sidebar,
    the hover cards, the split cards, the address pop-up, the sidebar flying out in compact mode, the
-   Library's chosen section and the AI sidebar's message box and menus (each in its own part, with
-   var(--zia-glass-edge)); and a light where they're pressed (zia.uc.js). Only what's raised has it:
-   the other tabs, and buttons that are only an icon, are flat.
+   Library's chosen section and the buttons beside its search, and the AI sidebar's message box and
+   menus (each in its own part, with var(--zia-glass-edge)); and a light where they're pressed
+   (zia.uc.js). Only what's raised has it:
+   the other tabs, and the other buttons that are only an icon, are flat.
 
    The edge: a bright hairline along the top and bottom (Tahoe's, which it was before, was two thirds
    as bright), its light falling away into the fill over five pixels (Tahoe's went in three); the
@@ -12387,7 +12410,7 @@ button[part~="dialog-button"][default]::after {
 :root:not(#zia-none):not(#zia-none-2):not(#zia-none-3) :is(
   .tabbrowser-tab:not([zia-into-empty])[zia-glass-press] > .tab-stack > .tab-background,
   #urlbar[zia-glass-press] > .urlbar-background,
-  zen-library .zia-library-rail[zia-glass-press],
+  zen-library :is(.zia-library-rail, .zen-library-filter-button:not(.zia-library-clear))[zia-glass-press],
   :is(#zia-ai-dock, .zia-ai-full) [zia-glass-press]
 ),
 :root:not(#zia-none) zen-library .zen-library-tab[zia-glass-press]::before {

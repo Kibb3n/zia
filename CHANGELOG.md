@@ -50,8 +50,8 @@ Every release of Zia, newest first. The format follows
   bar" in Zia Settings turns the address bar's off.
 - With Glass on, the buttons under the address bar's list, in the notes in the corner and in messages are flat. They sit on
   glass, and had a glass edge of their own inside it.
-- Library: New, Filter and Clear, beside the search, are plain icons with a wash under the pointer, and the filters and
-  Space Routing's buttons are flat, as in 2.125.0.
+- Library: the filters and Space Routing's buttons are flat, as in 2.125.0. New, Filter and Clear, beside the search, are
+  glass with Glass on, and plain icons with a wash under the pointer with it off.
 - The notes as a site goes full screen ("youtube.com is now full screen") or takes your pointer look like Zia's other
   notes: a small round-ended one in your space's light or dark, with an outlined Exit Full Screen. They were big slate
   boxes with a white outline and a square button.

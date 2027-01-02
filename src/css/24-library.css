@@ -185,8 +185,7 @@
     }
 
     /* the buttons beside the search (New, Filter, Clear): only an icon each, so plain icon
-       buttons, as at the top of the sidebar. As glass tiles they stood out more than the field
-       they belong to */
+       buttons, as at the top of the sidebar (with Glass on, glass: below) */
     & .zen-library-filter-button {
       position: relative;
       height: 34px !important;
@@ -209,6 +208,19 @@
 
       &:active img {
         scale: 0.9;
+      }
+
+      @media -moz-pref("zia.glass") {
+        box-shadow: var(--zia-glass-edge) !important;
+        background-color: var(--zia-lib-tile) !important;
+
+        & img {
+          opacity: 0.85 !important;
+        }
+
+        &:hover {
+          background-color: var(--zia-lib-tile-hover) !important;
+        }
       }
     }
 
@@ -786,6 +798,16 @@
     -moz-context-properties: fill, fill-opacity;
     fill: currentColor;
     fill-opacity: 0.8;
+  }
+
+  /* (its icon is its background, so the light where it's pressed goes under that,
+     27-liquid-glass.css) */
+  zen-library .zia-library-clear[zia-glass-press] {
+    background-image:
+      url("chrome://sine/content/zia/icons/ui/eraser.svg"),
+      radial-gradient(circle 60px at var(--zia-press-x, 50%) var(--zia-press-y, 50%), var(--zia-press-light, transparent), 30%, var(--zia-press-wash, transparent)) !important;
+    background-position: center, 0 0 !important;
+    background-size: 16px, 100% 100% !important;
   }
 
   /* no Donate in the Library's footer, as Zia drops Zen's donate button
