@@ -13130,11 +13130,11 @@ button[part~="dialog-button"][default]::after {
     border-color: transparent !important;
   }
 }
-/* With Glass on (zia.glass), a list with more past its top or foot fades away there, in place of
-   the line Zen rules across it: the tab list, and the Library's lists and spaces, which go out of
-   focus there too. The fade is a mask on what scrolls, so it's right over any colour behind, and
-   the Library's blur is a strip over that end, outside the mask: inside one, or in a see-through
-   layer, the names showed sharp as well as blurred. (--zia-list-fade, the foot's, is from 09) */
+/* With Glass on (zia.glass), the Library's lists and spaces go out of focus and fade away at a
+   top or foot with more past it, in place of a line. The fade is a mask on what scrolls, so it's
+   right over any colour behind, and the blur is a strip over that end, outside the mask: inside
+   one, or in a see-through layer, the names showed sharp as well as blurred. The sidebar's tab
+   list keeps Zen's line. (--zia-list-fade, the foot's, is from 09) */
 @property --zia-list-fade-head {
   syntax: "<length>";
   inherits: false;
@@ -13153,37 +13153,22 @@ button[part~="dialog-button"][default]::after {
       isolation: isolate;
     }
 
-    & :is(zen-workspace > arrowscrollbox[overflowing], .zen-library-space-body, .zen-library-search-results) {
+    & :is(.zen-library-space-body, .zen-library-search-results) {
       --zia-list-mask:
         linear-gradient(to bottom, transparent, #000 var(--zia-list-fade-head)),
         linear-gradient(to top, transparent, #000 var(--zia-list-fade));
       transition: --zia-list-fade-head 0.15s, --zia-list-fade 0.15s;
     }
 
-    & :is(zen-workspace > arrowscrollbox[overflowing]:not([scrolledtostart]), .zen-library-space-body[scrolled-top], .zen-library-search-results[scrolled]) {
+    & :is(.zen-library-space-body[scrolled-top], .zen-library-search-results[scrolled]) {
       --zia-list-fade-head: var(--zia-list-edge);
     }
 
-    & :is(zen-workspace > arrowscrollbox[overflowing]:not([scrolledtoend]), .zen-library-space-body[scrolled-bottom]) {
+    & .zen-library-space-body[scrolled-bottom] {
       --zia-list-fade: var(--zia-list-edge);
     }
 
-    /* The tab list: no lines, and its mask goes on the scroll box inside it, below */
-    & zen-workspace > arrowscrollbox[overflowing] {
-      mask-image: none;
-
-      &::before,
-      &::after {
-        display: none !important;
-      }
-    }
-
-    /* (not while a tab's dragged: it's glass too, and has to see the names it passes over) */
-    &:is([zia-dragging-tab], :has(#tabbrowser-tabs[zia-settling])) zen-workspace > arrowscrollbox[overflowing] {
-      --zia-list-mask: none;
-    }
-
-    /* The Library's: each scrolls itself, so its strips are beside it, held to its ends */
+    /* (each scrolls itself, so its strips are beside it, held to its ends) */
     & :is(.zen-library-space-body, .zen-library-search-results) {
       anchor-name: --zia-list;
       border-block-color: transparent !important;
@@ -13225,12 +13210,6 @@ button[part~="dialog-button"][default]::after {
       bottom: anchor(bottom) !important;
       mask-image: linear-gradient(to top, #000 40%, transparent);
     }
-  }
-
-  /* (a scroll box is inside its list's shadow, where Zia's styles can only find it by itself) */
-  scrollbox[part~="scrollbox"] {
-    mask-image: var(--zia-list-mask, none) !important;
-    mask-composite: intersect !important;
   }
 }
 /* With Glass on (zia.glass), a field you search in is glass, as the round buttons beside it

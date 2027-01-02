@@ -44,8 +44,8 @@ Every release of Zia, newest first. The format follows
 
 - With Glass on, the fields you search in are glass, round-ended and as tall as the buttons beside them: the Library's, the
   icon picker's, the AI sidebar's for chats and memory, and Bookmarks' and History's. Those on a glass card stay flat.
-- With Glass on, a long list of tabs fades away at its top and foot where there's more to scroll to, in place of the line
-  across the sidebar. The Library's lists and spaces do the same, and blur there as well.
+- With Glass on, the Library's lists and spaces blur and fade away at their top and foot where there's more to scroll to,
+  in place of a line.
 - Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull request tab) look like the rest
   of Zia: its edge, rows that light up as tabs do with no lines between them, and round buttons that match. With Glass on
   they're the address bar's grey or white, and the buttons are glass. The last email isn't stuck under the buttons any more.
