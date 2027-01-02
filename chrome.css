@@ -6530,6 +6530,8 @@ findbar {
     appearance: none !important;
     background: transparent !important;
     border: none !important;
+    /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+    border-radius: 0 !important;
     outline: none !important;
     box-shadow: none !important;
     color: inherit !important;
@@ -10608,6 +10610,8 @@ zen-folder .tab-reset-button {
       border-radius: var(--zia-pill) !important;
 
       & input {
+        /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+        border-radius: 0 !important;
         font-size: inherit !important;
       }
     }
@@ -12550,6 +12554,8 @@ button[part~="dialog-button"][default]::after {
     min-width: 0;
     margin: 0 !important;
     padding: 0 !important;
+    /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+    border-radius: 0 !important;
     color: inherit !important;
     font-size: inherit !important;
 

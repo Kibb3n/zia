@@ -170,6 +170,8 @@ Every release of Zia, newest first. The format follows
   it slid in. What's in it no longer runs a few pixels under the page in compact mode, either.
 - Typing in the address bar is lighter: its list was measured several times over for each letter.
 - Library: Space Routing's search says "Search Routes", with a capital as the other sections' do.
+- The typing cursor is whole at the start of a search field: in the AI sidebar's (chats, memory and open tabs), the Library's,
+  the find bar and the search of a closed folder's tabs. Its left side was cut off in a curve.
 - The open tab has its glow when it's the first in the list, too. It had none there, or with "Site-tinted glow" on, one
   cut off flat along its top. In a list long enough to scroll, a pinned tab at the very top has it at its sides and
   under it.

@@ -91,6 +91,8 @@ findbar {
     appearance: none !important;
     background: transparent !important;
     border: none !important;
+    /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+    border-radius: 0 !important;
     outline: none !important;
     box-shadow: none !important;
     color: inherit !important;

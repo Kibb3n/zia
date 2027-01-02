@@ -53,6 +53,8 @@
     min-width: 0;
     margin: 0 !important;
     padding: 0 !important;
+    /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+    border-radius: 0 !important;
     color: inherit !important;
     font-size: inherit !important;
 

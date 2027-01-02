@@ -168,6 +168,8 @@
       border-radius: var(--zia-pill) !important;
 
       & input {
+        /* (Firefox rounds every text field's corners, which cut into the caret at its start) */
+        border-radius: 0 !important;
         font-size: inherit !important;
       }
     }
