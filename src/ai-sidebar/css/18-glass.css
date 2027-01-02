@@ -1,4 +1,4 @@
-/* ---------- With Glass on (zia.glass), the menus and the message box are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
+/* ---------- With Glass on (zia.glass), the menus, the message box and the setup guide's buttons are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
    menus, the tab and link picker, and the two at the top. Each is its own colour let through a little, with the chat behind it
    blurred, and the glass's rim in place of an outline. The rim and its light and dark come from src/css/27-liquid-glass.css. (No need
    to go solid over a video, as the cards over a page do: what's behind these is the chat) ---------- */
@@ -40,6 +40,21 @@
     .zia-ai-composer,
     .zia-ai-composer:focus-within {
       border-color: transparent;
+    }
+    /* The setup guide's buttons and a model form's, which are straight on the sidebar and not on a card (glass is never on glass,
+       nor are a card's buttons glass). They light up where they're pressed, as the tabs do (28m-liquid-glass.js) */
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn, .zia-ai-seg .zia-ai-chip) {
+      box-shadow: var(--zia-glass-edge);
+    }
+    /* (a filled one has the dark theme's softer light in both: the light theme's is nearly white, a second outline on a strong colour) */
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn.zia-ai-primary, .zia-ai-seg .zia-ai-chip.on) {
+      box-shadow: var(--zia-glass-edge-dark);
+    }
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn:not(.zia-ai-primary), .zia-ai-seg .zia-ai-chip:not(.on)) {
+      background-color: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1));
+    }
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn:not(.zia-ai-primary), .zia-ai-seg .zia-ai-chip:not(.on)):hover {
+      background-color: light-dark(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.16));
     }
   }
 }

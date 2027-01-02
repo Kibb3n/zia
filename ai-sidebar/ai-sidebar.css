@@ -11,6 +11,9 @@
   --tint: var(--zen-primary-color, #6b7cff);
   --accent: light-dark(color-mix(in srgb, var(--tint) 80%, black), color-mix(in srgb, var(--tint) 70%, white));
   --on-accent: light-dark(#ffffff, #101010);
+  /* the accent for filled buttons and icons on a card: a dark space's colour can be too dim in dark mode for either to be read,
+     so there it's never darker than this */
+  --accent-lit: light-dark(var(--accent), oklch(from var(--accent) max(l, 0.76) c h));
   --danger: light-dark(#d93036, #ff7a7f);
   --line: color-mix(in srgb, var(--fg) 10%, transparent);
   --soft: color-mix(in srgb, var(--fg) 5%, transparent);
@@ -650,23 +653,30 @@
   .zia-ai-afm,
   .zia-ai-fmterms {
     margin: 0 0 12px;
-    padding: 12px 14px;
-    border-radius: 13px;
+    padding: 14px;
+    border-radius: 16px;
     background: var(--card);
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.45;
     color: var(--fg);
   }
-  .zia-ai-afm-instead {
+  .zia-ai-afm > .zia-ai-cmd,
+  .zia-ai-fmterms > .zia-ai-cmd {
+    margin: 12px 0 0;
+  }
+  .zia-ai-fmterms > .zia-ai-cmd + div:not([hidden]) {
     margin-top: 12px;
-    padding-top: 10px;
+  }
+  .zia-ai-afm-instead {
+    margin-top: 14px;
+    padding-top: 14px;
     border-top: 1px solid var(--line);
   }
   .zia-ai-afm-instead[hidden] {
     display: none;
   }
   .zia-ai-afmsetup {
-    gap: 10px;
+    gap: 12px;
     font-size: 12.5px;
     line-height: 1.45;
   }
@@ -690,13 +700,17 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--soft);
+    gap: 2px;
+    /* set apart by a line: a box of its own would be a card in a card */
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
   .zia-ai-afm-tip b {
+    font-size: 13px;
     font-weight: 600;
+  }
+  .zia-ai-afm-tip .zia-ai-btn {
+    margin-top: 8px;
   }
   .zia-ai-afm-tip span {
     color: var(--mute);
@@ -1550,22 +1564,30 @@
     appearance: none;
     cursor: pointer;
     border-radius: 999px;
-    padding: 6px 16px;
-    border: 1px solid var(--line);
-    background: var(--card);
+    padding: 6px 14px;
+    border: 0;
+    /* a soft fill and no outline: most of these are on a card, which has an edge of its own already */
+    background: var(--soft2);
+    color: inherit;
     font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
     transition: background-color 0.15s;
   }
   .zia-ai-btn:hover {
-    background: var(--soft);
+    background: color-mix(in srgb, var(--fg) 15%, transparent);
   }
   .zia-ai-btn.zia-ai-primary {
-    background: var(--accent);
+    background: var(--accent-lit);
     color: var(--on-accent);
-    border-color: transparent;
+    font-weight: 600;
   }
   .zia-ai-btn.zia-ai-primary:hover {
-    opacity: 0.88;
+    background: color-mix(in srgb, var(--accent-lit) 88%, var(--fg));
+  }
+  .zia-ai-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .zia-ai-btn[disabled] {
     opacity: 0.4;
@@ -1575,21 +1597,59 @@
   /* tab-management proposal */
   .zia-ai-act {
     margin-top: 12px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 12px 14px;
+    border-radius: 16px;
+    padding: 14px;
     background: var(--card);
   }
+  /* one line for each thing it'd do: its icon, what it is, and the tabs or sites it's about underneath */
   .zia-ai-act ul {
-    margin: 0 0 10px;
-    padding-inline-start: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
   }
   .zia-ai-act li {
-    margin: 0 0 3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+  .zia-ai-act-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--accent-lit) 16%, transparent);
+    color: var(--accent-lit);
+  }
+  .zia-ai-act-icon .zia-ai-svg {
+    width: 15px;
+    height: 15px;
+  }
+  .zia-ai-act-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.4;
+  }
+  .zia-ai-act-text b {
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .zia-ai-act-text span {
+    font-size: 12.5px;
+    color: color-mix(in srgb, var(--fg) 64%, transparent);
+    overflow-wrap: anywhere;
   }
   .zia-ai-act-row {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
   }
 }
@@ -2938,6 +2998,70 @@
   .zia-ai-form .zia-ai-note:empty {
     display: none;
   }
+  /* A model's form: what belongs together is close (a label, its field, the note about it), and the groups are well apart */
+  .zia-ai-model-form {
+    gap: 20px;
+    padding: 4px 2px 12px;
+  }
+  .zia-ai-form-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .zia-ai-form-head .zia-ai-onb-sub {
+    max-width: 38ch;
+    margin: 0;
+    font-size: 13.5px;
+    text-align: center;
+    text-wrap: pretty;
+  }
+  .zia-ai-form-head .zia-ai-btn {
+    margin-top: 8px;
+  }
+  .zia-ai-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .zia-ai-form-field > label:not(.zia-ai-check),
+  .zia-ai-form-field > .zia-ai-note {
+    margin: 0;
+    padding-inline: 2px;
+  }
+  .zia-ai-form-field > label:not(.zia-ai-check) {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .zia-ai-form-checks {
+    gap: 10px;
+  }
+  /* a field with the button that goes with it, as tall as each other */
+  .zia-ai-form-line {
+    display: flex;
+    gap: 8px;
+  }
+  .zia-ai-form-line input {
+    flex: 1;
+    min-width: 0;
+  }
+  .zia-ai-form .zia-ai-form-line .zia-ai-btn {
+    flex: none;
+    padding-block: 0;
+    padding-inline: 16px;
+  }
+  .zia-ai-model-form input:not([type="checkbox"]) {
+    border-radius: 999px;
+    min-height: 38px;
+  }
+  .zia-ai-form-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
   .zia-ai-eff {
     padding: 8px 10px 6px;
   }
@@ -3047,11 +3171,11 @@
       background-color 0.3s;
   }
   .zia-ai-onb-steps i.done {
-    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent-lit) 45%, transparent);
   }
   .zia-ai-onb-steps i.on {
     width: 22px;
-    background: var(--accent);
+    background: var(--accent-lit);
   }
   .zia-ai-onb {
     gap: 14px;
@@ -3112,33 +3236,24 @@
     font-size: 14px;
     text-wrap: pretty;
   }
+  /* flat, in the colour of the button below it. A highlight inside its edge came out as pale corners around a rounder shape. */
   .zia-ai-onb-mark {
-    width: 44px;
-    height: 44px;
+    width: 72px;
+    height: 72px;
     margin: 0 auto 4px;
-    border-radius: 14px;
+    border-radius: 22px;
     display: grid;
     place-items: center;
-    color: #fff;
-    background: linear-gradient(
-      145deg,
-      color-mix(in oklab, var(--tint) 85%, #ff8fb8),
-      color-mix(in oklab, var(--tint) 80%, #6bc9ff)
-    );
-    box-shadow:
-      0 8px 22px color-mix(in srgb, var(--tint) 45%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    width: 76px;
-    height: 76px;
-    border-radius: 24px;
+    color: var(--on-accent);
+    background: var(--accent-lit);
     animation:
       zia-ai-onb-in 0.4s var(--ease) both,
       zia-ai-float 4.4s 0.4s ease-in-out infinite;
   }
   .zia-ai-onb-mark .zia-ai-svg {
-    width: 38px;
-    height: 38px;
-    stroke-width: 1.4;
+    width: 36px;
+    height: 36px;
+    stroke-width: 1.3;
   }
   .zia-ai-onb-cards,
   .zia-ai-onb-rows {
@@ -3154,9 +3269,8 @@
     place-items: center;
     font-weight: 750;
     font-size: 16px;
-    color: #fff;
-    background: linear-gradient(145deg, hsl(var(--h, 250) 78% 62%), hsl(calc(var(--h, 250) + 36) 80% 54%));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    color: var(--accent-lit);
+    background: color-mix(in srgb, var(--accent-lit) 16%, transparent);
   }
   .zia-ai-onb-tile.zia-ai-logo {
     background: color-mix(in srgb, var(--fg) 8%, transparent);
@@ -3172,7 +3286,7 @@
     height: 18px;
     color: var(--mute);
   }
-  .zia-ai-onb > .zia-ai-onb-tile .zia-ai-logo-svg {
+  :is(.zia-ai-onb, .zia-ai-form-head) > .zia-ai-onb-tile .zia-ai-logo-svg {
     width: 30px;
     height: 30px;
   }
@@ -3180,7 +3294,7 @@
     width: 18px;
     height: 18px;
   }
-  .zia-ai-onb > .zia-ai-onb-tile {
+  :is(.zia-ai-onb, .zia-ai-form-head) > .zia-ai-onb-tile {
     width: 56px;
     height: 56px;
     border-radius: 18px;
@@ -3196,23 +3310,22 @@
     box-sizing: border-box;
     padding: 12px 14px 12px 12px;
     text-align: start;
-    border: 1px solid var(--line);
-    border-radius: 18px;
+    border: 0;
+    border-radius: 16px;
     background: var(--card);
     color: inherit;
     font: inherit;
     cursor: pointer;
     transition:
       transform 0.18s var(--ease),
-      background-color 0.15s,
-      border-color 0.15s,
-      box-shadow 0.2s;
+      background-color 0.15s;
   }
   .zia-ai-onb-card:hover {
-    transform: translateY(-1px);
-    background: var(--soft2);
-    border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--tint) 18%, transparent);
+    background: color-mix(in srgb, var(--fg) 14%, transparent);
+  }
+  .zia-ai-onb-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .zia-ai-onb-card:active {
     transform: scale(0.985);
@@ -3236,8 +3349,8 @@
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent);
+    background: color-mix(in srgb, var(--accent-lit) 18%, transparent);
+    color: var(--accent-lit);
   }
   .zia-ai-onb-card-text > span {
     font-size: 12.5px;
@@ -3263,8 +3376,8 @@
     gap: 12px;
   }
   .zia-ai-onb-row .zia-ai-onb-tile {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--accent);
+    background: color-mix(in srgb, var(--accent-lit) 16%, transparent);
+    color: var(--accent-lit);
     box-shadow: none;
   }
   .zia-ai-onb-row > div {
@@ -3309,9 +3422,6 @@
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--accent);
-    box-shadow: none;
   }
   .zia-ai-onb-center {
     display: flex;
@@ -3336,22 +3446,13 @@
     border-radius: 999px;
     padding: 9px 20px;
     font-size: 13.5px;
-    font-weight: 650;
-    transition:
-      background-color 0.15s,
-      transform 0.12s var(--ease),
-      box-shadow 0.2s,
-      opacity 0.15s;
-  }
-  .zia-ai-onb .zia-ai-btn.zia-ai-primary {
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--tint) 40%, transparent);
+    font-weight: 600;
   }
   .zia-ai-onb .zia-ai-btn:active {
     transform: scale(0.96);
   }
   .zia-ai-onb .zia-ai-btn[disabled] {
     opacity: 0.45;
-    box-shadow: none;
     pointer-events: none;
   }
   .zia-ai-onb-ghost {
@@ -3384,10 +3485,7 @@
     display: grid;
     place-items: center;
     color: #fff;
-    background: linear-gradient(145deg, #4fd99b, #2fbf86);
-    box-shadow:
-      0 8px 24px rgba(63, 207, 142, 0.4),
-      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    background: #2fb57f;
     animation:
       zia-ai-onb-in 0.4s var(--ease) both,
       zia-ai-pop-soft 0.5s 0.1s var(--ease) both;
@@ -3446,8 +3544,14 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* (only the one that's chosen is coloured) */
+  .zia-ai-seg .zia-ai-chip {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    background: var(--soft2);
+  }
   .zia-ai-seg .zia-ai-chip.on {
-    background: var(--accent);
+    background: var(--accent-lit);
     color: var(--on-accent);
   }
   .zia-ai-found .zia-ai-chip {
@@ -3991,10 +4095,10 @@
 @keyframes zia-ai-float {
   0%,
   100% {
-    transform: translateY(0) rotate(-2deg);
+    transform: translateY(0);
   }
   50% {
-    transform: translateY(-6px) rotate(2deg);
+    transform: translateY(-5px);
   }
 }
 @keyframes zia-ai-aura {
@@ -4343,7 +4447,7 @@
     inset: 12px;
   }
 }
-/* ---------- With Glass on (zia.glass), the menus and the message box are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
+/* ---------- With Glass on (zia.glass), the menus, the message box and the setup guide's buttons are glass, as Zia's other cards are (src/css/27c-glass-surfaces.css): the +, / and @
    menus, the tab and link picker, and the two at the top. Each is its own colour let through a little, with the chat behind it
    blurred, and the glass's rim in place of an outline. The rim and its light and dark come from src/css/27-liquid-glass.css. (No need
    to go solid over a video, as the cards over a page do: what's behind these is the chat) ---------- */
@@ -4385,6 +4489,21 @@
     .zia-ai-composer,
     .zia-ai-composer:focus-within {
       border-color: transparent;
+    }
+    /* The setup guide's buttons and a model form's, which are straight on the sidebar and not on a card (glass is never on glass,
+       nor are a card's buttons glass). They light up where they're pressed, as the tabs do (28m-liquid-glass.js) */
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn, .zia-ai-seg .zia-ai-chip) {
+      box-shadow: var(--zia-glass-edge);
+    }
+    /* (a filled one has the dark theme's softer light in both: the light theme's is nearly white, a second outline on a strong colour) */
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn.zia-ai-primary, .zia-ai-seg .zia-ai-chip.on) {
+      box-shadow: var(--zia-glass-edge-dark);
+    }
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn:not(.zia-ai-primary), .zia-ai-seg .zia-ai-chip:not(.on)) {
+      background-color: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1));
+    }
+    :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn:not(.zia-ai-primary), .zia-ai-seg .zia-ai-chip:not(.on)):hover {
+      background-color: light-dark(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.16));
     }
   }
 }

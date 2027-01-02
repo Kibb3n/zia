@@ -52,6 +52,13 @@ Every release of Zia, newest first. The format follows
   glass, and had a glass edge of their own inside it.
 - Library: the filters and Space Routing's buttons are flat, as in 2.125.0. New, Filter and Clear, beside the search, are
   glass with Glass on, and plain icons with a wash under the pointer with it off.
+- AI sidebar and chats in a tab: what "@Tabs" suggests is easier to read, with an icon for each thing it'd do and the tabs'
+  names under it. Cards and buttons no longer have outlines, and buttons get stronger under the pointer, not fainter. When
+  AFM Server isn't running, opening it is the button that stands out. Filled buttons can be read in dark mode, whatever
+  your space's colour.
+- AI sidebar: the setup guide's logo no longer has pale corners round a blue blob. The form for adding a model has the
+  provider's logo and name at its top, each label close to its field, and "Check key" beside the key. With Glass on, the
+  guide's buttons and that form's are glass.
 - The notes as a site goes full screen ("youtube.com is now full screen") or takes your pointer look like Zia's other
   notes: a small round-ended one in your space's light or dark, with an outlined Exit Full Screen. They were big slate
   boxes with a white outline and a square button.

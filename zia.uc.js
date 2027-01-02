@@ -21469,6 +21469,8 @@
       ["zen-library .zen-library-filter-button", (hit) => hit, (owner) => owner],
       // (the AI sidebar's send button, in a chat in a tab too)
       [":is(#zia-ai-dock, .zia-ai-full) .zia-ai-send:not([disabled])", (hit) => hit, (owner) => owner],
+      // (and the buttons of its setup guide and model forms)
+      [":is(#zia-ai-dock, .zia-ai-full) :is(.zia-ai-onb, .zia-ai-model-form) :is(.zia-ai-btn:not([disabled]), .zia-ai-seg .zia-ai-chip)", (hit) => hit, (owner) => owner],
     ];
     let pressed = null;
     let pressedBox = null;

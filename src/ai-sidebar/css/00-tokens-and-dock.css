@@ -11,6 +11,9 @@
   --tint: var(--zen-primary-color, #6b7cff);
   --accent: light-dark(color-mix(in srgb, var(--tint) 80%, black), color-mix(in srgb, var(--tint) 70%, white));
   --on-accent: light-dark(#ffffff, #101010);
+  /* the accent for filled buttons and icons on a card: a dark space's colour can be too dim in dark mode for either to be read,
+     so there it's never darker than this */
+  --accent-lit: light-dark(var(--accent), oklch(from var(--accent) max(l, 0.76) c h));
   --danger: light-dark(#d93036, #ff7a7f);
   --line: color-mix(in srgb, var(--fg) 10%, transparent);
   --soft: color-mix(in srgb, var(--fg) 5%, transparent);

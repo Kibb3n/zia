@@ -124,6 +124,70 @@
   .zia-ai-form .zia-ai-note:empty {
     display: none;
   }
+  /* A model's form: what belongs together is close (a label, its field, the note about it), and the groups are well apart */
+  .zia-ai-model-form {
+    gap: 20px;
+    padding: 4px 2px 12px;
+  }
+  .zia-ai-form-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .zia-ai-form-head .zia-ai-onb-sub {
+    max-width: 38ch;
+    margin: 0;
+    font-size: 13.5px;
+    text-align: center;
+    text-wrap: pretty;
+  }
+  .zia-ai-form-head .zia-ai-btn {
+    margin-top: 8px;
+  }
+  .zia-ai-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .zia-ai-form-field > label:not(.zia-ai-check),
+  .zia-ai-form-field > .zia-ai-note {
+    margin: 0;
+    padding-inline: 2px;
+  }
+  .zia-ai-form-field > label:not(.zia-ai-check) {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .zia-ai-form-checks {
+    gap: 10px;
+  }
+  /* a field with the button that goes with it, as tall as each other */
+  .zia-ai-form-line {
+    display: flex;
+    gap: 8px;
+  }
+  .zia-ai-form-line input {
+    flex: 1;
+    min-width: 0;
+  }
+  .zia-ai-form .zia-ai-form-line .zia-ai-btn {
+    flex: none;
+    padding-block: 0;
+    padding-inline: 16px;
+  }
+  .zia-ai-model-form input:not([type="checkbox"]) {
+    border-radius: 999px;
+    min-height: 38px;
+  }
+  .zia-ai-form-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
   .zia-ai-eff {
     padding: 8px 10px 6px;
   }

@@ -375,8 +375,8 @@
     }
     // AFM Server is what Apple Intelligence needs here, and it isn't running. It's the user's app, so nothing opens it behind their
     // back: this says what's wanted, offers to open it now, and shows how to have it there every time.
-    //   onReady: its server answers
-    function afmSetup(onReady) {
+    //   onReady: its server answers. main: opening it is the one thing to do here, so its button is the filled one
+    function afmSetup(onReady, main = false) {
       const box = h("div", { className: "zia-ai-cmd zia-ai-afmsetup" });
       const said = h("span", { className: "zia-ai-note" });
       const check = async () => {
@@ -390,7 +390,8 @@
         said.textContent = "Not running yet.";
         fill(); // (it may have been installed meanwhile)
       };
-      const button = (text, onclick) => h("button", { className: "zia-ai-btn", textContent: text, onclick });
+      const button = (text, onclick, first = false) =>
+        h("button", { className: "zia-ai-btn" + (first ? " zia-ai-primary" : ""), textContent: text, onclick });
       const step = (n, ...what) =>
         h("div", { className: "zia-ai-afm-step" }, h("i", { textContent: n }), h("span", {}, ...what));
       const fill = async () => {
@@ -403,7 +404,7 @@
             h(
               "div",
               { className: "zia-ai-cmd-row" },
-              button("Get AFM Server", () => openLink(AFM_RELEASES)),
+              button("Get AFM Server", () => openLink(AFM_RELEASES), main),
               button("Check again", check),
               said
             )
@@ -419,7 +420,7 @@
           if (up) {
             onReady?.();
           }
-        });
+        }, main);
         const always = h("input", { type: "checkbox", checked: opensAfm() });
         always.addEventListener("change", () => {
           try {
@@ -459,7 +460,7 @@
           if (!busy) {
             regenerate();
           }
-        })
+        }, true)
       );
     // edit an answer in place: your edit becomes what the model sees on the next turn
     function editAnswer(block) {
@@ -524,23 +525,27 @@
         if (a.type === "close") {
           const ts = (a.ids || []).map(byId).filter((t) => t && !t.pinned && t !== src);
           if (ts.length) {
-            lines.push(
-              `Close ${ts.length} tab${ts.length > 1 ? "s" : ""}: ${ts
+            lines.push([
+              "close",
+              `Close ${ts.length} tab${ts.length > 1 ? "s" : ""}`,
+              `${ts
                 .slice(0, 4)
                 .map((t) => t.label)
-                .join(", ")}${ts.length > 4 ? "…" : ""}`
-            );
+                .join(", ")}${ts.length > 4 ? "…" : ""}`,
+            ]);
             runs.push(() => ts.forEach((t) => gBrowser.removeTab(t)));
           }
         } else if (a.type === "group") {
           const ts = (a.ids || []).map(byId).filter(Boolean);
           if (ts.length) {
-            lines.push(
-              `Group ${ts.length} tab${ts.length > 1 ? "s" : ""} as “${String(a.name || "Group").slice(0, 40)}”: ${ts
+            lines.push([
+              "folder",
+              `Group ${ts.length} tab${ts.length > 1 ? "s" : ""} as “${String(a.name || "Group").slice(0, 40)}”`,
+              `${ts
                 .slice(0, 6)
                 .map((t) => shortName(t.label, 40))
-                .join(", ")}${ts.length > 6 ? "…" : ""}`
-            );
+                .join(", ")}${ts.length > 6 ? "…" : ""}`,
+            ]);
             runs.push(() => {
               const on = ts.filter((t) => t.isConnected);
               if (on.length) {
@@ -551,15 +556,17 @@
         } else if (a.type === "open") {
           const us = (a.urls || []).filter((u) => /^https?:\/\//.test(u)).slice(0, 10);
           if (us.length) {
-            lines.push(
-              `Open ${us.length} link${us.length > 1 ? "s" : ""}: ${us.slice(0, 3).map(hostOf).join(", ")}${us.length > 3 ? "…" : ""}`
-            );
+            lines.push([
+              "globe",
+              `Open ${us.length} link${us.length > 1 ? "s" : ""}`,
+              `${us.slice(0, 3).map(hostOf).join(", ")}${us.length > 3 ? "…" : ""}`,
+            ]);
             runs.push(() => us.forEach(openLink));
           }
         } else if (a.type === "switch") {
           const t = byId(a.id);
           if (t) {
-            lines.push(`Switch to “${t.label}”`);
+            lines.push(["tabs", "Switch to a tab", t.label]);
             runs.push(() => {
               gBrowser.selectedTab = t;
             });
@@ -589,7 +596,18 @@
       return h(
         "div",
         { className: "zia-ai-act" },
-        h("ul", {}, ...lines.map((l) => h("li", { textContent: l }))),
+        h(
+          "ul",
+          {},
+          ...lines.map(([ico, what, which]) =>
+            h(
+              "li",
+              {},
+              h("span", { className: "zia-ai-act-icon" }, icon(ico)),
+              h("span", { className: "zia-ai-act-text" }, h("b", { textContent: what }), h("span", { textContent: which }))
+            )
+          )
+        ),
         h("div", { className: "zia-ai-act-row" }, apply)
       );
     }

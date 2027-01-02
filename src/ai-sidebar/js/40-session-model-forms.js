@@ -1,4 +1,30 @@
     // ----- model forms (used by the model manager and the setup guide) -----
+    // The top of one: whose it is, what to do, and where to get a key
+    function formHead(logo, title, text, keyLabel, keyUrl) {
+      const known = !!LOGOS[logo];
+      const tile = h(
+        "span",
+        { className: "zia-ai-onb-tile" + (known ? " zia-ai-logo" : "") },
+        known ? logoSvg(logo) : icon(logo)
+      );
+      if (LOGOS[logo]?.c) {
+        tile.style.color = LOGOS[logo].c;
+      }
+      return h(
+        "div",
+        { className: "zia-ai-form-head" },
+        tile,
+        h("h1", { className: "zia-ai-onb-hero", textContent: title }),
+        ...(text ? [h("p", { className: "zia-ai-onb-sub", textContent: text })] : []),
+        ...(keyUrl
+          ? [h("button", { className: "zia-ai-btn", textContent: keyLabel, onclick: () => openLink(keyUrl) })]
+          : [])
+      );
+    }
+    // A label with what it's for right under it, set apart from the next one
+    const formField = (label, ...kids) =>
+      h("div", { className: "zia-ai-form-field" }, h("label", { textContent: label }), ...kids);
+    const formLine = (...kids) => h("div", { className: "zia-ai-form-line" }, ...kids);
     // Gemini: just a key. The newest Flash/Pro is picked for you (or choose an exact model after checking the key).
     function renderGeminiForm(body, m, done, cancel) {
       const key = h("input", { type: "password", value: m?.key || "", placeholder: "Paste your Gemini API key" });
@@ -92,35 +118,26 @@
       body.replaceChildren(
         h(
           "div",
-          { className: "zia-ai-form" },
-          h("div", {
-            className: "zia-ai-onb-sub",
-            textContent:
-              "Sign in to Google AI Studio with your existing Google account, create a Gemini API key, and paste it here. The newest model of the kind you pick is used automatically.",
-          }),
-          h(
-            "div",
-            { className: "zia-ai-edit-row" },
-            h("button", {
-              className: "zia-ai-btn",
-              textContent: "Get a free key",
-              onclick: () => openLink("https://aistudio.google.com/apikey"),
+          { className: "zia-ai-form zia-ai-model-form" },
+          formHead(
+            "gemini",
+            m?.name || "Google Gemini",
+            "Sign in to Google AI Studio with your existing Google account, create a Gemini API key, and paste it here. The newest model of the kind you pick is used automatically.",
+            "Get a free key",
+            "https://aistudio.google.com/apikey"
+          ),
+          formField(
+            "API key",
+            formLine(key, check),
+            h("div", {
+              className: "zia-ai-note",
+              textContent: "Saved in your Firefox profile folder, not sent anywhere except to Google.",
             })
           ),
-          h("label", { textContent: "API key" }),
-          key,
-          h("label", { textContent: "Which kind" }),
-          seg,
-          h("div", { className: "zia-ai-edit-row" }, check),
-          status,
-          found,
-          h("div", {
-            className: "zia-ai-note",
-            textContent: "Saved in your Firefox profile folder, not sent anywhere except to Google.",
-          }),
+          formField("Which kind", seg, status, found),
           h(
             "div",
-            { className: "zia-ai-edit-row" },
+            { className: "zia-ai-form-foot" },
             h("button", { className: "zia-ai-btn", textContent: "Cancel", onclick: cancel }),
             save
           )
@@ -258,65 +275,54 @@
           done(entry);
         },
       });
-      const notes = [];
-      if (preset.description) {
-        notes.push(h("div", { className: "zia-ai-onb-sub", textContent: preset.description }));
-      }
-      if (preset.keyUrl) {
-        notes.push(
-          h(
-            "div",
-            { className: "zia-ai-edit-row" },
-            h("button", {
-              className: "zia-ai-btn",
-              textContent: preset.keyLabel || "Get an API key",
-              onclick: () => openLink(preset.keyUrl),
-            })
-          )
-        );
-      }
       body.replaceChildren(
         h(
           "div",
-          { className: "zia-ai-form" },
-          ...notes,
-          h("label", { textContent: "Name" }),
-          name,
-          h("label", { textContent: type === "anthropic" ? "Anthropic API" : "Server address (OpenAI-compatible)" }),
-          base,
-          h("label", { textContent: "Model" }),
-          mid,
-          h("div", { className: "zia-ai-edit-row" }, find),
-          status,
-          found,
-          h("label", { textContent: "API key" }),
-          key,
-          h(
-            "label",
-            { className: "zia-ai-check" },
-            small,
-            h("span", {
-              textContent: "Small context window (for on-device or local models limited to about 4K tokens)",
+          { className: "zia-ai-form zia-ai-model-form" },
+          formHead(
+            preset.logo || "plus",
+            m?.name || preset.name || "Add a model",
+            preset.description,
+            preset.keyLabel || "Get an API key",
+            preset.keyUrl
+          ),
+          formField("Name", name),
+          formField(type === "anthropic" ? "Anthropic API" : "Server address (OpenAI-compatible)", base),
+          formField("Model", formLine(mid, find), status, found),
+          formField(
+            "API key",
+            key,
+            h("div", {
+              className: "zia-ai-note",
+              textContent: "The key is saved in your Firefox profile and sent only to this provider.",
             })
           ),
-          h("label", { className: "zia-ai-check" }, vision, h("span", { textContent: "Can read images" })),
-          ...(type === "anthropic"
-            ? []
-            : [
-                h(
-                  "label",
-                  { className: "zia-ai-check" },
-                  reasoning,
-                  h("span", { textContent: "Reasoning model (sends the Effort setting to it)" })
-                ),
-              ]),
-          h("div", {
-            className: "zia-ai-note",
-            textContent: "The key is saved in your Firefox profile and sent only to this provider.",
-          }),
           h(
             "div",
-            { className: "zia-ai-edit-row" },
+            { className: "zia-ai-form-field zia-ai-form-checks" },
+            h(
+              "label",
+              { className: "zia-ai-check" },
+              small,
+              h("span", {
+                textContent: "Small context window (for on-device or local models limited to about 4K tokens)",
+              })
+            ),
+            h("label", { className: "zia-ai-check" }, vision, h("span", { textContent: "Can read images" })),
+            ...(type === "anthropic"
+              ? []
+              : [
+                  h(
+                    "label",
+                    { className: "zia-ai-check" },
+                    reasoning,
+                    h("span", { textContent: "Reasoning model (sends the Effort setting to it)" })
+                  ),
+                ])
+          ),
+          h(
+            "div",
+            { className: "zia-ai-form-foot" },
             h("button", { className: "zia-ai-btn", textContent: "Cancel", onclick: cancel }),
             save
           )
@@ -326,6 +332,7 @@
     }
     const CLAUDE_PRESET = {
       type: "anthropic",
+      logo: "claude",
       name: "Claude",
       base: "https://api.anthropic.com",
       vision: true,
@@ -336,6 +343,7 @@
     };
     const OPENAI_PRESET = {
       type: "openai",
+      logo: "openai",
       name: "OpenAI / ChatGPT API",
       base: "https://api.openai.com/v1",
       requiresKey: true,
@@ -345,6 +353,7 @@
     };
     const DEEPSEEK_PRESET = {
       type: "openai",
+      logo: "deepseek",
       name: "DeepSeek",
       base: "https://api.deepseek.com/v1",
       model: "deepseek-flash",
@@ -356,6 +365,7 @@
     };
     const OLLAMA_PRESET = {
       type: "openai",
+      logo: "ollama",
       name: "Ollama",
       base: "http://localhost:11434/v1",
       keyUrl: "https://ollama.com/download",

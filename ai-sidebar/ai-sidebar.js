@@ -17810,8 +17810,8 @@ exit 0
     }
     // AFM Server is what Apple Intelligence needs here, and it isn't running. It's the user's app, so nothing opens it behind their
     // back: this says what's wanted, offers to open it now, and shows how to have it there every time.
-    //   onReady: its server answers
-    function afmSetup(onReady) {
+    //   onReady: its server answers. main: opening it is the one thing to do here, so its button is the filled one
+    function afmSetup(onReady, main = false) {
       const box = h("div", { className: "zia-ai-cmd zia-ai-afmsetup" });
       const said = h("span", { className: "zia-ai-note" });
       const check = async () => {
@@ -17825,7 +17825,8 @@ exit 0
         said.textContent = "Not running yet.";
         fill(); // (it may have been installed meanwhile)
       };
-      const button = (text, onclick) => h("button", { className: "zia-ai-btn", textContent: text, onclick });
+      const button = (text, onclick, first = false) =>
+        h("button", { className: "zia-ai-btn" + (first ? " zia-ai-primary" : ""), textContent: text, onclick });
       const step = (n, ...what) =>
         h("div", { className: "zia-ai-afm-step" }, h("i", { textContent: n }), h("span", {}, ...what));
       const fill = async () => {
@@ -17838,7 +17839,7 @@ exit 0
             h(
               "div",
               { className: "zia-ai-cmd-row" },
-              button("Get AFM Server", () => openLink(AFM_RELEASES)),
+              button("Get AFM Server", () => openLink(AFM_RELEASES), main),
               button("Check again", check),
               said
             )
@@ -17854,7 +17855,7 @@ exit 0
           if (up) {
             onReady?.();
           }
-        });
+        }, main);
         const always = h("input", { type: "checkbox", checked: opensAfm() });
         always.addEventListener("change", () => {
           try {
@@ -17894,7 +17895,7 @@ exit 0
           if (!busy) {
             regenerate();
           }
-        })
+        }, true)
       );
     // edit an answer in place: your edit becomes what the model sees on the next turn
     function editAnswer(block) {
@@ -17959,23 +17960,27 @@ exit 0
         if (a.type === "close") {
           const ts = (a.ids || []).map(byId).filter((t) => t && !t.pinned && t !== src);
           if (ts.length) {
-            lines.push(
-              `Close ${ts.length} tab${ts.length > 1 ? "s" : ""}: ${ts
+            lines.push([
+              "close",
+              `Close ${ts.length} tab${ts.length > 1 ? "s" : ""}`,
+              `${ts
                 .slice(0, 4)
                 .map((t) => t.label)
-                .join(", ")}${ts.length > 4 ? "…" : ""}`
-            );
+                .join(", ")}${ts.length > 4 ? "…" : ""}`,
+            ]);
             runs.push(() => ts.forEach((t) => gBrowser.removeTab(t)));
           }
         } else if (a.type === "group") {
           const ts = (a.ids || []).map(byId).filter(Boolean);
           if (ts.length) {
-            lines.push(
-              `Group ${ts.length} tab${ts.length > 1 ? "s" : ""} as “${String(a.name || "Group").slice(0, 40)}”: ${ts
+            lines.push([
+              "folder",
+              `Group ${ts.length} tab${ts.length > 1 ? "s" : ""} as “${String(a.name || "Group").slice(0, 40)}”`,
+              `${ts
                 .slice(0, 6)
                 .map((t) => shortName(t.label, 40))
-                .join(", ")}${ts.length > 6 ? "…" : ""}`
-            );
+                .join(", ")}${ts.length > 6 ? "…" : ""}`,
+            ]);
             runs.push(() => {
               const on = ts.filter((t) => t.isConnected);
               if (on.length) {
@@ -17986,15 +17991,17 @@ exit 0
         } else if (a.type === "open") {
           const us = (a.urls || []).filter((u) => /^https?:\/\//.test(u)).slice(0, 10);
           if (us.length) {
-            lines.push(
-              `Open ${us.length} link${us.length > 1 ? "s" : ""}: ${us.slice(0, 3).map(hostOf).join(", ")}${us.length > 3 ? "…" : ""}`
-            );
+            lines.push([
+              "globe",
+              `Open ${us.length} link${us.length > 1 ? "s" : ""}`,
+              `${us.slice(0, 3).map(hostOf).join(", ")}${us.length > 3 ? "…" : ""}`,
+            ]);
             runs.push(() => us.forEach(openLink));
           }
         } else if (a.type === "switch") {
           const t = byId(a.id);
           if (t) {
-            lines.push(`Switch to “${t.label}”`);
+            lines.push(["tabs", "Switch to a tab", t.label]);
             runs.push(() => {
               gBrowser.selectedTab = t;
             });
@@ -18024,7 +18031,18 @@ exit 0
       return h(
         "div",
         { className: "zia-ai-act" },
-        h("ul", {}, ...lines.map((l) => h("li", { textContent: l }))),
+        h(
+          "ul",
+          {},
+          ...lines.map(([ico, what, which]) =>
+            h(
+              "li",
+              {},
+              h("span", { className: "zia-ai-act-icon" }, icon(ico)),
+              h("span", { className: "zia-ai-act-text" }, h("b", { textContent: what }), h("span", { textContent: which }))
+            )
+          )
+        ),
         h("div", { className: "zia-ai-act-row" }, apply)
       );
     }
@@ -22230,6 +22248,32 @@ exit 0
     }
 
     // ----- model forms (used by the model manager and the setup guide) -----
+    // The top of one: whose it is, what to do, and where to get a key
+    function formHead(logo, title, text, keyLabel, keyUrl) {
+      const known = !!LOGOS[logo];
+      const tile = h(
+        "span",
+        { className: "zia-ai-onb-tile" + (known ? " zia-ai-logo" : "") },
+        known ? logoSvg(logo) : icon(logo)
+      );
+      if (LOGOS[logo]?.c) {
+        tile.style.color = LOGOS[logo].c;
+      }
+      return h(
+        "div",
+        { className: "zia-ai-form-head" },
+        tile,
+        h("h1", { className: "zia-ai-onb-hero", textContent: title }),
+        ...(text ? [h("p", { className: "zia-ai-onb-sub", textContent: text })] : []),
+        ...(keyUrl
+          ? [h("button", { className: "zia-ai-btn", textContent: keyLabel, onclick: () => openLink(keyUrl) })]
+          : [])
+      );
+    }
+    // A label with what it's for right under it, set apart from the next one
+    const formField = (label, ...kids) =>
+      h("div", { className: "zia-ai-form-field" }, h("label", { textContent: label }), ...kids);
+    const formLine = (...kids) => h("div", { className: "zia-ai-form-line" }, ...kids);
     // Gemini: just a key. The newest Flash/Pro is picked for you (or choose an exact model after checking the key).
     function renderGeminiForm(body, m, done, cancel) {
       const key = h("input", { type: "password", value: m?.key || "", placeholder: "Paste your Gemini API key" });
@@ -22323,35 +22367,26 @@ exit 0
       body.replaceChildren(
         h(
           "div",
-          { className: "zia-ai-form" },
-          h("div", {
-            className: "zia-ai-onb-sub",
-            textContent:
-              "Sign in to Google AI Studio with your existing Google account, create a Gemini API key, and paste it here. The newest model of the kind you pick is used automatically.",
-          }),
-          h(
-            "div",
-            { className: "zia-ai-edit-row" },
-            h("button", {
-              className: "zia-ai-btn",
-              textContent: "Get a free key",
-              onclick: () => openLink("https://aistudio.google.com/apikey"),
+          { className: "zia-ai-form zia-ai-model-form" },
+          formHead(
+            "gemini",
+            m?.name || "Google Gemini",
+            "Sign in to Google AI Studio with your existing Google account, create a Gemini API key, and paste it here. The newest model of the kind you pick is used automatically.",
+            "Get a free key",
+            "https://aistudio.google.com/apikey"
+          ),
+          formField(
+            "API key",
+            formLine(key, check),
+            h("div", {
+              className: "zia-ai-note",
+              textContent: "Saved in your Firefox profile folder, not sent anywhere except to Google.",
             })
           ),
-          h("label", { textContent: "API key" }),
-          key,
-          h("label", { textContent: "Which kind" }),
-          seg,
-          h("div", { className: "zia-ai-edit-row" }, check),
-          status,
-          found,
-          h("div", {
-            className: "zia-ai-note",
-            textContent: "Saved in your Firefox profile folder, not sent anywhere except to Google.",
-          }),
+          formField("Which kind", seg, status, found),
           h(
             "div",
-            { className: "zia-ai-edit-row" },
+            { className: "zia-ai-form-foot" },
             h("button", { className: "zia-ai-btn", textContent: "Cancel", onclick: cancel }),
             save
           )
@@ -22489,65 +22524,54 @@ exit 0
           done(entry);
         },
       });
-      const notes = [];
-      if (preset.description) {
-        notes.push(h("div", { className: "zia-ai-onb-sub", textContent: preset.description }));
-      }
-      if (preset.keyUrl) {
-        notes.push(
-          h(
-            "div",
-            { className: "zia-ai-edit-row" },
-            h("button", {
-              className: "zia-ai-btn",
-              textContent: preset.keyLabel || "Get an API key",
-              onclick: () => openLink(preset.keyUrl),
-            })
-          )
-        );
-      }
       body.replaceChildren(
         h(
           "div",
-          { className: "zia-ai-form" },
-          ...notes,
-          h("label", { textContent: "Name" }),
-          name,
-          h("label", { textContent: type === "anthropic" ? "Anthropic API" : "Server address (OpenAI-compatible)" }),
-          base,
-          h("label", { textContent: "Model" }),
-          mid,
-          h("div", { className: "zia-ai-edit-row" }, find),
-          status,
-          found,
-          h("label", { textContent: "API key" }),
-          key,
-          h(
-            "label",
-            { className: "zia-ai-check" },
-            small,
-            h("span", {
-              textContent: "Small context window (for on-device or local models limited to about 4K tokens)",
+          { className: "zia-ai-form zia-ai-model-form" },
+          formHead(
+            preset.logo || "plus",
+            m?.name || preset.name || "Add a model",
+            preset.description,
+            preset.keyLabel || "Get an API key",
+            preset.keyUrl
+          ),
+          formField("Name", name),
+          formField(type === "anthropic" ? "Anthropic API" : "Server address (OpenAI-compatible)", base),
+          formField("Model", formLine(mid, find), status, found),
+          formField(
+            "API key",
+            key,
+            h("div", {
+              className: "zia-ai-note",
+              textContent: "The key is saved in your Firefox profile and sent only to this provider.",
             })
           ),
-          h("label", { className: "zia-ai-check" }, vision, h("span", { textContent: "Can read images" })),
-          ...(type === "anthropic"
-            ? []
-            : [
-                h(
-                  "label",
-                  { className: "zia-ai-check" },
-                  reasoning,
-                  h("span", { textContent: "Reasoning model (sends the Effort setting to it)" })
-                ),
-              ]),
-          h("div", {
-            className: "zia-ai-note",
-            textContent: "The key is saved in your Firefox profile and sent only to this provider.",
-          }),
           h(
             "div",
-            { className: "zia-ai-edit-row" },
+            { className: "zia-ai-form-field zia-ai-form-checks" },
+            h(
+              "label",
+              { className: "zia-ai-check" },
+              small,
+              h("span", {
+                textContent: "Small context window (for on-device or local models limited to about 4K tokens)",
+              })
+            ),
+            h("label", { className: "zia-ai-check" }, vision, h("span", { textContent: "Can read images" })),
+            ...(type === "anthropic"
+              ? []
+              : [
+                  h(
+                    "label",
+                    { className: "zia-ai-check" },
+                    reasoning,
+                    h("span", { textContent: "Reasoning model (sends the Effort setting to it)" })
+                  ),
+                ])
+          ),
+          h(
+            "div",
+            { className: "zia-ai-form-foot" },
             h("button", { className: "zia-ai-btn", textContent: "Cancel", onclick: cancel }),
             save
           )
@@ -22557,6 +22581,7 @@ exit 0
     }
     const CLAUDE_PRESET = {
       type: "anthropic",
+      logo: "claude",
       name: "Claude",
       base: "https://api.anthropic.com",
       vision: true,
@@ -22567,6 +22592,7 @@ exit 0
     };
     const OPENAI_PRESET = {
       type: "openai",
+      logo: "openai",
       name: "OpenAI / ChatGPT API",
       base: "https://api.openai.com/v1",
       requiresKey: true,
@@ -22576,6 +22602,7 @@ exit 0
     };
     const DEEPSEEK_PRESET = {
       type: "openai",
+      logo: "deepseek",
       name: "DeepSeek",
       base: "https://api.deepseek.com/v1",
       model: "deepseek-flash",
@@ -22587,6 +22614,7 @@ exit 0
     };
     const OLLAMA_PRESET = {
       type: "openai",
+      logo: "ollama",
       name: "Ollama",
       base: "http://localhost:11434/v1",
       keyUrl: "https://ollama.com/download",

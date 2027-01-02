@@ -37,11 +37,11 @@
       background-color 0.3s;
   }
   .zia-ai-onb-steps i.done {
-    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent-lit) 45%, transparent);
   }
   .zia-ai-onb-steps i.on {
     width: 22px;
-    background: var(--accent);
+    background: var(--accent-lit);
   }
   .zia-ai-onb {
     gap: 14px;
@@ -102,33 +102,24 @@
     font-size: 14px;
     text-wrap: pretty;
   }
+  /* flat, in the colour of the button below it. A highlight inside its edge came out as pale corners around a rounder shape. */
   .zia-ai-onb-mark {
-    width: 44px;
-    height: 44px;
+    width: 72px;
+    height: 72px;
     margin: 0 auto 4px;
-    border-radius: 14px;
+    border-radius: 22px;
     display: grid;
     place-items: center;
-    color: #fff;
-    background: linear-gradient(
-      145deg,
-      color-mix(in oklab, var(--tint) 85%, #ff8fb8),
-      color-mix(in oklab, var(--tint) 80%, #6bc9ff)
-    );
-    box-shadow:
-      0 8px 22px color-mix(in srgb, var(--tint) 45%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    width: 76px;
-    height: 76px;
-    border-radius: 24px;
+    color: var(--on-accent);
+    background: var(--accent-lit);
     animation:
       zia-ai-onb-in 0.4s var(--ease) both,
       zia-ai-float 4.4s 0.4s ease-in-out infinite;
   }
   .zia-ai-onb-mark .zia-ai-svg {
-    width: 38px;
-    height: 38px;
-    stroke-width: 1.4;
+    width: 36px;
+    height: 36px;
+    stroke-width: 1.3;
   }
   .zia-ai-onb-cards,
   .zia-ai-onb-rows {
@@ -144,9 +135,8 @@
     place-items: center;
     font-weight: 750;
     font-size: 16px;
-    color: #fff;
-    background: linear-gradient(145deg, hsl(var(--h, 250) 78% 62%), hsl(calc(var(--h, 250) + 36) 80% 54%));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    color: var(--accent-lit);
+    background: color-mix(in srgb, var(--accent-lit) 16%, transparent);
   }
   .zia-ai-onb-tile.zia-ai-logo {
     background: color-mix(in srgb, var(--fg) 8%, transparent);
@@ -162,7 +152,7 @@
     height: 18px;
     color: var(--mute);
   }
-  .zia-ai-onb > .zia-ai-onb-tile .zia-ai-logo-svg {
+  :is(.zia-ai-onb, .zia-ai-form-head) > .zia-ai-onb-tile .zia-ai-logo-svg {
     width: 30px;
     height: 30px;
   }
@@ -170,7 +160,7 @@
     width: 18px;
     height: 18px;
   }
-  .zia-ai-onb > .zia-ai-onb-tile {
+  :is(.zia-ai-onb, .zia-ai-form-head) > .zia-ai-onb-tile {
     width: 56px;
     height: 56px;
     border-radius: 18px;
@@ -186,23 +176,22 @@
     box-sizing: border-box;
     padding: 12px 14px 12px 12px;
     text-align: start;
-    border: 1px solid var(--line);
-    border-radius: 18px;
+    border: 0;
+    border-radius: 16px;
     background: var(--card);
     color: inherit;
     font: inherit;
     cursor: pointer;
     transition:
       transform 0.18s var(--ease),
-      background-color 0.15s,
-      border-color 0.15s,
-      box-shadow 0.2s;
+      background-color 0.15s;
   }
   .zia-ai-onb-card:hover {
-    transform: translateY(-1px);
-    background: var(--soft2);
-    border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--tint) 18%, transparent);
+    background: color-mix(in srgb, var(--fg) 14%, transparent);
+  }
+  .zia-ai-onb-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .zia-ai-onb-card:active {
     transform: scale(0.985);
@@ -226,8 +215,8 @@
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent);
+    background: color-mix(in srgb, var(--accent-lit) 18%, transparent);
+    color: var(--accent-lit);
   }
   .zia-ai-onb-card-text > span {
     font-size: 12.5px;
@@ -253,8 +242,8 @@
     gap: 12px;
   }
   .zia-ai-onb-row .zia-ai-onb-tile {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--accent);
+    background: color-mix(in srgb, var(--accent-lit) 16%, transparent);
+    color: var(--accent-lit);
     box-shadow: none;
   }
   .zia-ai-onb-row > div {
@@ -299,9 +288,6 @@
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--accent);
-    box-shadow: none;
   }
   .zia-ai-onb-center {
     display: flex;
@@ -326,22 +312,13 @@
     border-radius: 999px;
     padding: 9px 20px;
     font-size: 13.5px;
-    font-weight: 650;
-    transition:
-      background-color 0.15s,
-      transform 0.12s var(--ease),
-      box-shadow 0.2s,
-      opacity 0.15s;
-  }
-  .zia-ai-onb .zia-ai-btn.zia-ai-primary {
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--tint) 40%, transparent);
+    font-weight: 600;
   }
   .zia-ai-onb .zia-ai-btn:active {
     transform: scale(0.96);
   }
   .zia-ai-onb .zia-ai-btn[disabled] {
     opacity: 0.45;
-    box-shadow: none;
     pointer-events: none;
   }
   .zia-ai-onb-ghost {
@@ -374,10 +351,7 @@
     display: grid;
     place-items: center;
     color: #fff;
-    background: linear-gradient(145deg, #4fd99b, #2fbf86);
-    box-shadow:
-      0 8px 24px rgba(63, 207, 142, 0.4),
-      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    background: #2fb57f;
     animation:
       zia-ai-onb-in 0.4s var(--ease) both,
       zia-ai-pop-soft 0.5s 0.1s var(--ease) both;
@@ -436,8 +410,14 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* (only the one that's chosen is coloured) */
+  .zia-ai-seg .zia-ai-chip {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    background: var(--soft2);
+  }
   .zia-ai-seg .zia-ai-chip.on {
-    background: var(--accent);
+    background: var(--accent-lit);
     color: var(--on-accent);
   }
   .zia-ai-found .zia-ai-chip {
