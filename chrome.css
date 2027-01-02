@@ -13130,11 +13130,11 @@ button[part~="dialog-button"][default]::after {
     border-color: transparent !important;
   }
 }
-/* With Glass on (zia.glass), a list with more past its top or foot goes out of focus and fades
-   away there, in place of the line Zen rules across it: the tab list, and the Library's lists
-   and spaces. The fade is a mask on what scrolls, so it's right over any colour behind, and the
-   blur is a strip over that end, outside the mask: inside one, or in a see-through layer, the
-   names showed sharp as well as blurred. (--zia-list-fade, the foot's, is from 09) */
+/* With Glass on (zia.glass), a list with more past its top or foot fades away there, in place of
+   the line Zen rules across it: the tab list, and the Library's lists and spaces, which go out of
+   focus there too. The fade is a mask on what scrolls, so it's right over any colour behind, and
+   the Library's blur is a strip over that end, outside the mask: inside one, or in a see-through
+   layer, the names showed sharp as well as blurred. (--zia-list-fade, the foot's, is from 09) */
 @property --zia-list-fade-head {
   syntax: "<length>";
   inherits: false;
@@ -13146,7 +13146,8 @@ button[part~="dialog-button"][default]::after {
     --zia-list-edge: 26px;
     --zia-list-blur: blur(3px);
 
-    /* (Firefox keeps the tabs' strip as a see-through layer of its own) */
+    /* (Firefox keeps the tabs' strip as a see-through layer of its own, in which the glass button
+       back to the open tab, 06, couldn't blur the names under it) */
     & #TabsToolbar {
       will-change: auto !important;
       isolation: isolate;
@@ -13167,37 +13168,19 @@ button[part~="dialog-button"][default]::after {
       --zia-list-fade: var(--zia-list-edge);
     }
 
-    /* The tab list: Zen's two lines are the strips (it shows and hides them). Its mask goes on
-       the scroll box inside it, below */
+    /* The tab list: no lines, and its mask goes on the scroll box inside it, below */
     & zen-workspace > arrowscrollbox[overflowing] {
       mask-image: none;
 
       &::before,
       &::after {
-        display: block !important;
-        height: var(--zia-list-edge) !important;
-        z-index: 1;
-        background: none !important;
-        backdrop-filter: var(--zia-list-blur);
-      }
-
-      &::before {
-        mask-image: linear-gradient(to bottom, #000 40%, transparent);
-      }
-
-      &::after {
-        mask-image: linear-gradient(to top, #000 40%, transparent);
+        display: none !important;
       }
     }
 
     /* (not while a tab's dragged: it's glass too, and has to see the names it passes over) */
     &:is([zia-dragging-tab], :has(#tabbrowser-tabs[zia-settling])) zen-workspace > arrowscrollbox[overflowing] {
       --zia-list-mask: none;
-
-      &::before,
-      &::after {
-        display: none !important;
-      }
     }
 
     /* The Library's: each scrolls itself, so its strips are beside it, held to its ends */
