@@ -12127,6 +12127,182 @@ button[part~="dialog-button"][default]::after {
 :root:not(#zia-none):not(#zia-none-2):not([macOSNativeFullscreen]) .pointerlockfswarning[ontop] {
   translate: 0 12px !important;
 }
+/* Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull
+   request tab and its unread mail, day, pages or files open beside it), drawn as Zia draws the
+   rest. As the site panel (25-site-panel.css) its colours are Zen's own: a pop-up window of its
+   own, it's on the system's see-through material, light or dark with macOS, and everything on it
+   is mixed from its ink. The rows light up as tabs do, with no lines between them, and the two
+   round buttons over the foot of the list are glass, both alike: Zen drew one as a flat grey disc
+   and the other as a black one. */
+#zen-integrations-panel {
+  --panel-border-color: transparent !important;
+  /* (round, not Zia's squircle: the box Firefox draws the panel with is inside it, where a
+     stylesheet Sine loads can't reach, ::part() included. A pixel more, for that box's border) */
+  --panel-border-radius: calc(var(--zia-tab-card-radius) + 1px) !important;
+  --arrowpanel-border-color: transparent !important;
+  --arrowpanel-border-radius: calc(var(--zia-tab-card-radius) + 1px) !important;
+  /* (light or dark as the panel is, not as the space is) */
+  --zia-preview-edge: var(--zia-glass-edge-lit-dark);
+  --zia-preview-bead-edge: var(--zia-glass-edge-dark);
+  --zia-preview-line: color-mix(in srgb, currentColor 10%, transparent);
+  --zia-preview-tile: color-mix(in srgb, currentColor 9%, transparent);
+  --zia-preview-tile-hover: color-mix(in srgb, currentColor 14%, transparent);
+  --zia-preview-tile-active: color-mix(in srgb, currentColor 22%, transparent);
+  /* how much of the list's foot the buttons take up */
+  --zia-preview-foot: calc(var(--zen-integrations-action-size) + 16px);
+
+  @media (prefers-color-scheme: light) {
+    --zia-preview-edge: var(--zia-glass-edge-soft-light);
+    --zia-preview-bead-edge: var(--zia-glass-edge-light);
+  }
+
+  & .zen-integrations-wrapper {
+    border-radius: var(--zia-tab-card-radius) !important;
+    corner-shape: round !important;
+    overflow: clip;
+
+    /* the edge, over the rows: a hairline all the way round, and the glass's lights */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      border-radius: inherit;
+      corner-shape: round !important;
+      box-shadow: inset 0 0 0 0.5px var(--zia-preview-line), var(--zia-preview-edge);
+      pointer-events: none;
+    }
+  }
+
+  /* the lists: mail, and pages or files */
+  & .zen-integrations-messages {
+    box-sizing: border-box;
+    padding: 5px;
+    scrollbar-width: none;
+  }
+
+  /* (the last row can be scrolled clear of the buttons, and the ones passing under them fade out) */
+  & .zen-integrations-body[with-actions] .zen-integrations-messages {
+    padding-bottom: var(--zia-preview-foot);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--zia-preview-foot) - 12px), transparent calc(100% - var(--zia-preview-foot) / 2));
+  }
+
+  & :is(.zen-integrations-mail, .zen-integrations-page, .zen-integrations-pull) {
+    padding: 8px 9px !important;
+    border: none !important;
+    border-radius: calc(9.5px * var(--zia-squircle-row-grow)) !important;
+    corner-shape: var(--zia-squircle-row) !important;
+    transition: background-color 0.12s ease;
+
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 8%, transparent) !important;
+    }
+
+    &:active {
+      background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
+    }
+  }
+
+  & .zen-integrations-pull {
+    width: calc(100% - 10px) !important;
+    margin: 5px !important;
+  }
+
+  /* the round buttons: options, and a new message, event or page */
+  & .zen-integrations-action {
+    color: color-mix(in srgb, currentColor 85%, transparent) !important;
+
+    &:hover {
+      color: inherit !important;
+    }
+
+    &::before {
+      /* (solid without Glass, as rows go by under them) */
+      background: color-mix(in srgb, currentColor 12%, var(--arrowpanel-background)) !important;
+      border: none !important;
+      border-radius: var(--zia-pill) !important;
+      corner-shape: round !important;
+      box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 8%, transparent) !important;
+      transition: background-color 0.12s ease, transform 0.12s ease !important;
+    }
+
+    &:hover::before {
+      background: color-mix(in srgb, currentColor 18%, var(--arrowpanel-background)) !important;
+      transform: none !important;
+    }
+
+    &:active:hover::before {
+      transform: scale(0.97) !important;
+    }
+  }
+
+  /* the buttons with words: turn previews on, open the site to sign in, try again, join a meeting */
+  & :is(.zen-integrations-message-buttons toolbarbutton, .zen-integrations-join-meeting) {
+    appearance: none !important;
+    min-height: 30px;
+    padding: 4px 14px !important;
+    border: none !important;
+    border-radius: var(--zia-pill) !important;
+    corner-shape: round !important;
+    background: var(--zia-preview-tile) !important;
+    box-shadow: var(--zia-preview-bead-edge) !important;
+    transition: background-color 0.12s ease;
+
+    &::before {
+      display: none !important;
+    }
+
+    &:hover {
+      background: var(--zia-preview-tile-hover) !important;
+    }
+
+    &:active {
+      background: var(--zia-preview-tile-active) !important;
+    }
+  }
+
+  /* ("Don't ask again": only its words until it's hovered) */
+  & .zen-integrations-message-buttons .zen-ghost-button:not(:hover) {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  & .zen-integrations-join-meeting {
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+
+    /* (the line under it went with the lines between the rows) */
+    &::after {
+      display: none !important;
+    }
+  }
+}
+
+@media -moz-pref("zia.glass") {
+  /* (over the system's material, the address pop-up's own grey or white, as see-through as it is
+     there: Zen's was nearly black) */
+  #zen-integrations-panel {
+    --zen-panel-translucent-background: light-dark(rgba(248, 249, 250, 0.68), rgba(44, 44, 44, 0.68)) !important;
+    /* (the dark glass edge has a line of its own) */
+    --zia-preview-line: light-dark(rgba(0, 0, 0, 0.1), transparent);
+  }
+
+  #zen-integrations-panel .zen-integrations-action {
+    &::before {
+      background: var(--zia-preview-tile) !important;
+      backdrop-filter: blur(8px) saturate(1.6);
+      box-shadow: var(--zia-preview-bead-edge) !important;
+    }
+
+    &:hover::before {
+      background: var(--zia-preview-tile-hover) !important;
+    }
+
+    &:active::before {
+      background: var(--zia-preview-tile-active) !important;
+    }
+  }
+}
 /* The rename card (tidy-downloads/tidy-downloads.js; Tidy Downloads, by
    Bxthesda and Zylaah, with their permission): a small copy of Zia's glass
    address pop-up, floating just above the sidebar's foot as Zen's own
@@ -12626,7 +12802,7 @@ button[part~="dialog-button"][default]::after {
 
   :root:not(#zia-none) :is(#window-modal-dialog, .content-prompt-dialog) .dialogBox {
     border-color: transparent !important;
-    box-shadow: light-dark(0 0 transparent, 0 0 0 0.5px rgba(255, 255, 255, 0.1)), var(--zia-glass-edge-lit), 0 24px 60px rgba(0, 0, 0, 0.4) !important;
+    box-shadow: 0 0 0 0.5px light-dark(transparent, rgba(255, 255, 255, 0.1)), var(--zia-glass-edge-lit), 0 24px 60px rgba(0, 0, 0, 0.4) !important;
   }
 
   /* (the message is a page of its own in that box, with a colour of its own) */

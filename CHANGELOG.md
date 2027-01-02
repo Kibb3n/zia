@@ -37,6 +37,9 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull request tab) look like the rest
+  of Zia: its edge, rows that light up as tabs do with no lines between them, and round buttons that match. With Glass on
+  they're the address bar's grey or white, and the buttons are glass. The last email isn't stuck under the buttons any more.
 - Switching Zia off in Sine Mods leaves Zen looking right. The window keeps Zia's look, and Zia offers to restart Zen,
   which then comes back as it was without Zia: its sidebar button in its own place, its own settings, and the icons
   you've given folders and spaces still there. Zia's settings are kept, and switching it back on puts everything back.
@@ -128,6 +131,7 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- With Glass on, the messages that wait for an answer (like Zen's before it quits) have their edge and shadow again.
 - Several tabs dragged up where there are no essentials yet all become essentials. Only the one in hand did.
 - Several tabs dragged at once land where you let go. The gap for them opened rows away from the pointer, and they went
   there instead.
