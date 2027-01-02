@@ -171,6 +171,8 @@ Every release of Zia, newest first. The format follows
 - "Scroll to tab", on the button that takes you back to the open tab, isn't cut off as the button opens.
 - With the address bar in the sidebar and Glass on, the list's corners open smoothly when you click the bar. They jumped
   from small to large, and the glass's edge was missing from three of them until the end.
+- Full screen on a Mac: the close, minimise and zoom buttons are there each time you bring down the bar at the top of the
+  screen. Sometimes they were missing from it until you left full screen.
 - With Glass on, the messages that wait for an answer (like Zen's before it quits) have their edge and shadow again.
 - Several tabs dragged up where there are no essentials yet all become essentials. Only the one in hand did.
 - Several tabs dragged at once land where you let go. The gap for them opened rows away from the pointer, and they went

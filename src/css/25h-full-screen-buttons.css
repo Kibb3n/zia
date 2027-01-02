@@ -1,0 +1,11 @@
+/* Where Firefox is told macOS's window buttons are while in full screen, when the page's own
+   box for them is gone (28ib-full-screen-buttons.js). Draws nothing and takes no clicks. */
+#zia-full-screen-buttons {
+  position: fixed;
+  top: 9px;
+  left: 13px;
+  height: 14px;
+  appearance: auto;
+  -moz-default-appearance: -moz-window-button-box;
+  pointer-events: none;
+}
