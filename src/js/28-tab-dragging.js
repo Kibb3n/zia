@@ -2027,8 +2027,30 @@
       }
     };
 
+    // What's in hand when several tabs are dragged, as it shows now: its tile over the
+    // essentials, its page's picture away from the sidebar, or its row (28-tab-drag-stack.js)
+    let stack = null;
+    const stackLead = () => {
+      if (!drag?.tab?.isConnected) {
+        return null;
+      }
+      if (proxy) {
+        return { node: bgOf(proxy) || proxy, shape: proxy.hasAttribute("zen-essential") ? "tile" : "row" };
+      }
+      if (thumb) {
+        return { node: thumb, shape: thumb.hasAttribute("zia-leaving") ? "row" : "picture", solid: true };
+      }
+      return { node: bgOf(drag.tab) || drag.tab, shape: "row" };
+    };
+
     const begin = (target, event) => {
       if (!target || target.hasAttribute?.("zen-essential")) {
+        return;
+      }
+      // (the window and the tab list both hear a drag start. Begun a second time, the other
+      // selected tabs had folded away already, and where the dragged one was before they did
+      // was lost)
+      if (drag && event?.type === "dragstart" && drag.event === event) {
         return;
       }
       const folder = isFolderEl(target) ? target : null;
@@ -2040,13 +2062,14 @@
       const split = !folder && target.group?.hasAttribute?.("split-view-group") ? target.group : null;
       const moving = folder || split || target;
       // Several tabs selected: the others fold into the one dragged (out of the list, the
-      // rows closing up, a count on it), as macOS drags several things; Firefox moves them
-      // all on the drop, and they show again there. (Only the dragged one moved, and the
-      // rest jumped across on the drop.)
+      // rows closing up, a count on it, and a stack of them behind it), as macOS drags several
+      // things; they're all moved on the drop, and show again there. (Only the dragged one
+      // moved, and the rest jumped across on the drop.)
       let companions = 0;
       // (where the dragged tab was before those above it folded away, for the first move to
       // measure how far it rose, #396)
       let foldedFrom = null;
+      let closeUp = null;
       if (!folder && !split && target.multiselected) {
         const startTop = target.getBoundingClientRect().top;
         const others = gBrowser.selectedTabs.filter((tab) => tab !== target && !tab.hasAttribute("zen-essential") && tab.isConnected);
@@ -2063,6 +2086,15 @@
         // (the list let out of its box before they fold: the rows closing up overflow it a
         // moment, it looked scrollable, stayed clipped, and cut the dragged tab off, #396)
         unclipAround(target);
+        stack?.drop();
+        stack = null;
+        if (others.length) {
+          const all = gBrowser.tabs;
+          const at = all.indexOf(target);
+          const away = (tab) => Math.abs(all.indexOf(tab) - at);
+          const lead = { node: bgOf(target) || target, shape: "row" };
+          stack = makeTabStack([...others].sort((a, b) => away(a) - away(b)), () => stackLead() || lead);
+        }
         for (const tab of others) {
           tab.setAttribute("zia-drag-companion", "true");
         }
@@ -2070,12 +2102,18 @@
           target.setAttribute("zia-drag-count", String(others.length + 1));
           companions = others.length;
           foldedFrom = startTop;
-          for (const [node, top] of before) {
-            const now = node.getBoundingClientRect().top;
-            if (Math.abs(top - now) > 0.5) {
-              node.animate([{ translate: `0 ${top - now}px` }, { translate: "0 0" }], { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+          // (laid out now they've folded: what's measured below is read as last laid out)
+          target.getBoundingClientRect();
+          // (once the rows are measured, below: measured as they slid, they counted as still
+          // where they'd been, so the gap opened, and the tabs landed, rows away from the pointer)
+          closeUp = () => {
+            const slides = [...before].map(([node, top]) => [node, top - node.getBoundingClientRect().top]);
+            for (const [node, by] of slides) {
+              if (Math.abs(by) > 0.5) {
+                node.animate([{ translate: `0 ${by}px` }, { translate: "0 0" }], { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+              }
             }
-          }
+          };
         }
       }
       const rows = measureRows(folder ? null : target);
@@ -2131,7 +2169,9 @@
         return { start: parseFloat(style?.marginInlineStart) || 0, end: parseFloat(style?.marginInlineEnd) || 0 };
       };
       noLanding();
+      closeUp?.();
       drag = {
+        event,
         split,
         bg,
         content,
@@ -3698,6 +3738,8 @@
       easeOutWidth(tab);
       makeRoom(null);
       dropProxy();
+      stack?.drop();
+      stack = null;
       drag = null;
       pending = null;
       document.documentElement.removeAttribute("zia-dragging-tab");
@@ -3781,6 +3823,14 @@
 
     const settle = () => {
       const droppedTab = drag?.tab || essentialDropped || null;
+      // (let go away from the sidebar, in a split or a window of its own, it goes from there)
+      const flying = drag?.away ? null : stack;
+      if (flying) {
+        flying.hold();
+      } else {
+        stack?.drop();
+      }
+      stack = null;
       if (drag?.moving && !drag.essentials && !drag.away && droppedFrom === null && isRealDrop) {
         const from = drag.moving.getBoundingClientRect();
         // (and where its background showed: a tab over a folder is drawn
@@ -3807,9 +3857,9 @@
       drag = null;
       pending = null;
       document.documentElement.removeAttribute("zia-dragging-tab");
-      // The tabs folded into the dragged one unfold where they've landed, growing out under
-      // it: shown again at once, they showed back where they'd been for a frame and then
-      // jumped across as the drop placed them a step later
+      // The tabs folded into the dragged one unfold where they've landed, their rows opening
+      // for them and the stack flying out to them: shown again at once, they showed back where
+      // they'd been for a frame and then jumped across as the drop placed them a step later
       const folded = [...document.querySelectorAll("[zia-drag-companion]")];
       if (folded.length) {
         setTimeout(() => {
@@ -3831,6 +3881,7 @@
               );
             }
           }
+          flying?.land(droppedTab);
         }, 0);
       }
       for (const tab of document.querySelectorAll("[zia-drag-count]")) {

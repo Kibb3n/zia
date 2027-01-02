@@ -8,6 +8,9 @@ Every release of Zia, newest first. The format follows
 
 ### Added
 
+- Drag several selected tabs and you see them all: the others fly in behind the one in hand as a small stack, trail after
+  it as it moves, and fly out to their places when you let go. They come along over the essentials and out over the page
+  too. Only the top one showed before.
 - PDFs have page tools: Option-click (Alt) the viewer's ⋮ button. For all the pages, or ones like "1-3, 5":
   save them as their own PDF, split them up, delete them, reverse them, save them as pictures or text, save a smaller
   copy, number them or watermark them. It also adds other PDFs and pictures, saves with notes and forms
@@ -103,6 +106,8 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Several tabs dragged at once land where you let go. The gap for them opened rows away from the pointer, and they went
+  there instead.
 - The sidebar's player shows up when it should. It went missing, with the sound still on, once a page went on to its next
   video or was reloaded, if you paused a video just as it started, if you played one again soon after closing its card, and
   for a video in picture-in-picture until some other player had been shown. It stays in a full-screen window too.

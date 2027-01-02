@@ -363,16 +363,75 @@ zen-split-fake-tab {
 }
 
 /* Several selected tabs dragged together (28-tab-dragging.js): the others are
-   folded into the dragged one, out of the list, and it shows how many, and
-   as a small stack (the edges of the tabs under it) */
+   folded into the dragged one, out of the list, and it shows how many */
 .tabbrowser-tab[zia-drag-companion] {
   display: none !important;
 }
 
-.tabbrowser-tab[zia-drag-count] > .tab-stack > .tab-background {
-  box-shadow:
-    0 3px 0 -1px color-mix(in srgb, currentColor 16%, transparent),
-    0 6px 0 -2px color-mix(in srgb, currentColor 9%, transparent) !important;
+/* ...and as a stack behind it (28-tab-drag-stack.js). Solid: they pass over the
+   other rows, and over each other */
+.zia-drag-stack {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  overflow: hidden;
+  pointer-events: none;
+  --zia-stack-bg: rgb(46, 46, 46);
+  --zia-stack-edge: rgba(255, 255, 255, 0.13);
+  color: rgb(255, 255, 255);
+
+  :root[zia-light] & {
+    --zia-stack-bg: rgb(250, 250, 250);
+    --zia-stack-edge: rgba(0, 0, 0, 0.12);
+    color: rgb(20, 20, 20);
+  }
+
+  & > div {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--zia-stack-bg);
+    box-shadow: inset 0 0 0 1px var(--zia-stack-edge), 0 2px 6px rgba(0, 0, 0, 0.16);
+    font-size: 13px;
+    will-change: transform;
+  }
+
+  & img {
+    position: absolute;
+    left: var(--zia-stack-icon, 8px);
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    translate: 0 -50%;
+    transition: left 140ms ease-out, translate 140ms ease-out;
+  }
+
+  & span {
+    position: absolute;
+    left: var(--zia-stack-name, 32px);
+    right: 8px;
+    top: 50%;
+    translate: 0 -50%;
+    overflow: clip;
+    white-space: nowrap;
+    mask-image: linear-gradient(to left, transparent, black 16px);
+    transition: opacity 100ms ease-out;
+  }
+
+  /* (over the essentials, or out over the page: its icon alone, in the middle) */
+  &:is([zia-shape="tile"], [zia-shape="picture"]) {
+    & img {
+      left: 50%;
+      translate: -50% -50%;
+    }
+
+    & span {
+      opacity: 0;
+    }
+  }
 }
 
 /* (its close button out of the way, so the count has room: squeezed past it,

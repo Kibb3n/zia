@@ -93,7 +93,7 @@ Essentials become tiles, a space's colour carries through, and folders get colou
 <details>
 <summary>Tabs and spaces</summary>
 
-- Drag a tab and the rows slide aside for it; over the essentials it becomes a tile.
+- Drag a tab and the rows slide aside for it; over the essentials it becomes a tile. Drag several at once and the rest follow in a stack.
 - Hover a tab for a card with a picture of the page, its title and a few actions. Tabs asleep keep their last picture.
 - Hold **Cmd** (**Ctrl** on Windows and Linux) to number your tabs, type a number and let go to go there. Settings can make it **Option** (**Alt**) instead.
 - **Cmd/Ctrl+Z** reopens what you just closed, folders and splits included.
