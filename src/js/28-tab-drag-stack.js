@@ -162,6 +162,11 @@
         for (const card of cards) {
           card.from = { x: card.x, y: card.y, w: card.w, h: card.h, turn: card.turn, fade: card.fade };
           card.wait = (Math.min(card.depth, STACK_SHOWN) - 1) * 18;
+          // (into the essentials it goes as a tile, its icon alone)
+          if (card.tab.hasAttribute("zen-essential")) {
+            card.node.setAttribute("zia-tile", "true");
+            card.node.style.borderRadius = getComputedStyle(bgOf(card.tab)).borderRadius;
+          }
           if (card.tab.isConnected) {
             card.tab.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: card.wait + STACK_FLY_MS });
           }

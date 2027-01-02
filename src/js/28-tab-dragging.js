@@ -1139,6 +1139,12 @@
       }
     };
 
+    // The tabs going with the one in hand, itself included, in their order (null if it's alone)
+    const selectedWith = (tab) =>
+      tab.multiselected
+        ? gBrowser.selectedTabs.filter((t) => t.isConnected && !t.hasAttribute("zen-essential") && !t.group?.hasAttribute?.("split-view-group"))
+        : null;
+
     const placeDropped = (tab, target) => {
       if (!tab?.isConnected) {
         return;
@@ -1656,6 +1662,9 @@
         return;
       }
       landingTab = tab;
+      // (several at once: measured once the others are back beside it, settle(), or it flew to
+      // where it would be on its own and jumped)
+      const party = !!drag?.companions;
       const done = () => {
         tile.remove();
         tab.removeAttribute("zia-to-essential");
@@ -1673,7 +1682,8 @@
           done();
         }
       };
-      setTimeout(
+      const soon = (then) => setTimeout(then, 0);
+      (party ? (then) => soon(() => soon(then)) : soon)(
         () =>
           whenEssential(() => {
             tab.removeAttribute("zia-essential-enter");
@@ -1691,8 +1701,7 @@
             tile.style.setProperty("top", `${Math.round(box.top + box.height / 2 - off.y)}px`, "important");
             sizeCopy(tile, box.width, box.height);
             setTimeout(done, PROXY_MS + 20);
-          }),
-        0
+          })
       );
     };
 
@@ -3398,11 +3407,18 @@
         }
         if (tab && drag.essentials) {
           if (drag.noTiles) {
+            // (several selected all go in, in their order, as Zen does where there are essentials
+            // already. More than fit: the ones at the end stay behind, never the one in hand)
+            const party = selectedWith(tab) || [tab];
+            const room = (window.gZenPinnedTabManager?.maxEssentialTabs || Infinity) - (gBrowser._numZenEssentialItems || 0);
+            while (party.length > Math.max(1, room)) {
+              party.splice(party.at(-1) === tab ? -2 : -1, 1);
+            }
             setTimeout(() => {
               try {
-                window.gZenPinnedTabManager?.addToEssentials?.(tab);
+                window.gZenPinnedTabManager?.addToEssentials?.(party.filter((t) => t.isConnected));
               } catch (err) {
-                console.error("[Zia] Could not add the first essential:", err);
+                console.error("[Zia] Could not add the first essentials:", err);
               }
             }, 0);
           }
@@ -3438,9 +3454,7 @@
           // Zia places it, Zen's drop not run: told to drop it where it was, Zen still took a tab
           // in a closed folder out of it for a frame (its favicon flashing left of where it lands).
           // Several selected go with it (finishDrop), in the order they're in now.
-          const party = tab.multiselected
-            ? gBrowser.selectedTabs.filter((t) => t.isConnected && !t.hasAttribute("zen-essential") && !t.group?.hasAttribute?.("split-view-group"))
-            : null;
+          const party = selectedWith(tab);
           event.preventDefault();
           event.stopPropagation();
           heldFolder = target.folder || null;
@@ -3867,7 +3881,8 @@
             tab.removeAttribute("zia-drag-companion");
           }
           for (const tab of folded) {
-            if (!tab.isConnected) {
+            // (an essential has its cell at once: the tiles after it have theirs by it)
+            if (!tab.isConnected || tab.hasAttribute("zen-essential")) {
               continue;
             }
             const height = tab.getBoundingClientRect().height;

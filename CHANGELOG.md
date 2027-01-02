@@ -115,6 +115,7 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- Several tabs dragged up where there are no essentials yet all become essentials. Only the one in hand did.
 - Several tabs dragged at once land where you let go. The gap for them opened rows away from the pointer, and they went
   there instead.
 - The sidebar's player shows up when it should. It went missing, with the sound still on, once a page went on to its next
