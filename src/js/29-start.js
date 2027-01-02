@@ -407,6 +407,7 @@
     safely("registerScrollActor", registerScrollActor);
     safely("registerPdfActor", registerPdfActor);
     safely("watchPdfColours", watchPdfColours);
+    safely("watchBetterBoosts", watchBetterBoosts);
     safely("registerVideoActor", registerVideoActor);
     safely("watchVideoInView", watchVideoInView);
     safely("watchScrollInput", watchScrollInput);

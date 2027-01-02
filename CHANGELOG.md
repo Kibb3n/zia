@@ -8,6 +8,15 @@ Every release of Zia, newest first. The format follows
 
 ### Added
 
+- Better boosts. A boost can now change a site's own colours, where Zen's lays one tint over all of them: its background,
+  cards, text, links and buttons each get a colour of their own, and pictures stay as they are. There are 12 palettes,
+  one of them your space's colour, or pick all five yourself, off the page too. It can make a light site dark and a dark one
+  light, and a slider keeps as much of the site's own bright colours as you like.
+- Boosts also have more to change: the space between lines and letters, bolder text, underlined links, square or round
+  corners, dimmed, grey or hidden pictures, and no animations, shadows or scroll bars. A bar that follows you down the page
+  can scroll away with it. It's all in a panel of Zia's beside the page: shuffle for a new look, and hold the eye to see the
+  site as it was. Zen's tint, fonts, size, zap and code are in there too, and boosts you already have still work. "Better
+  boosts" in Settings turns it off, which brings back Zen's boosts.
 - The buttons under the address bar's list have keys: ⌃⌘ and a letter on a Mac (⌃⌘R reopens what you closed last), Alt
   and a letter on Windows and Linux. They're on the buttons when there's room, and in their tips. When there isn't,
   hold ⌃⌘ (Alt) and each icon turns into its letter. ⌃⌘⏎ (Ctrl+Alt+Enter) starts a chat with nothing typed, too.
