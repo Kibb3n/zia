@@ -12,7 +12,7 @@
 
   function moveSidebarToggle() {
     const placement = CustomizableUI.getPlacementOfWidget(SIDEBAR_TOGGLE_ID);
-    if (!placement) {
+    if (!placement || switchedOff) {
       return;
     }
     const single = Services.prefs.getBoolPref(SINGLE_TOOLBAR_PREF, true);

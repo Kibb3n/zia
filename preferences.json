@@ -732,6 +732,10 @@
     "defaultValue": "top",
     "options": [
       {
+        "label": "Sidebar",
+        "value": "sidebar"
+      },
+      {
         "label": "Top",
         "value": "top"
       },

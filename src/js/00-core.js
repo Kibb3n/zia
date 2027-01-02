@@ -1,5 +1,13 @@
 // Zia: built from src/js by scripts/build.sh. Edit the parts in src/js, not this file.
 (() => {
+  // Every mod switched off in Sine: it still runs their scripts, with no stylesheet. (Not in a
+  // new window while others have Zia until Zen restarts: 28ze-switched-off)
+  if (
+    Services.prefs.getBoolPref("sine.mods.disable-all", false) &&
+    ![...Services.wm.getEnumerator("navigator:browser")].some((win) => win !== window && win.__ziaLoaded)
+  ) {
+    return;
+  }
   // the script is running: takes away the stylesheet's card saying it isn't (30-script-notice)
   document.documentElement?.setAttribute("zia-js", "");
   if (window.__ziaLoaded) {

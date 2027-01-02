@@ -287,7 +287,7 @@ Open **Zia Settings** from the **⋯** menu, or with the settings button beside 
 | Centred address | Off |
 | Pop-up text from the left | Off |
 | Centred address bar | Off |
-| Address bar position | Top |
+| Address bar position: Sidebar, Top or Bottom | Where Zen has it |
 | Zia find bar | On |
 | Real new tabs | On |
 | Search page in new tabs | On |

@@ -270,9 +270,15 @@
   // loose Tabler file (before 2.58.0) to the same icon in the pack.
   const OLD_ICON_DIR = `${ICON_ROOT}/phosphor/`;
   const LOOSE_ICON_DIR = `${ICON_ROOT}/tabler/`;
+  // (and ones saved as files while Zia was switched off, 28ze-switched-off)
+  const ZIA_KEPT_ICONS = "chrome://sine/content/zia-icons/";
   let oldIconMap = null;
 
   function tablerFor(url) {
+    if (typeof url === "string" && url.startsWith(ZIA_KEPT_ICONS)) {
+      const path = url.slice(ZIA_KEPT_ICONS.length);
+      return path.startsWith("own/") ? `${OWN_ICON_PREFIX}${path.slice(4)}` : `${ICON_DIR}/${path}`;
+    }
     if (typeof url === "string" && url.startsWith(LOOSE_ICON_DIR)) {
       return `${ICON_DIR}/${url.slice(LOOSE_ICON_DIR.length)}`;
     }
@@ -293,6 +299,9 @@
   }
 
   function moveOffOldIcons() {
+    if (switchedOff) {
+      return;
+    }
     for (const folder of document.querySelectorAll("zen-folder")) {
       const icon = tablerFor(folder.iconURL);
       if (icon) {

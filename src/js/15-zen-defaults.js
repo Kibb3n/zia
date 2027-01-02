@@ -139,11 +139,6 @@
     // Dia's picture-in-picture has skip buttons and a progress line, which
     // Firefox only shows with its improved controls.
     set("media.videocontrols.picture-in-picture.improved-video-controls.enabled", true);
-    try {
-      defaults.setStringPref("zia.urlbar.position", "top");
-    } catch (err) {
-      noteError("zen defaults: set (2)", err);
-    }
   }
 
   // Zen's gap round the page followed once it's been set (zen.theme.content-element-separation):

@@ -320,15 +320,19 @@
   function start() {
     if (isLittleZenWindow()) {
       safely("startLittleZen", startLittleZen);
+      safely("watchSwitchedOff", watchSwitchedOff);
       return;
     }
     const urlbar = gURLBar.textbox || document.getElementById("urlbar");
 
+    safely("putZiaBack", putZiaBack);
+    safely("watchSwitchedOff", watchSwitchedOff);
     safely("applyZenDefaults", applyZenDefaults);
     safely("followZenGap", followZenGap);
     safely("tidyMenuSeparators", tidyMenuSeparators);
     safely("setupIconPack", setupIconPack);
     safely("watchOptions", watchOptions);
+    safely("followZenLayout", followZenLayout);
     safely("watchUrlbarPosition", watchUrlbarPosition);
     safely("watchPipWindows", watchPipWindows);
     safely("watchOutOfSightPip", watchOutOfSightPip);

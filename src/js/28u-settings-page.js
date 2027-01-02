@@ -136,7 +136,7 @@
     "zia.urlbar.center-text": ["Centred address", ""],
     "zia.urlbar.center-bar": ["Centred address bar", "As much room before it as after: the buttons either side balanced."],
     "zia.urlbar.center-text.pop-up-left": ["Pop-up text from the left", "When the address bar is opened."],
-    "zia.urlbar.position": ["Address bar position", ""],
+    "zia.urlbar.position": ["Address bar position", "Starts where Zen has it, and changes Zen's layout."],
     "zia.features.find-bar": ["Zia find bar", "For finding in the page."],
     "zia.newtab.real-tab": ["Real new tabs", "Cmd/Ctrl+T and + New Tab open a tab. Off: Zen's floating address bar."],
     "zia.newtab.search-engine": ["Search page in new tabs", "Your search engine's page, unless an extension has its own. Off: Zen's new tab page."],

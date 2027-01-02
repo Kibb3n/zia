@@ -37,6 +37,12 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- Switching Zia off in Sine Mods leaves Zen looking right. The window keeps Zia's look, and Zia offers to restart Zen,
+  which then comes back as it was without Zia: its sidebar button in its own place, its own settings, and the icons
+  you've given folders and spaces still there. Zia's settings are kept, and switching it back on puts everything back.
+  Before, the window lost its styling at once, with the space's name twice and no window buttons.
+- "Address bar position" in Settings starts where Zen has your address bar, and "Sidebar" is one of its choices. It and
+  Zen's own layout setting stay in step, whichever you change.
 - With Glass on, glass edges look as macOS 27's do again, as in 2.125.0: a brighter rim along the top and bottom, its light
   falling further in, and a thin dark line around.
 - With Glass on, the open tab, the address bar in the sidebar and the AI sidebar's message box have that edge, and tabs and

@@ -1,4 +1,47 @@
   const URLBAR_POSITION_PREF = "zia.urlbar.position";
+  // (the bottom, chosen before the address bar went in the sidebar: back to it after. Not named
+  // zia.urlbar.position-anything: whatever watches a setting hears of every one starting the same)
+  const URLBAR_BOTTOM_PREF = "zia.urlbar.bottom-before";
+  const SIDEBAR_EXPANDED_PREF = "zen.view.sidebar-expanded";
+
+  // The address bar's place starts as Zen's layout has it, in the sidebar or along the top, and
+  // the two stay in step: the layout changed in Zen's settings shows in Zia's, and the sidebar,
+  // top or bottom picked in Zia's changes Zen's layout.
+  function followZenLayout() {
+    const { prefs } = Services;
+    const inSidebar = () => prefs.getBoolPref(SINGLE_TOOLBAR_PREF, true) && prefs.getBoolPref(SIDEBAR_EXPANDED_PREF, true);
+    const follow = () => {
+      const sidebar = inSidebar();
+      let bottom = prefs.getStringPref(URLBAR_POSITION_PREF, "top") === "bottom";
+      if (sidebar && bottom) {
+        prefs.setBoolPref(URLBAR_BOTTOM_PREF, true);
+      } else if (!sidebar && prefs.getBoolPref(URLBAR_BOTTOM_PREF, false)) {
+        prefs.clearUserPref(URLBAR_BOTTOM_PREF);
+        bottom = true;
+      }
+      // (set before its default is: every window's onPick hears of each step, and would take a
+      // place that isn't the layout's for one you'd picked)
+      prefs.setStringPref(URLBAR_POSITION_PREF, sidebar ? "sidebar" : bottom ? "bottom" : "top");
+      prefs.getDefaultBranch("").setStringPref(URLBAR_POSITION_PREF, sidebar ? "sidebar" : "top");
+      if (sidebar || !bottom) {
+        prefs.clearUserPref(URLBAR_POSITION_PREF);
+      }
+    };
+    const onPick = () => {
+      const sidebar = prefs.getStringPref(URLBAR_POSITION_PREF, "top") === "sidebar";
+      if (sidebar === inSidebar()) {
+        return;
+      }
+      prefs.clearUserPref(URLBAR_BOTTOM_PREF);
+      prefs.setBoolPref(SINGLE_TOOLBAR_PREF, sidebar);
+      if (sidebar) {
+        prefs.setBoolPref(SIDEBAR_EXPANDED_PREF, true);
+      }
+    };
+    follow();
+    watchPrefs([SINGLE_TOOLBAR_PREF, SIDEBAR_EXPANDED_PREF], follow);
+    watchPrefs(URLBAR_POSITION_PREF, onPick);
+  }
 
   function watchUrlbarPosition() {
     const apply = () => {
