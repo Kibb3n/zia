@@ -1,7 +1,8 @@
 /* Better boosts (28zf-better-boosts.js): a boost's panel, over the page beside what it's
-   changing. A card as Zia Settings is (29-settings-page.css): a hover card's colour, squircle
-   and glass edge, the Library's switches, round-ended fields, choices in a track with the one
-   chosen lit as the selected tab. Light spaces follow from the same tokens. */
+   changing. Zen's little window in shape (one narrow column: a glowing pad of colour, the
+   fonts, a tile for each thing to do), and Zia's card in make: a hover card's colour, squircle
+   and glass edge, the Library's switches, round-ended fields. What's on takes the boost's own
+   colour (--accent, --on). Light spaces follow from the same tokens. */
 #zia-boost {
   --zia-boost-ink: var(--zia-sidebar-ink, rgb(255, 255, 255));
   --zia-boost-dim: color-mix(in srgb, var(--zia-boost-ink) 58%, transparent);
@@ -9,15 +10,17 @@
   --zia-boost-fill: color-mix(in srgb, var(--zia-boost-ink) 7%, transparent);
   --zia-boost-hover: color-mix(in srgb, var(--zia-boost-ink) 12%, transparent);
   --zia-boost-lit: color-mix(in srgb, var(--zia-boost-ink) 17%, transparent);
-  --zia-boost-blue: rgb(10, 132, 255);
+  --zia-boost-blue: var(--accent, rgb(10, 132, 255));
+  --zia-boost-sun: rgb(255, 210, 76);
+  --zia-boost-tile: calc(10px * var(--zia-squircle-grow));
   --zia-boost-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='rgba(255,255,255,0.6)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   position: fixed;
   inset: auto;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: 276px;
-  max-height: min(660px, 100vh - 16px);
+  width: 224px;
+  max-height: min(800px, 100vh - 16px);
   margin: 0;
   padding: 0;
   border: 0;
@@ -30,7 +33,7 @@
   font-weight: var(--zia-tab-weight);
   overflow: clip;
   -moz-window-dragging: no-drag;
-  transition: opacity 0.18s ease, scale 0.28s var(--zia-spring, ease), width 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: opacity 0.18s ease, scale 0.28s var(--zia-spring, ease), visibility 0.18s;
 
   @starting-style {
     opacity: 0;
@@ -43,13 +46,30 @@
     pointer-events: none;
   }
 
+  /* (out of the way while something's chosen on the page) */
+  &[choosing] {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.94;
+    pointer-events: none;
+  }
+
   /* (room for a line of code) */
-  &[tab="code"] {
+  &[page="code"] {
     width: 400px;
+  }
+
+  &:is([page="colours"], [page="more"]) {
+    width: 260px;
+  }
+
+  & [hidden] {
+    display: none !important;
   }
 
   :root[zia-light] & {
     --zia-boost-lit: rgb(255, 255, 255);
+    --zia-boost-sun: rgb(222, 146, 0);
     --zia-boost-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='rgba(0,0,0,0.5)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 
@@ -87,6 +107,11 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+
+    &.solid {
+      fill: currentColor;
+      stroke-width: 1;
+    }
   }
 
   /* ---------- the name, and the buttons beside it */
@@ -94,20 +119,20 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 1px;
-    padding: 9px 9px 0 8px;
+    padding: 8px 8px 4px;
   }
 
+  /* (in the middle of the panel, whatever's beside it) */
   & .zia-boost-name {
     display: flex;
     flex: 0 1 auto;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     height: 28px;
-    margin-inline-end: auto;
-    padding: 0 8px;
+    margin-inline: auto;
+    padding: 0 6px 0 9px;
     border-radius: var(--zia-pill);
-    font-weight: 600;
+    font-weight: 600 !important;
 
     &:hover {
       background: var(--zia-tab-hover-bg);
@@ -118,6 +143,19 @@
       height: 12px;
       opacity: 0.55;
     }
+  }
+
+  &:not([page="main"]) .zia-boost-name {
+    padding: 0 9px;
+    pointer-events: none;
+
+    & svg {
+      display: none;
+    }
+  }
+
+  &[page="main"] .zia-boost-icon:first-child {
+    margin-inline-end: 28px;
   }
 
   & .zia-boost-name-text {
@@ -152,19 +190,14 @@
     }
   }
 
-  & .zia-boost-site {
-    flex: none;
-    margin-top: -3px;
-    padding: 0 16px;
-    overflow: hidden;
-    color: var(--zia-boost-dim);
-    font-size: 0.85em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* the dice turns over once each roll */
+  & .zia-boost-head > :last-child svg {
+    rotate: calc(var(--rolls, 0) * 360deg);
+    transition: rotate 0.7s var(--zia-spring, ease);
   }
 
   /* ---------- choices side by side, the chosen one lit */
-  & :is(.zia-boost-tabs, .zia-boost-segments) {
+  & .zia-boost-segments {
     display: flex;
     flex: none;
     gap: 2px;
@@ -173,13 +206,9 @@
     background: var(--zia-boost-fill);
   }
 
-  & .zia-boost-tabs {
-    margin: 10px 12px 0;
-  }
-
-  & :is(.zia-boost-tab, .zia-boost-segment) {
+  & .zia-boost-segment {
     flex: 1 1 auto;
-    height: 26px;
+    height: 24px;
     padding: 0 6px;
     overflow: hidden;
     border-radius: var(--zia-pill);
@@ -187,37 +216,196 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     transition: background-color 0.12s ease;
+    font-size: 0.92em;
 
     &:hover {
       color: inherit;
     }
 
-    &:is([aria-selected="true"], [aria-checked="true"]) {
+    &[aria-checked="true"] {
       background: var(--zia-boost-lit);
       box-shadow: var(--zia-glass-edge);
       color: inherit;
     }
   }
 
-  & .zia-boost-segment {
-    height: 24px;
-    font-size: 0.92em;
-  }
-
-  /* ---------- what's in the open part */
+  /* ---------- what's in the open page, which slides in from the side it's on */
   & .zia-boost-body {
-    flex: 1;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 8px;
     min-height: 0;
-    padding: 2px 12px 14px;
+    padding: 4px 12px 12px;
     overflow: hidden auto;
     scrollbar-width: none;
+
+    &.arriving {
+      animation: zia-boost-arrive 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+  }
+
+  &[back] .zia-boost-body.arriving {
+    --from: -18px;
+  }
+
+  & .zia-boost-body > * {
+    flex: none;
+  }
+
+  & .zia-boost-foot {
+    flex: none;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--zia-boost-line);
+  }
+
+  /* ---------- tiles: a name and its icon, or only the icon */
+  & .zia-boost-tiles {
+    display: flex;
+    gap: 8px;
+  }
+
+  & .zia-boost-tile {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: var(--zia-boost-tile);
+    corner-shape: var(--zia-squircle) !important;
+    background: var(--zia-boost-fill);
+    font-weight: 600 !important;
+    transition: background-color 0.15s ease, color 0.15s ease, scale 0.25s var(--zia-spring, ease);
+
+    &:hover {
+      background: var(--zia-boost-hover);
+    }
+
+    &:active:hover {
+      scale: 0.97;
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--on);
+
+      &:hover {
+        background: color-mix(in srgb, var(--accent) 88%, var(--on));
+      }
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    & svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    /* (an icon by itself, in the middle) */
+    &:has(> svg:only-child) {
+      justify-content: center;
+      height: 34px;
+      padding: 0;
+    }
+  }
+
+  /* (the bulb lights, in a light boost) */
+  & .zia-boost-look .zia-boost-tile[aria-pressed="true"] {
+    background: var(--zia-boost-lit);
+    box-shadow: var(--zia-glass-edge);
+    color: inherit;
+
+    &:first-child {
+      color: var(--zia-boost-sun);
+
+      & svg {
+        filter: drop-shadow(0 0 5px currentColor);
+      }
+    }
+  }
+
+  & .zia-boost-zap {
+    height: 42px;
+
+    & svg {
+      color: var(--zia-boost-sun);
+      transition: scale 0.35s var(--zia-spring, ease), rotate 0.35s var(--zia-spring, ease);
+    }
+
+    &:hover svg {
+      scale: 1.2;
+      rotate: -8deg;
+    }
+
+    &[aria-pressed="true"] svg {
+      color: inherit;
+    }
+
+    & .zia-boost-count {
+      margin-inline-start: auto;
+      padding: 1px 7px;
+      border-radius: var(--zia-pill);
+      background: color-mix(in srgb, currentColor 18%, transparent);
+      color: inherit;
+      font-size: 0.85em;
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+
+  & .zia-boost-size {
+    padding: 0 4px;
+
+    & .zia-boost-tile-name {
+      flex: 1;
+      text-align: center;
+      font-weight: 600 !important;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  & .zia-boost-step {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 30px;
+    border-radius: var(--zia-pill);
+    opacity: 0.55;
+
+    &:hover {
+      opacity: 1;
+    }
+
+    & svg {
+      width: 12px;
+      height: 12px;
+      stroke-width: 2.5;
+    }
+  }
+
+  & .zia-boost-share {
+    width: 100%;
+    background: var(--accent);
+    color: var(--on);
+
+    &:hover {
+      background: color-mix(in srgb, var(--accent) 88%, var(--on));
+    }
   }
 
   & .zia-boost-section {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-top: 12px;
+    padding-top: 4px;
   }
 
   & .zia-boost-title {
@@ -247,9 +435,6 @@
       background: var(--zia-tab-hover-bg);
     }
 
-    &[aria-pressed="true"] {
-      background: color-mix(in srgb, var(--zia-boost-blue) 26%, transparent);
-    }
   }
 
   & .zia-boost-words {
@@ -354,10 +539,12 @@
     }
   }
 
-  & .zia-boost-hue {
+  /* (from black to white by way of the colour) */
+  & .zia-boost-light {
     &::-moz-range-track {
       height: 10px;
-      background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+      background: linear-gradient(to right, #000, var(--middle), #fff);
+      box-shadow: inset 0 0 0 1px var(--zia-boost-line);
     }
 
     &::-moz-range-progress {
@@ -365,50 +552,173 @@
     }
   }
 
-  /* ---------- colours */
-  & .zia-boost-palettes {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+  /* ---------- colours: a pad with every hue round its rim, which glows in the one chosen. Inside
+     it's the page the boost makes, with the rim showing through it. (--hues goes round from
+     red at the top; Zen's tint has its own, which starts a little back from there) */
+  & .zia-boost-look {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
-  /* (each in its own colours: its page, its words, and a dot of each of the rest) */
-  & .zia-boost-palette {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: center;
-    justify-content: center;
-    gap: 1px 3px;
-    height: 46px;
-    border-radius: calc(9px * var(--zia-squircle-grow));
+  & .zia-boost-pad {
+    --hues: conic-gradient(
+      oklch(0.66 0.23 29), oklch(0.75 0.18 59), oklch(0.85 0.18 89), oklch(0.87 0.22 119), oklch(0.83 0.24 142), oklch(0.85 0.17 179),
+      oklch(0.8 0.15 209), oklch(0.68 0.18 239), oklch(0.56 0.25 269), oklch(0.6 0.27 299), oklch(0.68 0.29 329), oklch(0.66 0.25 359), oklch(0.66 0.23 29)
+    );
+    --inside: var(--zia-tab-card-bg);
+    --speck: rgba(255, 255, 255, 0.16);
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: calc(20px * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle) !important;
-    background: var(--page);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent);
-    color: var(--ink);
-    transition: scale 0.2s var(--zia-spring, ease);
+    background: var(--hues);
+    box-shadow: 0 6px 26px -4px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    touch-action: none;
+    transition: box-shadow 0.4s ease, filter 0.4s ease;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: calc(13px * var(--zia-squircle-grow));
+      corner-shape: var(--zia-squircle) !important;
+      background:
+        radial-gradient(circle, var(--speck) 0.6px, transparent 1px) center / 6px 6px,
+        color-mix(in srgb, var(--inside) 82%, transparent);
+      box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.18);
+      transition: background-color 0.4s ease;
+    }
+
+    &[light] {
+      --speck: rgba(0, 0, 0, 0.14);
+    }
+
+    &[data-mode="tint"] {
+      --hues: conic-gradient(from -10deg, hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%));
+    }
+
+    /* (the site's own colours: nothing chosen yet) */
+    &[data-mode=""] {
+      --inside: var(--zia-tab-card-bg) !important;
+      filter: grayscale(1);
+    }
+
+    &.small {
+      align-self: center;
+      width: 148px;
+    }
+  }
+
+  :root[zia-light] & .zia-boost-pad[data-mode=""] {
+    --speck: rgba(0, 0, 0, 0.14);
+  }
+
+  /* (how far out the dot is, drawn while it's moved) */
+  & .zia-boost-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    border: 1px solid color-mix(in srgb, #808080 70%, transparent);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+
+    [dragging] > & {
+      opacity: 0.7;
+    }
+  }
+
+  & .zia-boost-dot {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    translate: -50% -50%;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 3px 10px rgba(0, 0, 0, 0.35);
+    transition: left 0.5s var(--zia-spring, ease), top 0.5s var(--zia-spring, ease), scale 0.25s var(--zia-spring, ease), background-color 0.3s ease;
+
+    &.second {
+      width: 27px;
+      height: 27px;
+    }
+
+    .small > & {
+      width: 28px;
+      height: 28px;
+    }
 
     &:hover {
-      scale: 1.04;
+      scale: 1.06;
+    }
+
+    [dragging] > & {
+      transition: scale 0.25s var(--zia-spring, ease);
+    }
+  }
+
+  & .zia-boost-space {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: calc(9px * var(--zia-squircle-grow));
+    corner-shape: var(--zia-squircle) !important;
+    background: rgba(128, 128, 128, 0.28);
+    color: #fff;
+    transition: background-color 0.15s ease, scale 0.25s var(--zia-spring, ease);
+
+    [light] > & {
+      color: #1a1a1c;
+    }
+
+    &:hover {
+      background: rgba(128, 128, 128, 0.44);
+      scale: 1.06;
     }
 
     &[aria-pressed="true"] {
-      outline: 2px solid var(--zia-boost-blue);
-      outline-offset: 1.5px;
+      background: #fff;
+      color: #1a1a1c;
+
+      [light] > & {
+        background: #1a1a1c;
+        color: #fff;
+      }
     }
   }
 
-  & .zia-boost-palette-ink {
-    flex: 0 0 100%;
-    font-weight: 600;
-    line-height: 1.25;
-    text-align: center;
+  /* each palette a coin: its page, with its accent in it */
+  & .zia-boost-coins {
+    display: grid;
+    grid-template-columns: repeat(6, 24px);
+    justify-content: space-between;
+    gap: 7px 0;
+    padding: 4px 4px 2px;
   }
 
-  & .zia-boost-palette-dot {
-    width: 8px;
-    height: 8px;
+  & .zia-boost-coin {
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 30%, transparent);
+    background: radial-gradient(circle at 66% 66%, var(--accent) 31%, transparent 34%), var(--page);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent), 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: scale 0.25s var(--zia-spring, ease);
+
+    &:hover {
+      scale: 1.16;
+    }
+
+    &[aria-pressed="true"] {
+      outline: 2px solid var(--zia-boost-ink);
+      outline-offset: 2px;
+    }
   }
 
   & .zia-boost-hex {
@@ -428,36 +738,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 2px 4px 6px;
-  }
-
-  & .zia-boost-field {
-    position: relative;
-    height: 112px;
-    border-radius: calc(8px * var(--zia-squircle-grow));
-    corner-shape: var(--zia-squircle) !important;
-    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue);
-    touch-action: none;
-  }
-
-  & .zia-boost-dot {
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    translate: -50% -50%;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 1px 4px rgba(0, 0, 0, 0.35);
-    pointer-events: none;
-
-    &.first {
-      width: 24px;
-      height: 24px;
-    }
-
-    &.second {
-      pointer-events: auto;
-    }
+    padding: 6px 4px 8px;
   }
 
   & .zia-boost-picker-foot {
@@ -492,47 +773,30 @@
     font: 0.92em ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
 
-  /* Zen's tint: the hue round the circle, its strength outwards, and where dark parts go */
-  & .zia-boost-pad {
-    position: relative;
-    align-self: center;
-    width: 156px;
-    height: 156px;
-    margin: 4px 12px 8px;
-    border-radius: 50%;
-    background:
-      radial-gradient(closest-side, rgb(140, 140, 140), transparent),
-      conic-gradient(hsl(10 100% 55%), hsl(70 100% 55%), hsl(130 100% 55%), hsl(190 100% 55%), hsl(250 100% 55%), hsl(310 100% 55%), hsl(10 100% 55%));
-    touch-action: none;
-    transition: filter 0.2s ease, opacity 0.2s ease;
-
-    &.off {
-      filter: grayscale(0.9);
-      opacity: 0.6;
-    }
-  }
-
   /* ---------- fonts */
   & .zia-boost-fonts {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
+    padding: 6px;
+    border-radius: calc(13px * var(--zia-squircle-grow));
+    corner-shape: var(--zia-squircle) !important;
+    background: var(--zia-boost-fill);
   }
 
   & .zia-boost-font {
-    height: 34px;
-    border-radius: calc(var(--zia-tab-radius) * var(--zia-squircle-grow));
+    height: 27px;
+    overflow: hidden;
+    border-radius: calc(7px * var(--zia-squircle-grow));
     corner-shape: var(--zia-squircle) !important;
-    background: var(--zia-boost-fill);
-    font-size: 15px;
+    font-size: 14px;
 
     &:hover {
       background: var(--zia-boost-hover);
     }
 
     &[aria-pressed="true"] {
-      background: var(--zia-boost-blue);
-      color: #fff;
+      background: var(--accent);
+      color: var(--on);
     }
   }
 
@@ -606,28 +870,187 @@
     }
   }
 
-  /* ---------- something being chosen on the page: only the heading */
-  & .zia-boost-done {
-    display: none;
-    padding: 0 12px;
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    & * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@keyframes zia-boost-arrive {
+  from {
+    opacity: 0;
+    translate: var(--from, 18px) 0;
+  }
+}
+
+/* ---------- Choosing a part of the page, to zap it or keep only it: an outline round what's
+   under the pointer, in the boost's colour, and a row of buttons along the foot. (Side by
+   side, never one inside another: with Glass on each is glass.) */
+#zia-zap {
+  position: absolute;
+  inset: 0;
+  z-index: 2147483646;
+  overflow: hidden;
+  cursor: crosshair;
+  -moz-window-dragging: no-drag;
+  transition: opacity 0.18s ease;
+
+  @starting-style {
+    opacity: 0;
   }
 
-  &[choosing] {
-    width: 276px;
-    padding-bottom: 12px;
+  &[closing] {
+    opacity: 0;
+    pointer-events: none;
+  }
 
-    & :is(.zia-boost-tabs, .zia-boost-body, .zia-boost-icon) {
-      display: none;
+  & [hidden] {
+    display: none;
+  }
+
+  /* (a white line inside a coloured one, so it's seen on anything) */
+  & :is(.zia-zap-outline, .zia-zap-mark) {
+    position: absolute;
+    box-sizing: border-box;
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 7px;
+    outline: 2.5px solid var(--accent);
+    outline-offset: 1px;
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 22px 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  & .zia-zap-outline {
+    pointer-events: none;
+    transition: left 0.14s ease-out, top 0.14s ease-out, width 0.14s ease-out, height 0.14s ease-out;
+  }
+
+  & .zia-zap-mark {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--accent) 42%, transparent);
+    }
+  }
+
+  & .zia-zap-bar {
+    position: absolute;
+    bottom: 18px;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 16px;
+    color: var(--zia-sidebar-ink, rgb(255, 255, 255));
+    font-size: var(--zia-text-size);
+    font-weight: 600;
+    cursor: default;
+    pointer-events: none;
+    animation: zia-zap-rise 0.4s var(--zia-spring, ease);
+  }
+
+  & :is(.zia-zap-words, .zia-zap-button) {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    height: 36px;
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--zia-pill);
+    corner-shape: round !important;
+    background: var(--zia-tab-card-bg);
+    box-shadow: var(--zia-glass-edge-lit), 0 6px 22px rgba(0, 0, 0, 0.34);
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  & .zia-zap-words {
+    padding-inline-start: 12px;
+
+    & svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+
+      &.solid {
+        fill: currentColor;
+        stroke-width: 1;
+        color: rgb(255, 210, 76);
+
+        :root[zia-light] & {
+          color: rgb(222, 146, 0);
+        }
+      }
+    }
+  }
+
+  & .zia-zap-hint {
+    opacity: 0.55;
+    font-weight: 400;
+  }
+
+  & .zia-zap-button {
+    transition: scale 0.25s var(--zia-spring, ease);
+
+    &:hover {
+      background: color-mix(in srgb, var(--zia-tab-card-bg) 86%, currentColor);
     }
 
-    & .zia-boost-done {
-      display: flex;
+    &:active:hover {
+      scale: 0.96;
+    }
+
+    &.main {
+      background: var(--accent);
+      color: var(--on);
+
+      &:hover {
+        background: color-mix(in srgb, var(--accent) 88%, var(--on));
+      }
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
+    & * {
+      transition: none !important;
+      animation: none !important;
+    }
   }
+}
+
+@keyframes zia-zap-rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+/* the site panel's own way to it */
+#zia-site-data-header-zap {
+  list-style-image: url("chrome://sine/content/zia/icons/ui/bolt.svg") !important;
 }
 
 /* With Glass on it's glass, as the rest of what floats over the page (27c-glass-surfaces.css),
@@ -644,7 +1067,12 @@
       background: color-mix(in srgb, var(--zia-tab-card-bg) 86%, transparent);
     }
 
-    &:has(#zia-boost) #tabbrowser-tabpanels .browserSidebarContainer {
+    & #zia-zap :is(.zia-zap-words, .zia-zap-button:not(.main)) {
+      background: color-mix(in srgb, var(--zia-tab-card-bg) 72%, transparent);
+      backdrop-filter: blur(24px) saturate(1.6);
+    }
+
+    &:has(#zia-boost, #zia-zap) #tabbrowser-tabpanels .browserSidebarContainer {
       will-change: transform !important;
       backface-visibility: hidden !important;
     }

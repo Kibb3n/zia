@@ -1,26 +1,79 @@
   // ---------- Better boosts: Zia's own panel for changing how a site looks (34-better-boosts.css),
-  // in place of Zen's little window, over the page as it changes. A boost that recolours changes
-  // the site's own colours rather than tinting them (actors/ZiaBoostsChild.sys.mjs); how a boost
-  // is kept, and what opens this, is in boosts/ZiaBoosts.sys.mjs. Fonts, tint, zap, size and
-  // code are Zen's, set here.
+  // over the page as it changes, in the shape of Zen's little window: a pad of colour, the fonts,
+  // and a tile for each thing to do, with pages behind it for the rest. A boost that recolours
+  // changes the site's own colours rather than tinting them (actors/ZiaBoostsChild.sys.mjs); how
+  // a boost is kept, and what opens this, is in boosts/ZiaBoosts.sys.mjs. Zapping is Zia's too
+  // (choosePart below), on Zen's own lists; fonts, tint, size and code are Zen's, set here.
   const BETTER_BOOSTS_PREF = "zia.boosts.better";
-  const boostsShared = () => ChromeUtils.importESModule("chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=2").ZiaBoosts;
+  const boostsShared = () => ChromeUtils.importESModule("chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=3").ZiaBoosts;
   const BOOST_ICONS = {
-    close: "M6 6l12 12M18 6L6 18",
+    close: "M7 7l10 10M17 7L7 17",
+    back: "M14.5 6l-6 6l6 6",
     eye: "M2 12s3.5-7 10-7s10 7 10 7s-3.5 7-10 7s-10-7-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
-    shuffle: "M18 4l3 3l-3 3M18 20l3-3l-3-3M3 7h3a5 5 0 0 1 5 5a5 5 0 0 0 5 5h5M3 17h3a5 5 0 0 0 5-5a5 5 0 0 1 5-5h5",
+    dice: "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01",
     down: "M6 9l6 6l6-6",
+    space: "M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z",
+    bulb: "M9.5 18h5M10.5 21h3M8.5 14.5a6 6 0 1 1 7 0c-.7.6-1 1.2-1 2h-5c0-.8-.3-1.4-1-2z",
+    sliders: "M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20M15 4.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M9 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5",
+    off: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M6.4 6.4l11.2 11.2",
+    bolt: "M13 3v7h6l-8 11v-7H5z",
+    focus: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L20 20",
+    code: "M8.5 4A3 3 0 0 0 5.5 7v2.3A2.7 2.7 0 0 1 3 12a2.7 2.7 0 0 1 2.5 2.7V17a3 3 0 0 0 3 3M15.5 4a3 3 0 0 1 3 3v2.3A2.7 2.7 0 0 0 21 12a2.7 2.7 0 0 0-2.5 2.7V17a3 3 0 0 1-3 3",
+    more: "M5 12v.01M12 12v.01M19 12v.01",
+    share: "M12 15V3.5M8 7l4-4l4 4M7.5 11H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5",
+    minus: "M6 12h12",
+    plus: "M6 12h12M12 6v12",
     pick: "M11 7l6 6M4 16L15.7 4.3a1 1 0 0 1 1.4 0l2.6 2.6a1 1 0 0 1 0 1.4L8 20H4v-4z",
     target: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 1v5M12 18v5M1 12h5M18 12h5",
     inspect: "M4 5h16v14H4zM4 10h16",
     reload: "M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4",
   };
+  const SOLID_ICONS = new Set(["space", "bolt"]);
   const BOOST_PARTS = { page: "Page", surface: "Cards and bars", text: "Text", link: "Links", accent: "Buttons" };
   // (where Zen's own editor has its dots: its pad is 152px across, its circle 51px)
   const TINT_RADIUS = 0.3355;
   let boostPanel = null;
   let boostPanelSpot = null;
-  let boostPanelTab = "colour";
+  let boostChooser = null;
+
+  function boostMake(tag, className, parent, text) {
+    const el = document.createElementNS(XHTML_NS, tag);
+    if (className) {
+      el.className = className;
+    }
+    if (text != null) {
+      el.textContent = text;
+    }
+    parent?.append(el);
+    return el;
+  }
+  function boostIcon(parent, name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.toggle("solid", SOLID_ICONS.has(name));
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", BOOST_ICONS[name]);
+    svg.append(path);
+    parent.append(svg);
+    return svg;
+  }
+  // the colour a boost's own buttons are in, and the words on them: its accent, or Zia's blue
+  function boostAccent(data) {
+    const shared = boostsShared();
+    const { zia } = data;
+    const colours = zia?.recolour && (zia.palette === "space" ? shared.spaceColours(window) : zia.colours);
+    const accent = colours ? colours.accent : data.enableColorBoost && !data.autoTheme ? hexOf(rgbOfHue(data.dotAngleDeg, data.dotDistance)) : "#0a84ff";
+    return { accent, on: shared.lchOfHex(accent)[0] > 0.7 ? "#1a1a1c" : "#ffffff" };
+  }
+  // (as Zen's tint has its dots: a hue and how strong, at 55% light)
+  function rgbOfHue(hue, strong) {
+    const channel = (n) => {
+      const k = (n + hue / 30) % 12;
+      return Math.round(255 * (0.55 - strong * 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return [channel(0), channel(8), channel(4)];
+  }
 
   function watchBetterBoosts() {
     registerActor("ZiaBoosts", { DOMDocElementInserted: {}, pageshow: {} }, "better boosts' helper", { version: `?v=${Date.now()}`, allFrames: true });
@@ -33,8 +86,348 @@
       boostPanel = openBoostPanel(boost, browser);
       return boostPanel;
     };
-    watchPrefs(BETTER_BOOSTS_PREF, () => boostsShared().on || boostPanel?.close());
+    window.ziaCanZap = () => !switchedOff && boostsShared().on && boostsShared().manager.canBoostSite(gBrowser.currentURI);
+    window.ziaZap = zapPage;
+    watchPrefs(BETTER_BOOSTS_PREF, () => {
+      if (!boostsShared().on) {
+        boostPanel?.close();
+        boostChooser?.stop();
+      }
+    });
     safely("better boosts: site panel", betterBoostRows);
+  }
+
+  // ---------- Zap, from anywhere: straight to choosing, on the boost the site has or a new one
+  function zapPage() {
+    if (!window.ziaCanZap()) {
+      return;
+    }
+    const shared = boostsShared();
+    const { manager } = shared;
+    Services.obs.notifyObservers(null, "zen-boosts-kill-editor");
+    const domain = gBrowser.currentURI.asciiHost;
+    const was = shared.toEdit(domain);
+    const before = manager.getActiveBoostId(domain);
+    const boost = was ?? manager.createNewBoost(domain);
+    const data = boost.boostEntry.boostData;
+    data.zapSelectors ??= [];
+    const had = JSON.stringify(data.zapSelectors);
+    manager.makeBoostActiveForDomain(domain, boost.id);
+    manager.updateBoost(boost);
+    choosePart(gBrowser.selectedBrowser, "zap", boost, {
+      done() {
+        if (JSON.stringify(data.zapSelectors) !== had) {
+          manager.saveBoostToStore(boost);
+          return;
+        }
+        // (nothing zapped: as it was)
+        if (!was) {
+          manager.deleteBoost(boost);
+        } else if (before !== boost.id) {
+          manager.toggleBoostActiveForDomain(domain, boost.id);
+        }
+      },
+    });
+  }
+
+  // ---------- Choosing a part of the page: to zap ("zap"), to keep only it ("focus") or to write
+  // code for it ("code"). Drawn here, over the page, and asked of the page by where the pointer
+  // is (actors/ZiaBoostsChooser.sys.mjs): Zen's is drawn inside the page, where a boost recolours
+  // it too, and can't see into web components. Each click zaps at once, and the row along the
+  // foot undoes it, takes the rest of its kind, or shows all that's gone to bring some back.
+  function choosePart(browser, mode, boost, { changed, picked, done }) {
+    boostChooser?.stop();
+    const { manager } = boostsShared();
+    const data = boost.boostEntry.boostData;
+    const overlay = boostMake("div");
+    overlay.id = "zia-zap";
+    overlay.dataset.mode = mode;
+    const look = boostAccent(data);
+    overlay.style.setProperty("--accent", look.accent);
+    overlay.style.setProperty("--on", look.on);
+    const outline = boostMake("div", "zia-zap-outline", overlay);
+    outline.hidden = true;
+    const marks = boostMake("div", "zia-zap-marks", overlay);
+    const bar = boostMake("div", "zia-zap-bar", overlay);
+    const history = [];
+    let like = null;
+    let said = "";
+    let at = null;
+    let wider = 0;
+    let asking = false;
+    let again = false;
+    let taking = false;
+    let showing = false;
+    let stopped = false;
+    let scrolled = null;
+
+    const ask = async (name, details) => {
+      try {
+        if (browser.currentURI.asciiHost !== boost.domain) {
+          stop();
+          return null;
+        }
+        return await browser.browsingContext.currentWindowGlobal.getActor("ZiaBoosts").sendQuery("ZiaBoosts:Choose", { ask: name, ...details });
+      } catch (err) {
+        return null;
+      }
+    };
+    const place = (el, box) => {
+      for (const [name, side] of [["left", "x"], ["top", "y"], ["width", "width"], ["height", "height"]]) {
+        el.style[name] = `${box[side] * 100}%`;
+      }
+    };
+    const where = () => ({ ...at, wider, keep: mode === "focus" });
+    // (one question at a time, and always one more for where the pointer got to meanwhile)
+    const point = async () => {
+      if (asking) {
+        again = true;
+        return;
+      }
+      asking = true;
+      do {
+        again = false;
+        const found = at && !showing && !taking ? await ask("look", where()) : null;
+        if (!found) {
+          outline.hidden = true;
+        } else if (!again) {
+          place(outline, found.box);
+          outline.hidden = false;
+        }
+      } while (again && !stopped);
+      asking = false;
+    };
+    const update = () => {
+      data.changeWasMade = true;
+      manager.updateBoost(boost);
+      changed?.();
+      drawBar();
+    };
+    const set = (list) => {
+      history.push(data.zapSelectors);
+      data.zapSelectors = list;
+    };
+
+    const take = async () => {
+      if (taking || !at) {
+        return;
+      }
+      taking = true;
+      const got = await ask("take", { ...where(), gone: mode === "zap" });
+      if (!got) {
+        taking = false;
+        said = "That's the whole page";
+        drawBar();
+        return;
+      }
+      if (mode === "code") {
+        stop();
+        picked(got.selector);
+        return;
+      }
+      if (mode === "focus") {
+        (data.focusSelectors ??= []).push(got.selector);
+        update();
+        stop();
+        return;
+      }
+      outline.hidden = true;
+      // (kept at once, and hidden when its dust has gone up)
+      set([...data.zapSelectors.filter((one) => one !== got.selector), got.selector]);
+      like = got.like;
+      said = got.count > 1 ? `Zapped ${got.count}` : "Zapped";
+      wider = 0;
+      setTimeout(() => {
+        taking = false;
+        update();
+        setTimeout(point, 60);
+      }, got.ms);
+    };
+    const takeRest = async () => {
+      const { selector, count } = like;
+      like = null;
+      const got = await ask("rest", { selector });
+      set([...data.zapSelectors.slice(0, -1), selector]);
+      said = `Zapped ${count}`;
+      setTimeout(update, got?.ms ?? 0);
+    };
+    const undo = () => {
+      if (history.length) {
+        data.zapSelectors = history.pop();
+        like = null;
+        said = "Back again";
+        update();
+        showing && drawMarks();
+      }
+    };
+
+    // what's gone, there again under outlines: each pressed comes back
+    const drawMarks = async (found) => {
+      found ??= await ask("show", { selectors: data.zapSelectors });
+      if (stopped || !showing) {
+        return;
+      }
+      marks.replaceChildren();
+      for (const { selector, box } of found ?? []) {
+        const mark = boostMake("button", "zia-zap-mark", marks);
+        mark.type = "button";
+        mark.title = "Bring it back";
+        place(mark, box);
+        mark.addEventListener("click", () => {
+          set(data.zapSelectors.filter((one) => one !== selector));
+          update();
+          data.zapSelectors.length ? drawMarks() : toggleShowing();
+        });
+      }
+      said = found?.length ? "Click one to bring it back" : "None of them are on this page";
+      drawBar();
+    };
+    const toggleShowing = () => {
+      showing = !showing;
+      like = null;
+      said = "";
+      outline.hidden = true;
+      if (showing) {
+        drawMarks();
+      } else {
+        marks.replaceChildren();
+        ask("hide");
+        drawBar();
+      }
+    };
+
+    function drawBar() {
+      bar.replaceChildren();
+      const words = boostMake("div", "zia-zap-words", bar);
+      boostIcon(words, { zap: "bolt", focus: "focus", code: "target" }[mode]);
+      const first = { zap: "Click what you want gone", focus: "Click the one thing to keep", code: "Click what your code is for" }[mode];
+      boostMake("span", null, words, said || first);
+      if (!said) {
+        boostMake("span", "zia-zap-hint", words, "↑ ↓ for more or less of it");
+      }
+      const add = (text, run, main) => {
+        const el = boostMake("button", `zia-zap-button${main ? " main" : ""}`, bar, text);
+        el.type = "button";
+        el.addEventListener("click", run);
+      };
+      if (showing) {
+        add("Bring All Back", () => {
+          set([]);
+          update();
+          toggleShowing();
+        });
+        add("Back", toggleShowing, true);
+        return;
+      }
+      if (like) {
+        add(like.count === 2 ? "The other one like it" : `The ${like.count - 1} others like it`, takeRest);
+      }
+      if (history.length) {
+        add("Undo", undo);
+      }
+      if (mode === "zap" && data.zapSelectors.length) {
+        add(`Show ${data.zapSelectors.length} Zapped`, toggleShowing);
+      }
+      add(mode === "zap" ? "Done" : "Cancel", () => stop(), true);
+    }
+
+    const onKey = (event) => {
+      const run = {
+        Escape: () => (showing ? toggleShowing() : stop()),
+        ArrowUp: () => (wider++, point()),
+        ArrowDown: () => ((wider = Math.max(0, wider - 1)), point()),
+        z: () => (event.metaKey || event.ctrlKey) && undo(),
+      }[event.key];
+      if (run && !(event.key === "z" && !event.metaKey && !event.ctrlKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+        run();
+      }
+    };
+    const inBar = (event) => bar.contains(event.target);
+    overlay.addEventListener("mousemove", (event) => {
+      if (inBar(event)) {
+        at = null;
+      } else {
+        const box = overlay.getBoundingClientRect();
+        const next = { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+        // (moved on, so back to the thing itself)
+        if (at && Math.hypot((next.x - at.x) * box.width, (next.y - at.y) * box.height) > 12) {
+          wider = 0;
+        } else if (wider && at) {
+          return;
+        }
+        at = next;
+      }
+      point();
+    });
+    overlay.addEventListener("mouseleave", () => {
+      at = null;
+      point();
+    });
+    overlay.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      if (event.button === 0 && !inBar(event) && !showing) {
+        const box = overlay.getBoundingClientRect();
+        at ??= { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+        take();
+      }
+    });
+    overlay.addEventListener("contextmenu", (event) => event.preventDefault());
+    overlay.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        if (event.ctrlKey || event.metaKey) {
+          return;
+        }
+        const step = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 600;
+        const box = overlay.getBoundingClientRect();
+        const from = { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+        const waiting = !!scrolled;
+        scrolled = { ...from, dx: (scrolled?.dx ?? 0) + event.deltaX * step, dy: (scrolled?.dy ?? 0) + event.deltaY * step };
+        outline.hidden = true;
+        if (!waiting) {
+          requestAnimationFrame(async () => {
+            const move = scrolled;
+            scrolled = null;
+            await ask("scroll", move);
+            if (showing) {
+              drawMarks(await ask("shown"));
+            } else {
+              point();
+            }
+          });
+        }
+      },
+      { passive: false }
+    );
+
+    function stop() {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      if (showing) {
+        ask("hide");
+      }
+      window.removeEventListener("keydown", onKey, true);
+      gBrowser.tabContainer.removeEventListener("TabSelect", stop);
+      window.removeEventListener("unload", stop);
+      if (boostChooser?.stop === stop) {
+        boostChooser = null;
+      }
+      overlay.setAttribute("closing", "");
+      setTimeout(() => overlay.remove(), 180);
+      done?.();
+    }
+    boostChooser = { stop };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("unload", stop);
+    gBrowser.tabContainer.addEventListener("TabSelect", stop);
+    drawBar();
+    browser.closest(".browserStack").append(overlay);
+    return boostChooser;
   }
 
   // The site panel's boosts. Its button made another boost each time it was pressed: on a site
@@ -55,6 +448,17 @@
         return "";
       }
     };
+    const zapper = document.createXULElement("toolbarbutton");
+    zapper.id = "zia-site-data-header-zap";
+    zapper.className = "zen-squircle-before zen-raised-button";
+    zapper.setAttribute("flex", "1");
+    zapper.setAttribute("tooltiptext", "Zap Parts of This Page");
+    zapper.setAttribute("aria-label", "Zap Parts of This Page");
+    zapper.addEventListener("command", () => {
+      button.closest("panel")?.hidePopup();
+      window.ziaZap();
+    });
+    button.after(zapper);
     const existing = () => (!switchedOff && shared.on && site() ? shared.toEdit(site()) : null);
     button.addEventListener(
       "command",
@@ -72,6 +476,7 @@
     const panel = button.closest("panel");
     panel?.addEventListener("popupshowing", (event) => {
       if (event.target === panel) {
+        zapper.hidden = !window.ziaCanZap();
         button.setAttribute("tooltiptext", existing() ? "Edit Boost" : "Create a Boost");
       }
     });
@@ -174,20 +579,6 @@
     addBins();
   }
 
-  // hue (0-360), saturation and value (0-1), as the picker's square has them
-  function hsvOf([r, g, b]) {
-    const high = Math.max(r, g, b);
-    const range = high - Math.min(r, g, b);
-    const hue = !range ? 0 : high === r ? ((g - b) / range + 6) % 6 : high === g ? (b - r) / range + 2 : (r - g) / range + 4;
-    return [hue * 60, high ? range / high : 0, high / 255];
-  }
-  function rgbOfHsv(h, s, v) {
-    return [5, 3, 1].map((n) => {
-      const k = (n + h / 60) % 6;
-      return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
-    });
-  }
-
   // A colour off the page, as the toolbar's picker takes one (01b-toolbar-colour-pick)
   async function pickPageColour(browser) {
     const stack = browser.closest(".browserStack");
@@ -260,38 +651,22 @@
     const { manager } = shared;
     const browser = glanceBrowser ?? gBrowser.selectedBrowser;
     const { domain } = first;
+    const make = boostMake;
+    const icon = boostIcon;
     let boost = null;
     let data = null;
     let own = null;
     let closed = false;
     let frame = 0;
+    let page = "main";
+    let sync = null;
+    let pad = null;
     let openPart = null;
     let codeKind = "css";
     let editor = null;
     let busy = false;
     let before = null;
 
-    const make = (tag, className, parent, text) => {
-      const el = document.createElementNS(XHTML_NS, tag);
-      if (className) {
-        el.className = className;
-      }
-      if (text != null) {
-        el.textContent = text;
-      }
-      parent?.append(el);
-      return el;
-    };
-    const icon = (parent, name) => {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", BOOST_ICONS[name]);
-      svg.append(path);
-      parent.append(svg);
-      return svg;
-    };
     const button = (className, parent, text, run) => {
       const el = make("button", className, parent, text);
       el.type = "button";
@@ -300,8 +675,8 @@
       }
       return el;
     };
-    const iconButton = (name, label, parent, run) => {
-      const el = button("zia-boost-icon", parent, null, run);
+    const iconButton = (name, label, parent, run, className = "zia-boost-icon") => {
+      const el = button(className, parent, null, run);
       icon(el, name);
       el.title = label;
       el.setAttribute("aria-label", label);
@@ -326,18 +701,6 @@
         busy = false;
       }
     };
-    const actor = () => browser.browsingContext?.currentWindowGlobal?.getActor("ZenBoosts");
-    const ask = async (name, details) => {
-      try {
-        return await actor()?.sendQuery(`ZenBoost:${name}`, details);
-      } catch (err) {
-        return null;
-      }
-    };
-    const stopPicking = () => {
-      Services.obs.notifyObservers(null, "zen-boosts-disable-zap");
-      Services.obs.notifyObservers(null, "zen-boosts-disable-picker");
-    };
     const load = (next) => {
       const active = manager.getActiveBoostId(domain);
       before = active === next.id ? before : active;
@@ -348,6 +711,7 @@
         data[name] ??= value;
       }
       own = data.zia = shared.clean(data.zia);
+      pad = null;
       // (Zen keeps what its sliders were set to as words)
       for (const name of ["brightness", "contrast", "saturation", "sizeOverride"]) {
         data[name] = Number(data[name]);
@@ -369,7 +733,7 @@
       }
     };
     const switchTo = (next) => {
-      stopPicking();
+      boostChooser?.stop();
       const from = data.changeWasMade ? null : boost;
       if (!from) {
         manager.saveBoostToStore(boost);
@@ -378,38 +742,33 @@
       if (from) {
         manager.deleteBoost(from);
       }
-      openPart = null;
-      render();
+      goTo("main");
     };
 
-    // ---------- the frame of it: name and buttons, the four parts, what's in the open one
+    // ---------- the frame of it: the name between its buttons, the page that's open, and Share
     const panel = make("div");
     panel.id = "zia-boost";
     panel.setAttribute("popover", "manual");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", `Boost for ${domain}`);
     const head = make("div", "zia-boost-head", panel);
-    const nameButton = button("zia-boost-name", head, null, () => openMenu());
+    const closer = iconButton("close", "Close", head, () => close());
+    const backer = iconButton("back", "Back", head, () => goTo("main"));
+    const nameButton = button("zia-boost-name", head, null, () => page === "main" && openMenu());
     const nameText = make("span", "zia-boost-name-text", nameButton);
     icon(nameButton, "down");
-    nameButton.title = "This site's boosts, and more";
-    iconButton("shuffle", "Shuffle the look", head, () => shuffle());
     const eye = iconButton("eye", "Hold to see the site as it is", head);
-    iconButton("close", "Close", head, () => close());
-    button("zia-boost-chip zia-boost-done", head, "Done", () => stopPicking());
-    const site = make("div", "zia-boost-site", panel, domain);
-    const tabs = make("div", "zia-boost-tabs", panel);
-    tabs.setAttribute("role", "tablist");
+    const dice = iconButton("dice", "Roll the dice", head, () => {
+      // (round once more each time, whichever way it was left)
+      dice.style.setProperty("--rolls", (Number(dice.style.getPropertyValue("--rolls")) || 0) + 1);
+      shuffle();
+    });
     const body = make("div", "zia-boost-body", panel);
-    const PARTS = [["colour", "Colours", drawColours], ["text", "Text", drawText], ["page", "Page", drawPage], ["code", "Code", drawCode]];
-    for (const [id, label] of PARTS) {
-      const tab = button("zia-boost-tab", tabs, label, () => {
-        boostPanelTab = id;
-        render();
-      });
-      tab.dataset.tab = id;
-      tab.setAttribute("role", "tab");
-    }
+    const foot = make("div", "zia-boost-foot", panel);
+    const sharer = button("zia-boost-tile zia-boost-share", foot, null, () => shareBoost().catch((err) => noteError("better boosts: share", err)));
+    make("span", null, sharer, "Share");
+    icon(sharer, "share");
+    const PAGES = { main: ["", drawMain], colours: ["Colours", drawColours], more: ["More", drawMore], code: ["Code", drawCode] };
 
     // ---------- pieces
     const section = (title) => {
@@ -419,6 +778,23 @@
       }
       return el;
     };
+    const tile = (parent, name, label, run, tip) => {
+      const el = button("zia-boost-tile", parent, null, run);
+      if (label) {
+        make("span", "zia-boost-tile-name", el, label);
+      }
+      if (name) {
+        icon(el, name);
+      }
+      if (tip) {
+        el.title = tip;
+        if (!label) {
+          el.setAttribute("aria-label", tip);
+        }
+      }
+      return el;
+    };
+    const press = (el, on) => el.setAttribute("aria-pressed", String(!!on));
     const segments = (parent, label, options, value, pick) => {
       const el = make("div", "zia-boost-segments", parent);
       el.setAttribute("role", "radiogroup");
@@ -454,7 +830,7 @@
       });
     };
     // (a double click on one puts it back to how the site has it)
-    const slider = (parent, label, { min, max, step, value, plain, text, set, late }) => {
+    const slider = (parent, label, { min, max, step, value, plain, text, set }) => {
       const row = make("div", "zia-boost-slide", parent);
       const top = make("div", "zia-boost-slide-top", row);
       make("span", null, top, label);
@@ -468,106 +844,337 @@
         shown.textContent = Number(control.value) === plain ? "As it is" : text(Number(control.value));
       };
       const take = () => {
+        words();
         set(Number(control.value));
         changed();
       };
-      control.addEventListener("input", () => {
-        words();
-        if (!late) {
-          take();
-        }
-      });
-      if (late) {
-        control.addEventListener("change", take);
-      }
+      control.addEventListener("input", take);
       row.addEventListener("dblclick", () => {
         control.value = plain;
-        words();
         take();
       });
       words();
+      return control;
     };
-    const dragOn = (el, move) => {
+    const dragOn = (el, move, end) => {
       el.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) {
+        if (event.button !== 0 || event.target.closest("button")) {
           return;
         }
         event.preventDefault();
         el.setPointerCapture(event.pointerId);
+        el.setAttribute("dragging", "");
         move(event, true);
         const onMove = (next) => move(next, false);
         el.addEventListener("pointermove", onMove);
-        el.addEventListener("lostpointercapture", () => el.removeEventListener("pointermove", onMove), { once: true });
+        el.addEventListener(
+          "lostpointercapture",
+          () => {
+            el.removeEventListener("pointermove", onMove);
+            el.removeAttribute("dragging");
+            end?.();
+          },
+          { once: true }
+        );
       });
     };
 
-    // ---------- Colours
+    // A pad: every hue round its rim, and a dot or two inside, each by its turn from the top
+    // (degrees) and how far out it is (0 to 1). The second's circle is a smaller one, unless told
+    // otherwise, so two of one hue can both be seen
+    const makePad = (parent, names, move, reaches = () => [37, 24]) => {
+      const el = make("div", "zia-boost-pad", parent);
+      const ring = make("div", "zia-boost-ring", el);
+      const spots = names.map(() => [0, 0]);
+      const dots = names.map((name, i) => {
+        const dot = make("div", `zia-boost-dot${i ? " second" : ""}`, el);
+        dot.tabIndex = 0;
+        dot.setAttribute("role", "slider");
+        dot.setAttribute("aria-label", name);
+        dot.addEventListener("keydown", (event) => {
+          const [turn, far] = spots[i];
+          const to = { ArrowLeft: [turn - 5, far], ArrowRight: [turn + 5, far], ArrowUp: [turn, far + 0.05], ArrowDown: [turn, far - 0.05] }[event.key];
+          if (to) {
+            event.preventDefault();
+            move(i, (to[0] + 360) % 360, Math.min(1, Math.max(0, to[1])));
+          }
+        });
+        return dot;
+      });
+      let held = 0;
+      dragOn(el, (event, started) => {
+        const box = el.getBoundingClientRect();
+        if (started) {
+          held = Math.max(0, dots.findLastIndex((dot) => {
+            const { left, top, width, height } = dot.getBoundingClientRect();
+            return Math.hypot(event.clientX - left - width / 2, event.clientY - top - height / 2) <= width / 2 + 2;
+          }));
+        }
+        const reach = reaches()[held];
+        const x = (((event.clientX - box.left) / box.width - 0.5) * 100) / reach;
+        const y = (((event.clientY - box.top) / box.height - 0.5) * 100) / reach;
+        move(held, ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360, Math.min(1, Math.hypot(x, y)));
+        ring.style.width = ring.style.height = `${spots[held][1] * reach * 2}%`;
+      });
+      const place = (list) => {
+        for (const [i, [turn, far, colour]] of list.entries()) {
+          spots[i] = [turn, far];
+          const angle = (turn * Math.PI) / 180;
+          dots[i].style.left = `${50 + Math.sin(angle) * far * reaches()[i]}%`;
+          dots[i].style.top = `${50 - Math.cos(angle) * far * reaches()[i]}%`;
+          dots[i].style.backgroundColor = colour;
+          dots[i].setAttribute("aria-valuetext", colour);
+        }
+      };
+      return { el, place };
+    };
+    // (the rim's hues go round from red at the top)
+    const turnOf = (hue) => (((hue * 180) / Math.PI - 29 + 720) % 360);
+    const hueOfTurn = (turn) => ((turn + 29) * Math.PI) / 180;
+
+    // ---------- what the colours are
     const mode = () => (own.recolour ? "recolour" : data.enableColorBoost ? "tint" : "");
-    const colours = () => (own.palette === "space" ? shared.spaceColours(window) : own.colours) ?? shared.PALETTES[0].colours;
+    // (before any are chosen, somewhere to start from: the space's, or one of Zia's if it's grey)
+    const starting = () => {
+      const its = shared.spaceColours(window);
+      const { light, strength } = shared.padOf(its);
+      return strength ? its : shared.PALETTES.find((one) => one.id === (light ? "mist" : "midnight")).colours;
+    };
+    const colours = () => (own.palette === "space" ? shared.spaceColours(window) : own.colours) ?? starting();
+    const padNow = () => (pad ??= shared.padOf(colours()));
     const recolour = () => {
       own.recolour = true;
       data.enableColorBoost = false;
       data.smartInvert = false;
-      if (!own.palette && !own.colours) {
-        own.palette = "space";
+      own.colours ??= { ...colours() };
+      changed();
+    };
+    const wear = (palette, next, from = null) => {
+      own.palette = palette;
+      own.colours = { ...next };
+      pad = from;
+      recolour();
+    };
+    const setPad = (next) => wear("", shared.padColours(next), next);
+    // (Zen's tint has its first hue 10 degrees round from ours)
+    const placeTint = () => {
+      for (const [spot, degrees] of [[data.dotPos, data.dotAngleDeg], [data.secondaryDotPos, data.dotAngleDeg + data.secondaryDotAngleDegDelta]]) {
+        const angle = ((degrees - 100) * Math.PI) / 180;
+        spot.x = 0.5 + Math.cos(angle) * data.dotDistance * TINT_RADIUS;
+        spot.y = 0.5 + Math.sin(angle) * data.dotDistance * TINT_RADIUS;
       }
     };
+    const movePad = (which, turn, far) => {
+      if (mode() === "tint") {
+        const degrees = (turn + 10) % 360;
+        if (which) {
+          data.secondaryDotAngleDegDelta = (degrees - data.dotAngleDeg + 360) % 360;
+        } else {
+          data.dotAngleDeg = degrees;
+          data.dotDistance = far;
+        }
+        data.autoTheme = false;
+        placeTint();
+        changed();
+      } else {
+        const now = padNow();
+        const hue = hueOfTurn(turn);
+        if (which) {
+          setPad({ ...now, pageHue: hue, pageStrength: far });
+        } else {
+          // (the page's goes round with it, as far from it as it was)
+          const fresh = mode() === "" && !own.colours;
+          setPad({ ...now, hue, strength: far, pageHue: fresh ? hue : now.pageHue + hue - now.hue, pageStrength: fresh ? 0.45 : now.pageStrength });
+        }
+      }
+      render();
+    };
 
+    // ---------- the front page
+    function drawMain() {
+      const look = make("div", "zia-boost-look", body);
+      const main = makePad(look, ["Buttons and links", "Page"], movePad, () => (mode() === "tint" ? [37, 37] : [37, 24]));
+      const spacer = iconButton("space", "My space's colours", main.el, () => {
+        if (mode() === "tint") {
+          data.autoTheme = !data.autoTheme;
+          changed();
+        } else if (own.recolour && own.palette === "space") {
+          wear("", colours());
+        } else {
+          wear("space", shared.spaceColours(window));
+        }
+        render();
+      }, "zia-boost-space");
+      const row = make("div", "zia-boost-tiles", look);
+      const bulb = tile(row, "bulb", "", () => {
+        if (mode() === "tint") {
+          data.smartInvert = !data.smartInvert;
+          changed();
+        } else {
+          const now = padNow();
+          setPad({ ...now, light: !now.light });
+        }
+        render();
+      }, "Light or dark");
+      tile(row, "sliders", "", () => goTo("colours"), "Each colour by itself");
+      const off = tile(row, "off", "", () => {
+        own.recolour = data.enableColorBoost = data.smartInvert = false;
+        changed();
+        render();
+      }, "The site's own colours");
+      const coins = make("div", "zia-boost-coins", look);
+      const worn = shared.PALETTES.map(({ id, name, colours: its }) => {
+        const coin = button("zia-boost-coin", coins, null, () => {
+          wear(id, its);
+          render();
+        });
+        coin.title = name;
+        coin.setAttribute("aria-label", name);
+        for (const part of ["page", "text", "accent"]) {
+          coin.style.setProperty(`--${part}`, its[part]);
+        }
+        return [coin, id];
+      });
+
+      const parts = make("div", "zia-boost-tiles", body);
+      const zap = tile(parts, "bolt", "Zap", () => choose("zap"), "Click parts of the page to make them vanish");
+      zap.classList.add("zia-boost-zap");
+      const zapped = make("span", "zia-boost-count", zap);
+      zap.append(zap.querySelector("svg"));
+      const rest = make("div", "zia-boost-tiles", body);
+      const focus = tile(rest, "focus", "Focus", focusOn, "Keep one part of the page, and hide the rest");
+      const code = tile(rest, "code", "Code", () => goTo("code"), "CSS and JavaScript of your own");
+
+      const fonts = boostFonts();
+      const grid = make("div", "zia-boost-fonts", body);
+      const faces = fonts.common.slice(0, 20).map(({ font, name, css }) => {
+        const one = button("zia-boost-font", grid, "Aa", () => {
+          data.fontFamily = data.fontFamily === font ? "" : font;
+          changed();
+          render();
+        });
+        one.style.fontFamily = css;
+        one.title = name;
+        one.setAttribute("aria-label", name);
+        return [one, font];
+      });
+
+      const type = make("div", "zia-boost-tiles", body);
+      const size = make("div", "zia-boost-tile zia-boost-size", type);
+      const resize = (to) => {
+        data.sizeOverride = Math.round(Math.min(2, Math.max(0.5, to)) * 100) / 100;
+        manager.updateBoostSizeOverride(browser, data.sizeOverride, true);
+        changed();
+        render();
+      };
+      iconButton("minus", "Smaller", size, () => resize(data.sizeOverride - 0.1), "zia-boost-step");
+      const sizeName = button("zia-boost-tile-name", size, "Size", () => resize(1));
+      iconButton("plus", "Bigger", size, () => resize(data.sizeOverride + 0.1), "zia-boost-step");
+      const cases = ["none", "uppercase", "lowercase", "capitalize"];
+      const letters = tile(type, "", "Case", () => {
+        data.textCaseOverride = cases[(cases.indexOf(data.textCaseOverride) + 1) % cases.length];
+        changed();
+        render();
+      }, "Capitals, small letters, or as the site has them");
+      const more = tile(make("div", "zia-boost-tiles", body), "more", "More", () => goTo("more"), "Spacing, corners, animations and the rest");
+
+      return () => {
+        const now = mode();
+        const light = now === "tint" ? data.smartInvert : padNow().light;
+        main.el.dataset.mode = now;
+        if (now === "tint") {
+          const turn = data.dotAngleDeg - 10;
+          main.place([
+            [turn, data.dotDistance, `hsl(${data.dotAngleDeg} ${data.dotDistance * 100}% 55%)`],
+            [turn + data.secondaryDotAngleDegDelta, data.dotDistance, `hsl(${data.dotAngleDeg + data.secondaryDotAngleDegDelta} ${data.dotDistance * 100}% 20%)`],
+          ]);
+          main.el.style.removeProperty("--inside");
+        } else {
+          const all = colours();
+          const { hue, strength, pageHue, pageStrength } = padNow();
+          main.place([[turnOf(hue), strength, all.accent], [turnOf(pageHue), pageStrength, all.surface]]);
+          main.el.style.setProperty("--inside", all.page);
+        }
+        main.el.toggleAttribute("light", now === "recolour" && light);
+        press(spacer, now === "tint" ? data.autoTheme : now && own.palette === "space");
+        press(bulb, now && light);
+        press(off, !now);
+        for (const [coin, id] of worn) {
+          press(coin, now === "recolour" && own.palette === id);
+        }
+        const count = data.zapSelectors.length;
+        zapped.textContent = count || "";
+        press(zap, count);
+        press(focus, data.focusSelectors?.length);
+        press(code, (data.customCSS || data.customJS || "").trim());
+        for (const [one, font] of faces) {
+          press(one, data.fontFamily === font);
+        }
+        const sized = data.sizeOverride !== 1;
+        press(size, sized);
+        sizeName.textContent = sized ? `${Math.round(data.sizeOverride * 100)}%` : "Size";
+        sizeName.title = sized ? "Back to its own size" : "";
+        press(letters, data.textCaseOverride !== "none");
+        letters.firstChild.textContent = { uppercase: "CASE", lowercase: "case" }[data.textCaseOverride] ?? "Case";
+        press(more, own.lines || own.letters || own.weight || own.underline || own.corners || own.still || own.flat || own.loose || own.noScrollbar || own.pictures);
+      };
+    }
+
+    // ---------- Zap, Focus and picking for code: the panel's away until it's done (choosePart)
+    function choose(kind) {
+      manager.updateBoost(boost);
+      panel.setAttribute("choosing", "");
+      choosePart(browser, kind, boost, {
+        picked: addPicked,
+        done() {
+          panel.removeAttribute("choosing");
+          if (!closed) {
+            render();
+          }
+        },
+      });
+    }
+    // (pressed again on a page that has one: the rest comes back)
+    function focusOn() {
+      if (data.focusSelectors?.length) {
+        data.focusSelectors = [];
+        changed();
+        render();
+      } else {
+        choose("focus");
+      }
+    }
+
+    // ---------- Colours: each by itself, or Zen's tint
     function drawColours() {
-      const top = section();
-      segments(top, "Colours", [["", "As it is"], ["recolour", "Recolour", "Changes the site's own colours"], ["tint", "Tint", "Zen's: one colour laid over all of them"]], mode(), (id) => {
+      segments(section(), "Colours", [["recolour", "Recolour", "Changes the site's own colours"], ["tint", "Tint", "Zen's: one colour laid over all of them"]], mode() || "recolour", (id) => {
         if (id === "recolour") {
           recolour();
         } else {
           own.recolour = false;
-          data.enableColorBoost = id === "tint";
+          data.enableColorBoost = true;
+          changed();
         }
-        changed();
       });
       if (mode() === "tint") {
-        drawTint();
+        const percent = (value) => `${Math.round(value * 100)}%`;
+        const list = section();
+        for (const [name, label, min, max] of [["contrast", "Contrast", 0.05, 0.9], ["brightness", "Brightness", 0, 1], ["saturation", "Site's own colour", 0, 1]]) {
+          slider(list, label, { min, max, step: 0.01, value: data[name], plain: -1, text: percent, set: (value) => (data[name] = value) });
+        }
       } else {
-        drawPalettes();
+        const list = section();
+        for (const part of shared.PARTS) {
+          drawPart(list, part);
+        }
+        slider(section(), "Keep the site's bright colours", {
+          min: 0, max: 1, step: 0.05, value: own.keep, plain: -1, text: (value) => (value ? `${Math.round(value * 100)}%` : "None"),
+          set: (value) => (own.keep = value),
+        });
       }
-      const pictures = section("Pictures");
-      segments(pictures, "Pictures", [["", "As they are"], ["dim", "Dimmed"], ["grey", "Grey"], ["hide", "Hidden"]], own.pictures, (id) => {
+      segments(section("Pictures"), "Pictures", [["", "As is"], ["dim", "Dim"], ["grey", "Grey"], ["hide", "Hidden"]], own.pictures, (id) => {
         own.pictures = id;
         changed();
-      });
-    }
-
-    function drawPalettes() {
-      const on = mode() === "recolour";
-      const grid = make("div", "zia-boost-palettes", section());
-      const all = [{ id: "space", name: "My space", colours: shared.spaceColours(window) }, ...shared.PALETTES];
-      for (const { id, name, colours: look } of all) {
-        const one = button("zia-boost-palette", grid, null, () => {
-          own.palette = id;
-          own.colours = { ...look };
-          recolour();
-          changed();
-          render();
-        });
-        one.title = name;
-        one.setAttribute("aria-label", name);
-        one.setAttribute("aria-pressed", String(on && own.palette === id));
-        one.style.setProperty("--page", look.page);
-        one.style.setProperty("--ink", look.text);
-        make("span", "zia-boost-palette-ink", one, "Aa");
-        for (const part of ["surface", "link", "accent"]) {
-          make("span", "zia-boost-palette-dot", one).style.backgroundColor = look[part];
-        }
-      }
-      if (!on) {
-        return;
-      }
-      const list = section("Your colours");
-      for (const part of shared.PARTS) {
-        drawPart(list, part);
-      }
-      slider(section(), "Keep the site's bright colours", {
-        min: 0, max: 1, step: 0.05, value: own.keep, plain: -1, text: (value) => (value ? `${Math.round(value * 100)}%` : "None"),
-        set: (value) => (own.keep = value),
       });
     }
 
@@ -586,142 +1193,76 @@
         return;
       }
       const picker = make("div", "zia-boost-picker", list);
-      let [h, s, v] = hsvOf(rgbOfHex(hex));
-      const field = make("div", "zia-boost-field", picker);
-      const dot = make("div", "zia-boost-dot", field);
-      const hue = make("input", "zia-boost-range zia-boost-hue", picker);
-      Object.assign(hue, { type: "range", min: 0, max: 359, step: 1 });
-      hue.setAttribute("aria-label", "Hue");
-      const foot = make("div", "zia-boost-picker-foot", picker);
-      const input = make("input", "zia-boost-input", foot);
+      // (lightness, how strong of the most it could be, hue)
+      let l, strong, hue;
+      const from = (value) => {
+        const [light, chroma, turn] = shared.lchOfHex(value);
+        l = light;
+        strong = chroma < 0.004 ? 0 : Math.min(1, chroma / (shared.mostOf(light, turn) || 1));
+        // (a grey has no hue: the one you were on stays)
+        hue = strong ? turn : hue ?? 0;
+      };
+      const made = () => shared.hexOfLch(l, strong * shared.mostOf(l, hue), hue);
+      const field = makePad(picker, [BOOST_PARTS[part]], (which, turn, far) => {
+        [hue, strong] = [hueOfTurn(turn), far];
+        take();
+      });
+      field.el.dataset.mode = "recolour";
+      field.el.classList.add("small");
+      const light = make("input", "zia-boost-range zia-boost-light", picker);
+      Object.assign(light, { type: "range", min: 0, max: 1, step: 0.005 });
+      light.setAttribute("aria-label", "Lightness");
+      const line = make("div", "zia-boost-picker-foot", picker);
+      const input = make("input", "zia-boost-input", line);
       input.spellcheck = false;
       input.maxLength = 7;
       input.setAttribute("aria-label", `${BOOST_PARTS[part]} colour, as a hex`);
-      const draw = (typing) => {
-        const now = hexOf(rgbOfHsv(h, s, v));
-        field.style.setProperty("--hue", `hsl(${h} 100% 50%)`);
-        dot.style.left = `${s * 100}%`;
-        dot.style.top = `${(1 - v) * 100}%`;
-        dot.style.backgroundColor = swatch.style.backgroundColor = now;
-        hue.value = h;
+      const draw = (now, typing) => {
+        field.place([[turnOf(hue), strong, now]]);
+        field.el.style.setProperty("--inside", now);
+        field.el.toggleAttribute("light", l > 0.6);
+        light.style.setProperty("--middle", shared.hexOfLch(0.65, strong * shared.mostOf(0.65, hue), hue));
+        light.value = l;
+        swatch.style.backgroundColor = now;
         code.textContent = now;
         if (!typing) {
           input.value = now;
         }
-        return now;
       };
-      const take = (typing) => {
+      const take = (now = made(), typing = false) => {
         // (one of a palette's changed makes it your own, starting from the rest of it)
-        own.colours = { ...colours(), [part]: draw(typing) };
-        own.palette = "";
-        for (const one of body.querySelectorAll(".zia-boost-palette")) {
-          one.setAttribute("aria-pressed", "false");
-        }
-        changed();
+        wear("", { ...colours(), [part]: now });
+        draw(now, typing);
+        tint();
       };
-      const takeRgb = (rgb, typing) => {
-        const next = hsvOf(rgb);
-        // (a grey has no hue: the one you were on stays)
-        [h, s, v] = [next[1] ? next[0] : h, next[1], next[2]];
-        take(typing);
-      };
-      dragOn(field, (event) => {
-        const box = field.getBoundingClientRect();
-        s = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-        v = 1 - Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-        take();
-      });
-      hue.addEventListener("input", () => {
-        h = Number(hue.value);
+      light.addEventListener("input", () => {
+        l = Number(light.value);
         take();
       });
       input.addEventListener("input", () => {
         const rgb = rgbOfHex(input.value);
         input.toggleAttribute("invalid", !rgb);
         if (rgb) {
-          takeRgb(rgb, true);
+          from(hexOf(rgb));
+          take(hexOf(rgb), true);
         }
       });
-      iconButton("pick", "Take a colour from the page", foot, async () => {
+      iconButton("pick", "Take a colour from the page", line, async () => {
         const rgb = await pickPageColour(browser).catch((err) => noteError("better boosts: pick", err));
         if (rgb && !closed && picker.isConnected) {
-          takeRgb(rgb);
+          from(hexOf(rgb));
+          take(hexOf(rgb));
         }
       });
-      draw();
+      from(hex);
+      draw(hex);
     }
 
-    function drawTint() {
-      const el = section();
-      const pad = make("div", "zia-boost-pad", el);
-      pad.classList.toggle("off", data.autoTheme);
-      const dots = ["second", "first"].map((name) => make("div", `zia-boost-dot ${name}`, pad)).reverse();
-      const place = () => {
-        const angle = ((data.dotAngleDeg - 100) * Math.PI) / 180;
-        const other = angle + (data.secondaryDotAngleDegDelta * Math.PI) / 180;
-        for (const [i, turn] of [angle, other].entries()) {
-          const [x, y] = [Math.cos(turn) * data.dotDistance, Math.sin(turn) * data.dotDistance];
-          dots[i].style.left = `${50 + x * 50}%`;
-          dots[i].style.top = `${50 + y * 50}%`;
-          const spot = i ? data.secondaryDotPos : data.dotPos;
-          spot.x = 0.5 + x * TINT_RADIUS;
-          spot.y = 0.5 + y * TINT_RADIUS;
-        }
-        const sat = data.dotDistance * 100;
-        dots[0].style.backgroundColor = `hsl(${data.dotAngleDeg} ${sat}% 55%)`;
-        dots[1].style.backgroundColor = `hsl(${data.dotAngleDeg + data.secondaryDotAngleDegDelta} ${sat}% 20%)`;
-      };
-      let second = false;
-      dragOn(pad, (event, started) => {
-        const box = pad.getBoundingClientRect();
-        const x = ((event.clientX - box.left) / box.width) * 2 - 1;
-        const y = ((event.clientY - box.top) / box.height) * 2 - 1;
-        if (started) {
-          second = event.target === dots[1];
-        }
-        const degrees = (((Math.atan2(y, x) * 180) / Math.PI + 100) % 360 + 360) % 360;
-        if (second) {
-          data.secondaryDotAngleDegDelta = (degrees - data.dotAngleDeg + 360) % 360;
-        } else {
-          data.dotAngleDeg = degrees;
-          data.dotDistance = Math.min(1, Math.hypot(x, y));
-        }
-        data.autoTheme = false;
-        pad.classList.remove("off");
-        el.querySelector("[role=switch]").setAttribute("aria-checked", "false");
-        place();
-        changed();
-      });
-      place();
-      toggle(el, "My space's colour", "", data.autoTheme, (on) => {
-        data.autoTheme = on;
-        pad.classList.toggle("off", on);
-      });
-      toggle(el, "Invert light and dark", "", data.smartInvert, (on) => (data.smartInvert = on));
-      const percent = (value) => `${Math.round(value * 100)}%`;
-      for (const [name, label, min, max] of [["contrast", "Contrast", 0.05, 0.9], ["brightness", "Brightness", 0, 1], ["saturation", "Site's own colour", 0, 1]]) {
-        slider(el, label, { min, max, step: 0.01, value: data[name], plain: -1, text: percent, set: (value) => (data[name] = value) });
-      }
-    }
-
-    // ---------- Text
-    function drawText() {
+    // ---------- More: the text, and the quieter settings
+    function drawMore() {
       const fonts = boostFonts();
-      const pickFont = (font) => {
-        data.fontFamily = data.fontFamily === font ? "" : font;
-        changed();
-        render();
-      };
-      const part = section("Font");
-      const grid = make("div", "zia-boost-fonts", part);
-      for (const { font, name, css } of fonts.common) {
-        const one = button("zia-boost-font", grid, "Aa", () => pickFont(font));
-        one.style.fontFamily = css;
-        one.title = name;
-        one.setAttribute("aria-label", name);
-        one.setAttribute("aria-pressed", String(data.fontFamily === font));
-      }
-      const select = make("select", "zia-boost-select", part);
+      const text = section("Text");
+      const select = make("select", "zia-boost-select", text);
       select.setAttribute("aria-label", "Any font");
       make("option", null, select, "The site's own font").value = "";
       for (const font of fonts.installed) {
@@ -732,41 +1273,23 @@
       }
       select.value = data.fontFamily;
       select.addEventListener("change", () => {
-        data.fontFamily = "";
-        pickFont(select.value);
-      });
-
-      segments(section("Capitals"), "Capitals", [["none", "As it is"], ["uppercase", "AA"], ["lowercase", "aa"], ["capitalize", "Aa"]], data.textCaseOverride, (id) => {
-        data.textCaseOverride = id;
+        data.fontFamily = select.value;
         changed();
       });
-
-      const spacing = section("Spacing");
-      slider(spacing, "Between lines", {
+      slider(text, "Between lines", {
         min: 1, max: 2.4, step: 0.05, value: own.lines || 1, plain: 1, text: (value) => value.toFixed(2),
         set: (value) => (own.lines = value === 1 ? 0 : value),
       });
-      slider(spacing, "Between letters", {
+      slider(text, "Between letters", {
         min: -0.03, max: 0.12, step: 0.005, value: own.letters, plain: 0, text: (value) => `${value > 0 ? "+" : ""}${(value * 100).toFixed(1)}%`,
         set: (value) => (own.letters = Math.abs(value) < 0.001 ? 0 : value),
       });
-      slider(spacing, "Bolder", {
+      slider(text, "Bolder", {
         min: 0, max: 0.8, step: 0.05, value: own.weight, plain: 0, text: (value) => `+${Math.round((value / 0.8) * 100)}%`,
         set: (value) => (own.weight = value),
       });
-      toggle(section(), "Underline links", "", own.underline, (on) => (own.underline = on));
-    }
-
-    // ---------- Page
-    function drawPage() {
-      slider(section(), "Size", {
-        min: 0.5, max: 2, step: 0.05, value: data.sizeOverride, plain: 1, text: (value) => `${Math.round(value * 100)}%`, late: true,
-        set: (value) => {
-          data.sizeOverride = value;
-          manager.updateBoostSizeOverride(browser, value, true);
-        },
-      });
-      segments(section("Corners"), "Corners", [["", "As they are"], ["square", "Square"], ["soft", "Soft"], ["round", "Round"]], own.corners, (id) => {
+      toggle(text, "Underline links", "", own.underline, (on) => (own.underline = on));
+      segments(section("Corners"), "Corners", [["", "As is"], ["square", "Square"], ["soft", "Soft"], ["round", "Round"]], own.corners, (id) => {
         own.corners = id;
         changed();
       });
@@ -774,51 +1297,11 @@
       for (const [name, label, detail] of [
         ["still", "No animations", ""],
         ["flat", "No shadows", ""],
-        ["loose", "Top bar scrolls away", "Instead of following you down the page."],
+        ["loose", "Top bar scrolls away", "Instead of following you down."],
         ["noScrollbar", "No scroll bars", ""],
       ]) {
         toggle(list, label, detail, own[name], (on) => (own[name] = on));
       }
-      const hide = section("Parts of the page");
-      for (const [kind, label, detail] of [["zap", "Zap", "Click what you want gone."], ["focus", "Focus", "Click the one thing to keep."]]) {
-        const row = button("zia-boost-row zia-boost-tool", hide, null, async () => {
-          data.changeWasMade = true;
-          manager.updateBoost(boost);
-          await ask("ToggleZapMode", { mode: kind });
-          browser.focus();
-        });
-        row.dataset.zap = kind;
-        const words = make("span", "zia-boost-words", row);
-        make("span", null, words, label);
-        make("span", "zia-boost-detail", words, detail);
-        make("span", "zia-boost-count", row);
-      }
-      showZaps();
-    }
-
-    function showZaps() {
-      for (const row of body.querySelectorAll("[data-zap]")) {
-        const count = data[`${row.dataset.zap}Selectors`]?.length || 0;
-        row.querySelector(".zia-boost-count").textContent = count || "";
-        if (row.dataset.zap === "focus") {
-          row.querySelector(".zia-boost-detail").textContent = count ? "Click to bring the rest back." : "Click the one thing to keep.";
-        }
-      }
-    }
-
-    // while something's being chosen on the page the panel is only its heading, out of the way
-    // of Zen's own question beside what was clicked
-    async function showChoosing() {
-      const words = (await ask("SelectorPickerModeEnabled")) ? "Click something to add it to your code."
-        : (await ask("ZapModeEnabled", { mode: "focus" })) ? "Click the one thing to keep."
-        : (await ask("ZapModeEnabled", { mode: "zap" })) ? "Click what you want gone." : "";
-      if (closed) {
-        return;
-      }
-      panel.toggleAttribute("choosing", !!words);
-      site.textContent = words || domain;
-      showZaps();
-      settle();
     }
 
     // ---------- Code: the same editor Zen uses, Firefox's own
@@ -833,11 +1316,12 @@
         icon(el, name);
         el.append(label);
       };
-      tool("target", "Pick", async () => {
-        await ask("TogglePickerMode");
-        browser.focus();
+      tool("target", "Pick", () => choose("code"));
+      tool("inspect", "Inspector", async () => {
+        try {
+          await browser.browsingContext?.currentWindowGlobal?.getActor("ZenBoosts").sendQuery("ZenBoost:OpenInspector");
+        } catch (err) {}
       });
-      tool("inspect", "Inspector", () => ask("OpenInspector"));
       if (codeKind === "js") {
         tool("reload", "Reload to run", () => browser.reload());
         make("div", "zia-boost-detail", top, "A boost with JavaScript stays on this computer: it can't be shared or exported.");
@@ -878,9 +1362,6 @@
     }
 
     function addPicked(selector) {
-      if (boostPanelTab !== "code") {
-        return;
-      }
       const js = codeKind === "js";
       const name = js ? "customJS" : "customCSS";
       const added = js ? `document.querySelectorAll(${JSON.stringify(selector)})` : `${selector} {\n  \n}`;
@@ -930,6 +1411,7 @@
         boost.boostEntry.boostData = { ...manager.getEmptyBoostEntry().boostData, boostName };
         data = boost.boostEntry.boostData;
         own = data.zia = shared.clean(null);
+        pad = null;
         manager.updateBoostSizeOverride(browser, 1, true);
         manager.updateBoost(boost);
         render();
@@ -978,6 +1460,7 @@
       if (next && !closed) {
         boost.boostEntry.boostData = data = next;
         own = data.zia;
+        pad = null;
         changed();
         render();
       }
@@ -1009,29 +1492,31 @@
     function shuffle() {
       const { common } = boostFonts();
       const any = (list) => list[Math.floor(Math.random() * list.length)];
-      own.colours = shared.anyColours();
-      own.palette = "";
-      recolour();
+      wear("", shared.anyColours());
       data.fontFamily = Math.random() < 0.6 ? any(common.slice(0, 13)).font : "";
-      own.corners = any(["", "square", "soft", "round"]);
       changed();
       render();
     }
 
     // ---------- drawing it, moving it, closing it
+    // (the front page is drawn once and then kept in step, so its dots can glide to where
+    // they're going; the others are drawn again)
     function render() {
+      tint();
+      nameText.textContent = PAGES[page][0] || data.boostName;
+      sharer.disabled = !data.changeWasMade;
+      if (sync) {
+        sync();
+        return;
+      }
       const at = body.scrollTop;
       editor?.destroy?.();
       editor = null;
-      nameText.textContent = data.boostName;
-      for (const tab of tabs.children) {
-        tab.setAttribute("aria-selected", String(tab.dataset.tab === boostPanelTab));
-      }
       const had = panel.contains(document.activeElement) && document.activeElement;
       const again = had && body.contains(had) && [had.className, had.getAttribute("aria-label"), had.textContent];
       body.replaceChildren();
-      panel.setAttribute("tab", boostPanelTab);
-      PARTS.find(([id]) => id === boostPanelTab)[2]();
+      sync = PAGES[page][1]() ?? null;
+      sync?.();
       body.scrollTop = at;
       // (the button just pressed was drawn again: the keyboard stays on it)
       if (again) {
@@ -1040,6 +1525,30 @@
           ?.focus({ preventScroll: true });
       }
       settle();
+    }
+    // the panel's own buttons, in the boost's colour
+    function tint() {
+      const { accent, on } = boostAccent(data);
+      panel.style.setProperty("--accent", accent);
+      panel.style.setProperty("--on", on);
+    }
+    function goTo(next) {
+      const back = next === "main" && page !== "main";
+      page = next;
+      sync = null;
+      openPart = null;
+      panel.setAttribute("page", page);
+      panel.toggleAttribute("back", back);
+      closer.hidden = page !== "main";
+      backer.hidden = page === "main";
+      dice.hidden = page !== "main";
+      foot.hidden = page !== "main";
+      nameButton.title = page === "main" ? "This site's boosts, and more" : "";
+      body.scrollTop = 0;
+      render();
+      body.classList.remove("arriving");
+      body.getBoundingClientRect();
+      body.classList.add("arriving");
     }
 
     // kept inside the window, where it was last put, or else by the page's top right
@@ -1098,7 +1607,7 @@
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        close();
+        page === "main" ? close() : goTo("main");
       }
     });
     const onResize = () => settle();
@@ -1115,21 +1624,11 @@
         }
       },
     };
-    const TOPICS = ["zen-boosts-kill-editor", "zen-boosts-active-change", "zap-state-update", "zap-list-update", "selector-picker-state-update", "selector-picker-picked"];
+    const TOPICS = ["zen-boosts-kill-editor", "zen-boosts-active-change"];
     const watcher = {
-      observe(subject, topic, value) {
-        if (topic === "zen-boosts-kill-editor" || topic === "zen-boosts-active-change") {
-          if (!busy) {
-            close();
-          }
-        } else if (topic === "selector-picker-picked") {
-          stopPicking();
-          addPicked(value);
-        } else {
-          if (topic === "zap-list-update") {
-            data.changeWasMade = true;
-          }
-          showChoosing();
+      observe() {
+        if (!busy) {
+          close();
         }
       },
     };
@@ -1147,7 +1646,7 @@
       window.removeEventListener("unload", close);
       gBrowser.tabContainer.removeEventListener("TabSelect", onSelect);
       (glanceBrowser ?? gBrowser).removeProgressListener(listener);
-      stopPicking();
+      boostChooser?.stop();
       editor?.destroy?.();
       menu?.remove();
       keep();
@@ -1183,7 +1682,8 @@
     } catch (err) {
       noteError("better boosts: top layer", err);
     }
-    render();
+    goTo("main");
+    body.classList.remove("arriving");
     return { panel, close, focus: () => nameButton.focus() };
   }
 

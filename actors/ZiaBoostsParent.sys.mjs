@@ -1,4 +1,4 @@
-import { ZiaBoosts } from "chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=2";
+import { ZiaBoosts } from "chrome://sine/content/zia/boosts/ZiaBoosts.sys.mjs?v=3";
 
 export class ZiaBoostsParent extends JSWindowActorParent {
   receiveMessage(message) {

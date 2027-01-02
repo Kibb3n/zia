@@ -12,6 +12,8 @@
 //   sums as mapColour() below (TAILS).
 // Everything's put back as it was when the boost goes.
 
+import { BoostChooser } from "chrome://sine/content/zia/actors/ZiaBoostsChooser.sys.mjs?v=1";
+
 const ROLES = new Map([["background-color", "b"]]);
 for (const name of [
   "color", "fill", "stroke", "caret-color", "text-decoration-color", "-webkit-text-fill-color",
@@ -81,9 +83,11 @@ function mapColour([l, a, b, alpha], role, pal) {
   const strong = clamp(0, (chroma - 0.05) / 0.06, 1);
   let plain;
   if (role === "b") {
-    const card = Math.min(1, d * 16);
+    // (on a dark site, what's darker than the page is sunk into it, and stays so)
+    const sunk = pal.base < 0.5 && l < pal.base;
+    const card = Math.min(1, d * 16) * (sunk ? -0.6 : 1);
     const reach = pal.flip ? clamp(0.25, 1.75 - 5 * alpha, 1) : 1;
-    const far = Math.max(0, d - 0.1) * 1.11 * reach;
+    const far = sunk ? 0 : Math.min(1, Math.max(0, d - 0.1) * 1.35) * reach;
     plain = [0, 1, 2].map((i) => pal.page[i] + (pal.surface[i] - pal.page[i]) * card + (pal.text[i] - pal.surface[i]) * far);
   } else {
     const weight = role === "r" ? Math.min(0.85, d * 1.4) : pal.flip ? Math.min(1, Math.max(0.55, d * 1.5, 1.25 - d * 2.5)) : Math.min(1, d * 1.35);
@@ -105,11 +109,12 @@ function mapColour([l, a, b, alpha], role, pal) {
 const TAILS = (() => {
   const d = "abs(l - var(--zq-z))";
   const strong = "clamp(0,(hypot(a,b) - .05)/.06,1)";
+  const sunk = "clamp(0,(var(--zq-z) - l)*var(--zq-u),1)";
   const tail = (role) => {
     const channel = (i) => {
       const plain =
         role === "b"
-          ? `var(--zq-p${i}) + var(--zq-s${i})*min(1,${d}*16) + var(--zq-f${i})*max(0,${d} - .1)*1.11*max(var(--zq-n),clamp(.25,1.75 - 5*alpha,1))`
+          ? `var(--zq-p${i}) + var(--zq-s${i})*min(1,${d}*16)*(1 - 1.6*${sunk}) + var(--zq-f${i})*(1 - ${sunk})*min(1,max(0,${d} - .1)*1.35)*max(var(--zq-n),clamp(.25,1.75 - 5*alpha,1))`
           : `var(--zq-p${i}) + var(--zq-t${i})*${
               role === "r" ? `min(.85,${d}*1.4)` : `min(1,max(var(--zq-g),${d}*var(--zq-h),var(--zq-g)*1.8182*(1.25 - ${d}*2.5)))`
             }`;
@@ -124,11 +129,27 @@ const TAILS = (() => {
   };
   return { b: tail("b"), t: tail("t"), r: tail("r") };
 })();
+// The words on something solid (a button, a tag), where one rule gives both: whichever of the
+// palette's page and text stands out more from the background, by the same sums, as only the
+// page knows what a button's variables come to. Where the background's a card's or clear, or a
+// bright one that's kept its colour, they're the rule's own (wordsOn: the first colour laid
+// over the second, which needs a twentieth: a smaller share is rounded away).
+const ON_SOLID = (() => {
+  const strong = "clamp(0,(hypot(a,b) - .05)/.06,1)";
+  const solid = `clamp(0,(abs(l - var(--zq-p0)) - .1)*1000,1)*clamp(0,(alpha - .5)*1000,1)*max(var(--zq-o),1 - ${strong})`;
+  const channel = (i) => `calc(var(--zq-w${i}) + var(--zq-v${i})*clamp(0,(var(--zq-q) - l)*1000,1))`;
+  return `${channel(0)} ${channel(1)} ${channel(2)}/calc(${solid}))`;
+})();
+const wordsOn = (background, own) =>
+  `oklab(from color-mix(in oklab,oklab(from ${background} ${ON_SOLID} 95%,${own} 5%) l a b/calc(min(1,alpha*20)))`;
 const n4 = (value) => String(Math.round(value * 10000) / 10000);
 function rootVars(pal) {
-  const out = [`--zq-i:${pal.ownDark ? 0 : 1}`, `--zq-z:${n4(pal.base)}`, `--zq-k:${n4(pal.keep)}`, `--zq-m:${n4(0.2 * (1 - pal.keep))}`];
+  const out = [`--zq-i:${pal.ownDark ? 0 : 1}`, `--zq-z:${n4(pal.base)}`, `--zq-u:${pal.base < 0.5 ? 1000 : 0}`, `--zq-k:${n4(pal.keep)}`, `--zq-m:${n4(0.2 * (1 - pal.keep))}`];
   out.push(pal.flip ? "--zq-n:0;--zq-g:.55;--zq-h:1.5" : "--zq-n:1;--zq-g:0;--zq-h:1.35");
+  const [low, high] = pal.dark ? [pal.page, pal.text] : [pal.text, pal.page];
+  out.push(`--zq-q:${n4((low[0] + high[0]) / 2 + 0.02)}`);
   for (const i of [0, 1, 2]) {
+    out.push(`--zq-w${i}:${n4(low[i])}`, `--zq-v${i}:${n4(high[i] - low[i])}`);
     const off = i ? 1 - pal.keep : 1;
     out.push(
       `--zq-p${i}:${n4(pal.page[i])}`, `--zq-s${i}:${n4(pal.surface[i] - pal.page[i])}`, `--zq-f${i}:${n4(pal.text[i] - pal.surface[i])}`,
@@ -343,8 +364,9 @@ class Recolour {
     const page = this.#top ? `background-color:${colours.page};` : "";
     const variables = [...this.#colours.values()].map((one) => `--zqc${one.id}:${this.#colourText(one)}`).join(";");
     this.#load(
-      `:root{color-scheme:${this.#pal.dark ? "dark" : "light"}!important;${page}color:${colours.text};fill:${colours.text};accent-color:${colours.accent}!important;--zq-on:${on};--zq-o:${keep > 0.5 ? 0 : 1};${rootVars(this.#pal)};${variables}}` +
-        `a:any-link{color:${colours.link}}` +
+      `:root{color-scheme:${this.#pal.dark ? "dark" : "light"}!important;${page}color:${colours.text};fill:${colours.text};accent-color:${colours.accent}!important;--zq-o:${keep > 0.5 ? 0 : 1};${rootVars(this.#pal)};${variables}}` +
+        // (a frame of another scheme than its page's gets a backing of its own: none was see-through)
+        `iframe{color-scheme:${this.#pal.dark ? "dark" : "light"}!important}a:any-link{color:${colours.link}}` +
         `:is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image]),textarea,select){background-color:${colours.surface};color:${colours.text}}` +
         `::selection{background-color:${colours.accent}!important;color:${on}!important}` +
         [...this.#inline.values()].map((one) => one.rule).join("")
@@ -627,17 +649,6 @@ class Recolour {
     return null;
   }
 
-  // (a colour's own value, through its variables' first settings: a guess, for the words on a button)
-  #guess(text, depth = 0) {
-    const variable = text && soleVariable(text);
-    if (variable) {
-      const value = this.#settings.get(variable.name)?.[0]?.value ?? variable.fallback;
-      return value && depth < 6 ? this.#guess(value, depth + 1) : null;
-    }
-    const rgba = text && !KEPT_WORDS.has(text.toLowerCase()) && !text.includes("var(") && InspectorUtils.colorToRGBA(text, this.#doc);
-    return rgba ? [...oklabOf(rgba.r, rgba.g, rgba.b), rgba.a] : null;
-  }
-
   // ---------- one block of declarations: each change it needs handed to write(name, value, priority)
   #changes(style, write) {
     let background = null;
@@ -689,13 +700,10 @@ class Recolour {
         }
       }
     }
-    // the words on a coloured button, where one rule gives both: whichever of the palette's
-    // reads best on the accent, or the site's own on a button that's kept its colour
-    if (background && ink) {
-      const under = this.#guess(background);
-      const words = this.#guess(ink);
-      if (under && words && under[3] > 0.5 && Math.hypot(under[1], under[2]) > 0.09 && Math.hypot(words[1], words[2]) < 0.05) {
-        write("color", `color-mix(in srgb,var(--zq-on) calc(var(--zq-o)*100%),${ink})`, style.getPropertyPriority("color"));
+    if (background && ink && !masked && !KEPT_WORDS.has(ink.trim().toLowerCase())) {
+      const under = this.#one(background, "b");
+      if (under) {
+        write("color", wordsOn(under, this.#one(ink, "t") ?? ink), style.getPropertyPriority("color"));
       }
     }
   }
@@ -729,6 +737,10 @@ class Recolour {
     const started = this.#win.performance.now();
     const styles = [];
     for (const sheet of InspectorUtils.getAllStyleSheets(this.#doc, true)) {
+      // (the browser's own, drawn over the page: never the site's)
+      if (sheet.href?.startsWith("chrome:")) {
+        continue;
+      }
       let rules;
       try {
         rules = sheet.cssRules;
@@ -1106,6 +1118,7 @@ export class ZiaBoostsChild extends JSWindowActorChild {
   #recolour = null;
   #plain = null;
   #loosening = null;
+  #chooser = null;
 
   handleEvent(event) {
     if (event.type === "pageshow" ? !event.persisted : event.target !== this.document) {
@@ -1133,7 +1146,14 @@ export class ZiaBoostsChild extends JSWindowActorChild {
   receiveMessage(message) {
     if (message.name === "ZiaBoosts:Look") {
       this.#show(message.data);
+      return null;
     }
+    // (something being zapped, focused or picked on the page: 28zf has the rest of it)
+    if (message.name === "ZiaBoosts:Choose") {
+      this.#chooser ??= new BoostChooser(this.contentWindow);
+      return this.#chooser[message.data.ask](message.data);
+    }
+    return null;
   }
 
   didDestroy() {

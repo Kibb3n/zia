@@ -9,14 +9,18 @@ Every release of Zia, newest first. The format follows
 ### Added
 
 - Better boosts. A boost can now change a site's own colours, where Zen's lays one tint over all of them: its background,
-  cards, text, links and buttons each get a colour of their own, and pictures stay as they are. There are 12 palettes,
-  one of them your space's colour, or pick all five yourself, off the page too. It can make a light site dark and a dark one
-  light, and a slider keeps as much of the site's own bright colours as you like.
-- Boosts also have more to change: the space between lines and letters, bolder text, underlined links, square or round
-  corners, dimmed, grey or hidden pictures, and no animations, shadows or scroll bars. A bar that follows you down the page
-  can scroll away with it. It's all in a panel of Zia's beside the page: shuffle for a new look, and hold the eye to see the
-  site as it was. Zen's tint, fonts, size, zap and code are in there too, and boosts you already have still work. "Better
-  boosts" in Settings turns it off, which brings back Zen's boosts.
+  cards, text, links and buttons each get a colour of their own, and pictures stay as they are. Drag the two dots on the
+  pad, one for buttons and links and one for the page, and press the bulb to go from dark to light. There are 12 palettes
+  too, your space's own colours, and a page to set each colour by itself, off the page if you like.
+- It's all in a panel of Zia's beside the page, in the shape of Zen's: fonts, size, capitals, zap, focus and code are a
+  press away, the dice rolls a new look, and holding the eye shows the site as it was. Behind "More" are the space between
+  lines and letters, bolder text, underlined links, square or round corners, and no animations, shadows or scroll bars. A
+  bar that follows you down the page can scroll away with it. Boosts you already have still work. "Better boosts" in
+  Settings turns it off, which brings back Zen's.
+- Zap is easier to find and use. It's a button in the site panel as well as in the boost's, and "Zap Parts of This Page" in
+  the address bar. Each click zaps at once; then undo it, take the others like it, or show what's gone and click what you
+  want back. The up and down arrows take in more or less of the page. It works inside sites made of web components too,
+  such as Reddit, which Zen's couldn't.
 - The site panel's boosts button opens the boost a site already has. It made another one each time. "New Boost", in the boost
   panel's menu and the address bar, still makes one. And you can delete a boost without opening it: each in the site
   panel's list has a bin as you hover it, with an Undo for as long as the panel's open.

@@ -111,6 +111,7 @@
     ziaAction("Unmute Tab", "media-unmute", (win) => win.gBrowser.selectedTab.toggleMuteAudio(), (win) => isPage(win) && win.gBrowser.selectedTab.muted),
     ziaAction("Picture-in-Picture", "screen", "View:PictureInPicture", (win) => isWebPage(win) && commandReady("View:PictureInPicture")(win)),
     ziaAction("Reader View", "reader-mode", "View:ReaderView", (win) => isWebPage(win) && commandReady("View:ReaderView")(win)),
+    { ...ziaAction("Zap Parts of This Page", "", (win) => win.ziaZap(), (win) => isPage(win) && !!win.ziaCanZap?.()), icon: "chrome://sine/content/zia/icons/ui/bolt.svg" },
     ziaAction("Translate Page", "translations", "cmd_translate", (win) => isWebPage(win) && commandReady("cmd_translate")(win)),
     ziaAction("Bookmark Page", "bookmark", "Browser:AddBookmarkAs", isWebPage),
     ziaAction("Reset Zoom", "zoom-out", "cmd_fullZoomReset", (win) => isPage(win) && win.ZoomManager?.zoom !== 1),

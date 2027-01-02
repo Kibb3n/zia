@@ -33,12 +33,13 @@ const PARTS = ["page", "surface", "text", "link", "accent"];
 const CHOICES = { pictures: ["dim", "grey", "hide"], corners: ["square", "soft", "round"] };
 const RANGES = { keep: [0, 1], lines: [1.1, 2.4], letters: [-0.03, 0.12], weight: [0, 0.8] };
 
-// (page, cards, text, links, accent)
+// (page, cards, text, links, accent; the light ones, then the dark)
 const PALETTES = [
   ["paper", "Paper", "#f7f2e7 #ebe3d2 #38301f #97461a #cf7a48"],
   ["mist", "Mist", "#f0f5f8 #dfe8ef #20303c #1c6294 #6aa9d4"],
   ["blush", "Blush", "#fdf2f3 #f7dfe4 #42222b #ab3558 #e68aa3"],
   ["sage", "Sage", "#f1f5ec #dee8d5 #263220 #3c6e30 #82b573"],
+  ["butter", "Butter", "#fffbea #f7efcb #3a3318 #7d6200 #efbf35"],
   ["ink", "Ink", "#ffffff #f1f1f1 #111111 #111111 #a8a8a8"],
   ["midnight", "Midnight", "#0f1320 #1a2034 #e4e8f5 #93b6ff #4666cf"],
   ["graphite", "Graphite", "#17181a #232528 #e8e8ea #a3c4ee #4f6f96"],
@@ -52,52 +53,100 @@ const PALETTES = [
   colours: Object.fromEntries(colours.split(" ").map((colour, i) => [PARTS[i], colour])),
 }));
 
-// a colour given as lightness, strength and hue, brought inside what a screen can show
-function hexOfLch(l, c, h) {
-  for (let chroma = c; ; chroma -= 0.005) {
-    const [a, b] = [chroma * Math.cos(h), chroma * Math.sin(h)];
-    const [L, M, S] = [
-      l + 0.3963377774 * a + 0.2158037573 * b,
-      l - 0.1055613458 * a - 0.0638541728 * b,
-      l - 0.0894841775 * a - 1.291485548 * b,
-    ].map((one) => one ** 3);
-    const rgb = [
-      4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
-      -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
-      -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
-    ];
-    if (chroma <= 0 || rgb.every((one) => one > -0.001 && one < 1.001)) {
-      return `#${rgb
-        .map((one) => Math.min(1, Math.max(0, one)))
-        .map((one) => Math.round(255 * (one <= 0.0031308 ? 12.92 * one : 1.055 * one ** (1 / 2.4) - 0.055)))
-        .map((one) => one.toString(16).padStart(2, "0"))
-        .join("")}`;
+// ---------- colours as lightness, strength and hue (OKLCH)
+const within = (low, value, high) => Math.min(high, Math.max(low, value));
+function rgbOfLch(l, c, h) {
+  const [a, b] = [c * Math.cos(h), c * Math.sin(h)];
+  const [L, M, S] = [
+    l + 0.3963377774 * a + 0.2158037573 * b,
+    l - 0.1055613458 * a - 0.0638541728 * b,
+    l - 0.0894841775 * a - 1.291485548 * b,
+  ].map((one) => one ** 3);
+  return [
+    4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+    -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+    -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
+  ];
+}
+// the strongest a hue gets, this light, on any screen
+function mostOf(l, h) {
+  let [low, high] = [0, 0.4];
+  for (let i = 0; i < 11; i++) {
+    const c = (low + high) / 2;
+    if (rgbOfLch(l, c, h).every((one) => one > -0.0005 && one < 1.0005)) {
+      low = c;
+    } else {
+      high = c;
     }
   }
+  return low;
 }
-function hueOf([r, g, b]) {
+function hexOfLch(l, c, h) {
+  return `#${rgbOfLch(l, Math.min(c, mostOf(l, h)), h)
+    .map((one) => within(0, one, 1))
+    .map((one) => Math.round(255 * (one <= 0.0031308 ? 12.92 * one : 1.055 * one ** (1 / 2.4) - 0.055)))
+    .map((one) => one.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+function lchOf([r, g, b]) {
   const [R, G, B] = [r, g, b].map((one) => one / 255).map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4));
   const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
   const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
   const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
   const c = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return [Math.hypot(a, c), Math.atan2(c, a)];
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, c), Math.atan2(c, a)];
 }
+const lchOfHex = (hex) => lchOf([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
-// five colours that go together, from one hue
-const LIGHT = [[0.97, 0.08], [0.93, 0.18], [0.27, 0.25], [0.48, 0.9], [0.72, 0.8]];
-const DARK = [[0.2, 0.2], [0.26, 0.25], [0.94, 0.08], [0.82, 0.65], [0.53, 0.85]];
-function coloursOf(strength, hue, light) {
-  return Object.fromEntries((light ? LIGHT : DARK).map(([l, share], i) => [PARTS[i], hexOfLch(l, Math.min(strength, 0.16) * share, hue)]));
+// ---------- the panel's pad: five colours that go together from two dots. The big one is the
+// buttons' and links' hue and strength, the small one the page's, its cards' and its text's;
+// each strength is a share of the most there can be (0 to 1), and hues are in radians.
+// (how light a button is: nearer to where its hue is brightest, so yellow isn't brown)
+const brightest = new Map();
+function accentLight(h, light) {
+  const key = Math.round(h * 20);
+  if (!brightest.has(key)) {
+    let best = [0, 0.6];
+    for (let l = 0.4; l < 0.95; l += 0.03) {
+      const c = mostOf(l, h);
+      best = c > best[0] ? [c, l] : best;
+    }
+    brightest.set(key, best[1]);
+  }
+  return within(0.5, brightest.get(key) * 0.45 + (light ? 0.62 : 0.55) * 0.55, 0.8);
+}
+const TINTS = { light: [[0.975, -0.02, 0.045], [0.935, -0.025, 0.07], [0.27, 0, 0.045]], dark: [[0.185, 0.02, 0.05], [0.245, 0.025, 0.062], [0.945, 0, 0.022]] };
+function padColours({ hue, strength, pageHue, pageStrength, light }) {
+  const l = accentLight(hue, light);
+  const link = light ? 0.47 : 0.82;
+  const [page, surface, text] = TINTS[light ? "light" : "dark"].map(([at, by, most]) => hexOfLch(at + by * pageStrength, most * pageStrength, pageHue));
+  return {
+    page,
+    surface,
+    text,
+    link: hexOfLch(link, Math.min(mostOf(link, hue) * 0.95, 0.17) * strength, hue),
+    accent: hexOfLch(l, mostOf(l, hue) * 0.95 * strength, hue),
+  };
+}
+// where the dots go for any five colours
+function padOf(colours) {
+  const [l, c, hue] = lchOfHex(colours.accent);
+  const page = lchOfHex(colours.page);
+  const surface = lchOfHex(colours.surface);
+  const light = page[0] > lchOfHex(colours.text)[0];
+  const strength = c < 0.006 ? 0 : within(0, c / (mostOf(l, hue) * 0.95 || 1), 1);
+  const pageStrength = surface[1] < 0.004 ? 0 : within(0, surface[1] / TINTS[light ? "light" : "dark"][1][2], 1);
+  return { hue, strength, pageHue: pageStrength ? surface[2] : hue, pageStrength, light };
 }
 
 // "My space": the open space's hue, in its light or dark
 function spaceColours(win) {
   const colours = win?.gZenWorkspaces?.getActiveWorkspace?.()?.theme?.gradientColors ?? [];
   const main = (colours.find((one) => one.isPrimary) ?? colours[0])?.c;
-  const [strength, hue] = Array.isArray(main) && main.length >= 3 ? hueOf(main) : [0, 0];
-  return coloursOf(strength, hue, !!win?.document.documentElement.hasAttribute("zia-light"));
+  const [, chroma, hue] = Array.isArray(main) && main.length >= 3 ? lchOf(main) : [0, 0, 0];
+  const strength = within(0, chroma * 6, 0.85);
+  return padColours({ hue, strength, pageHue: hue, pageStrength: strength * 0.6, light: !!win?.document.documentElement.hasAttribute("zia-light") });
 }
 
 const isHex = (value) => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
@@ -145,10 +194,20 @@ class Boosts {
   PARTS = PARTS;
   clean = clean;
   spaceColours = spaceColours;
+  padColours = padColours;
+  padOf = padOf;
+  lchOfHex = lchOfHex;
+  hexOfLch = hexOfLch;
+  mostOf = mostOf;
   hasLook = hasLook;
 
   anyColours() {
-    return coloursOf(0.05 + Math.random() * 0.11, Math.random() * Math.PI * 2, Math.random() < 0.5);
+    const hue = Math.random() * Math.PI * 2;
+    // (the page in the same hue, one beside it, or the one across from it)
+    const turn = [0, 0.6, -0.6, Math.PI][Math.floor(Math.random() * 4)];
+    return padColours({
+      hue, strength: 0.5 + Math.random() * 0.5, pageHue: hue + turn, pageStrength: 0.2 + Math.random() * 0.8, light: Math.random() < 0.5,
+    });
   }
 
   get on() {
