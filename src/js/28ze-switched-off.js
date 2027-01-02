@@ -56,8 +56,7 @@
     const toggle = CustomizableUI.getPlacementOfWidget(SIDEBAR_TOGGLE_ID);
     if (prefs.getBoolPref(SIDEBAR_TOGGLE_MOVED_PREF, false) && toggle?.area === CustomizableUI.AREA_NAVBAR) {
       kept.toggle = toggle.position;
-      CustomizableUI.addWidgetToArea(SIDEBAR_TOGGLE_ID, SIDEBAR_TOGGLE_ZEN_AREA, 0);
-      prefs.setBoolPref(SIDEBAR_TOGGLE_MOVED_PREF, false);
+      sidebarToggleToRow();
     }
     prefs.setStringPref(KEPT_PREF, JSON.stringify(kept));
   }
@@ -87,8 +86,7 @@
       !prefs.getBoolPref(SINGLE_TOOLBAR_PREF, true) &&
       CustomizableUI.getPlacementOfWidget(SIDEBAR_TOGGLE_ID)?.area === SIDEBAR_TOGGLE_ZEN_AREA
     ) {
-      CustomizableUI.addWidgetToArea(SIDEBAR_TOGGLE_ID, CustomizableUI.AREA_NAVBAR, kept.toggle);
-      prefs.setBoolPref(SIDEBAR_TOGGLE_MOVED_PREF, true);
+      sidebarToggleToToolbar(kept.toggle);
     }
   }
 

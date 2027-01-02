@@ -164,6 +164,8 @@ Every release of Zia, newest first. The format follows
 
 ### Fixed
 
+- The sidebar button is back at the start of the sidebar's top row when the address bar goes from over the page to the
+  sidebar. It was after reload until Zen restarted. If you've put another button before it there, it stays after that one.
 - The Library opens more smoothly, above all on Media, where every picture's tile was drawn the slow way in each frame as
   it slid in. What's in it no longer runs a few pixels under the page in compact mode, either.
 - Typing in the address bar is lighter: its list was measured several times over for each letter.
