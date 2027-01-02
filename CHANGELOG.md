@@ -42,6 +42,8 @@ Every release of Zia, newest first. The format follows
 
 ### Changed
 
+- With Glass on, a long list of tabs blurs and fades away at its top and foot where there's more to scroll to, in place
+  of the line across the sidebar. The Library's lists and spaces do the same.
 - Zen's previews (hover a pinned or essential Gmail, Google Calendar, Notion, Figma or pull request tab) look like the rest
   of Zia: its edge, rows that light up as tabs do with no lines between them, and round buttons that match. With Glass on
   they're the address bar's grey or white, and the buttons are glass. The last email isn't stuck under the buttons any more.
